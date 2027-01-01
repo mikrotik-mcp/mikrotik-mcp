@@ -87,6 +87,14 @@ export function referenceCondition(
     | "interfaces"
     | "bridge"
     | "on-interface"
+    | "ports"
+    | "on-ports"
+    | "tagged"
+    | "untagged"
+    | "mvrp-forbidden"
+    | "current-tagged"
+    | "current-untagged"
+    | "vlan-ids"
     | "actual-interface"
     | "vrf"
     | "script"
@@ -111,6 +119,22 @@ export function referenceCondition(
   operator: "=" | "!=" = "=",
 ) {
   return `([:tostr $"${field}"]${operator}${quoted(value)})`;
+}
+
+/** RouterOS renders list values with semicolons when compared as text. */
+export function listCondition(
+  field: Parameters<typeof referenceCondition>[0],
+  value: string,
+  operator: "=" | "!=" = "=",
+) {
+  return referenceCondition(
+    field,
+    value
+      .split(",")
+      .map((name) => name.trim())
+      .join(";"),
+    operator,
+  );
 }
 
 /** Resolve the pinned pool's current name on builds where an ID comparison silently misses references. */

@@ -9,12 +9,12 @@
       "pattern": "^\\*[0-9a-fA-F]+$"
     },
     "mvrp_forbidden": {
-      "type": "string",
-      "minLength": 1
+      "description": "Exact comma-separated MVRP exclusion members. Empty text clears inherited members.",
+      "type": "string"
     },
     "bridge": {
       "type": "string",
-      "description": "Bridge to add the VLAN entry to"
+      "description": "Exact bridge name or stable ID"
     },
     "vlan_ids": {
       "type": "string",
@@ -22,11 +22,11 @@
       "description": "VLAN IDs and ranges, e.g. 100,200-205"
     },
     "tagged": {
-      "description": "Comma-separated tagged interfaces",
+      "description": "Exact comma-separated tagged interface names or IDs. Interface lists require RouterOS 7.17 or later.",
       "type": "string"
     },
     "untagged": {
-      "description": "Comma-separated untagged interfaces",
+      "description": "Exact comma-separated untagged interface names or IDs. Interface lists require RouterOS 7.17 or later.",
       "type": "string"
     },
     "comment": {

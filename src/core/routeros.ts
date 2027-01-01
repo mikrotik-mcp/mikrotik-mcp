@@ -224,6 +224,9 @@ function clearsWithEmptyString(name: string) {
     name === "log-prefix" ||
     name === "region-name" ||
     name === "arp-ip-targets" ||
+    name === "tagged" ||
+    name === "untagged" ||
+    name === "mvrp-forbidden" ||
     name === "alternative-subnets" ||
     name === "cake-overhead-scheme" ||
     name === "pcq-classifier"

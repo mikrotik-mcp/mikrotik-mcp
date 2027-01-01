@@ -649,6 +649,11 @@ describe("find_tools", () => {
       { print_mode: "debug", show_ids: true, bridge_filter: "Lab", pvid_filter: 41 },
     ],
     [
+      "/interface bridge mdb print detail where ports=trunk1,trunk2 and on-ports=ether3",
+      "list_bridge_mdb",
+      { print_mode: "detail", interface_filter: "trunk1,trunk2", on_interface_filter: "ether3" },
+    ],
+    [
       "/interface/bridge/vlan/print brief where vlan-ids=51,53-55",
       "list_bridge_vlans",
       { print_mode: "brief", vlan_ids_filter: "51,53-55" },

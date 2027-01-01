@@ -1,5 +1,10 @@
 import { inspectFieldNames } from "./_checked-write";
-import { interfaceCondition, addressLiteral, referenceCondition } from "./_row-operation";
+import {
+  interfaceCondition,
+  addressLiteral,
+  referenceCondition,
+  listCondition,
+} from "./_row-operation";
 import { z } from "zod";
 import { vlanId, dhcpClientWireStatus } from "../core/schema";
 import { containerColumns } from "./_container-safety";
@@ -72,12 +77,20 @@ export const bridgeForwardingInput = {
 /** Match the configured and learned ports separately so a lookup cannot widen its scope. */
 export function bridgeMemberFilters(
   a: Omit<z.infer<z.ZodObject<typeof bridgeForwardingInput>>, "print_mode">,
+  mdb?: "ports" | "interface",
 ) {
   const filters: string[] = [];
   if (a.bridge_filter) filters.push(referenceCondition("bridge", a.bridge_filter));
-  if (a.interface_filter) filters.push(interfaceCondition(a.interface_filter));
+  if (a.interface_filter)
+    filters.push(
+      mdb ? listCondition(mdb, a.interface_filter) : interfaceCondition(a.interface_filter),
+    );
   if (a.on_interface_filter)
-    filters.push(referenceCondition("on-interface", a.on_interface_filter));
+    filters.push(
+      mdb
+        ? listCondition(mdb === "ports" ? "on-ports" : "on-interface", a.on_interface_filter)
+        : referenceCondition("on-interface", a.on_interface_filter),
+    );
   if (a.vid_filter !== undefined) filters.push(`vid=${quoteValue(a.vid_filter)}`);
   if (a.dynamic_only) filters.push("dynamic=yes");
   if (a.disabled_only) filters.push("disabled=yes");

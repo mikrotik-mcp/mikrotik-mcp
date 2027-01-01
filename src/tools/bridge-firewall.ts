@@ -1,6 +1,6 @@
 import { firewallCreateFields, executeFirewallCreate, readCreatedRule } from "./_create-rule";
 /** Bridge L2 Filter, NAT, and Multicast Database — `/interface bridge filter|nat|mdb`. */
-import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
+import { isRouterOS6, legacyPrint, routerOSVersion, mdbPortField } from "../core/routeros-v6";
 import { cliOptions } from "./_cli-options";
 import { z } from "zod";
 import { bridgeForwardingInput, bridgeMemberFilters, printInventory } from "./_terse";
@@ -364,6 +364,12 @@ export const bridgeFirewallTools: ToolModule = [
       "(`/interface bridge mdb print detail`). Optional `bridge_filter` and `group_filter`.",
     inputSchema: {
       ...bridgeForwardingInput,
+      interface_filter: bridgeForwardingInput.interface_filter.describe(
+        "Complete comma-separated list of configured ports in RouterOS order",
+      ),
+      on_interface_filter: bridgeForwardingInput.on_interface_filter.describe(
+        "Complete comma-separated list of subscribed ports in RouterOS order",
+      ),
       group_filter: z.string().optional().describe("Partial multicast group IP/MAC match"),
       exact_group: z
         .string()
@@ -373,7 +379,7 @@ export const bridgeFirewallTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info("Listing bridge multicast database");
-      const filters = bridgeMemberFilters(a);
+      const filters = bridgeMemberFilters(a, mdbPortField(await routerOSVersion(ctx.device)));
       if (a.exact_group && a.group_filter) return "Error: Choose exact_group or group_filter.";
       if (a.exact_group) filters.push(`group=${quoted(a.exact_group)}`);
       if (a.group_filter) filters.push(`group~${quoted(a.group_filter)}`);

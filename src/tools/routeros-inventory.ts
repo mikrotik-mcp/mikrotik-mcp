@@ -9,6 +9,8 @@ import {
   bgpFamilyField,
   missingBgp7172,
   missingLinkFields,
+  isLinkMenu,
+  mdbPortField,
   missingIoT7172,
   isRouterOS6Or7172,
   missingPoolFields,
@@ -30,6 +32,7 @@ import { tableFilters } from "../core/table-where";
 import {
   addressLiteral,
   referenceCondition,
+  listCondition,
   poolCondition,
   jobScriptCondition,
   sharedLeaseCondition,
@@ -850,8 +853,7 @@ export const inventoryTools: ToolModule = [
       const route = a.menu === "/ip/route" || a.menu === "/ipv6/route";
       const previous = legacyFields[a.menu];
       const container = containerFields7172[a.menu];
-      const link =
-        a.menu === "/interface/bridge/port" || a.menu === "/interface/bonding" ? a.menu : undefined;
+      const link = isLinkMenu(a.menu) ? a.menu : undefined;
       const newer = since726[a.menu];
       const early = unavailable7172[a.menu];
       const addressTable = [
@@ -904,6 +906,10 @@ export const inventoryTools: ToolModule = [
         return "Error: Match a RouterOS 6 routing table by name with = or !=.";
       // Deprecated names can accept writes but return empty values from get and print.
       const column = (key: string) => {
+        if (link === "/interface/bridge/mdb" && mdbPortField(version) === "ports") {
+          if (key === "interface") return "ports";
+          if (key === "on-interface") return "on-ports";
+        }
         if (legacyRoute && key === "routing-table") return "routing-mark";
         if (
           key === "afi" &&
@@ -1149,22 +1155,35 @@ export const inventoryTools: ToolModule = [
       }
       const conditions = filters.map(({ field, value, operator = "=" }) => {
         const key = column(field);
-        if (
-          (operator === "=" || operator === "!=") &&
-          typeof value === "string" &&
-          field === "interfaces" &&
-          (a.menu === "/routing/ospf/interface-template" ||
-            a.menu === "/routing/rip/interface-template" ||
-            a.menu === "/routing/isis/interface-template")
-        )
-          return referenceCondition(
-            field,
-            value
-              .split(",")
-              .map((name) => name.trim())
-              .join(";"),
-            operator,
-          );
+        if ((operator === "=" || operator === "!=") && typeof value === "string") {
+          if (
+            field === "interfaces" &&
+            (a.menu === "/routing/ospf/interface-template" ||
+              a.menu === "/routing/rip/interface-template" ||
+              a.menu === "/routing/isis/interface-template")
+          )
+            return listCondition(field, value, operator);
+          if (
+            link === "/interface/bridge/mdb" &&
+            (key === "ports" ||
+              key === "on-ports" ||
+              key === "interface" ||
+              key === "on-interface") &&
+            !validId("/interface", value)
+          )
+            return listCondition(key, value, operator);
+          if (
+            link === "/interface/bridge/vlan" &&
+            (field === "vlan-ids" ||
+              field === "tagged" ||
+              field === "untagged" ||
+              field === "mvrp-forbidden" ||
+              field === "current-tagged" ||
+              field === "current-untagged") &&
+            !validId("/interface", value)
+          )
+            return listCondition(field, value, operator);
+        }
         if (
           (operator === "=" || operator === "!=") &&
           typeof value === "string" &&

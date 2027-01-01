@@ -282,6 +282,7 @@ import {
 } from "./queue";
 import {
   vlanId,
+  bridgeHostMac,
   vlanRanges,
   routeDistance,
   routerDateTime,
@@ -397,6 +398,8 @@ import {
   isRouterOS7253,
   isRouterOS725OrLater,
   legacyManagerGroups,
+  isLinkMenu,
+  mdbPortField,
 } from "../core/routeros-v6";
 import {
   managementKey,
@@ -1671,8 +1674,25 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
   "/port": {
     "latency-timer": numericField(serialLatency).describe("Use 0..255 on FTDI adapters."),
   },
-  "/interface/bridge/host": { vid: bridgeVid },
-  "/interface/bridge/mdb": { vid: bridgeVid },
+  "/interface/bridge/host": {
+    vid: bridgeVid,
+    "mac-address": bridgeHostMac.describe("Use a six-byte MAC address in colon notation."),
+  },
+  "/interface/bridge/mdb": {
+    vid: bridgeVid,
+    group: z
+      .union([bridgeHostMac, z.ipv4(), z.ipv6()])
+      .refine((value) => {
+        if (bridgeHostMac.safeParse(value).success)
+          return (Number.parseInt(value.slice(0, 2), 16) & 1) === 1;
+        if (!ipaddr.isValid(value)) return false;
+        const ip = ipaddr.parse(value);
+        return (
+          ip.range() === "multicast" && !value.startsWith("224.0.0.") && ip.toString() !== "ff02::1"
+        );
+      })
+      .describe("Use a multicast IP or MAC group other than 224.0.0.0/24 or ff02::1."),
+  },
   "/interface/bridge/port": {
     pvid: bridgeVid,
     horizon: bridgeAttachment["bridge-horizon"],
@@ -4070,6 +4090,16 @@ async function applyFields(
     ("afi" in changes || unset.includes("afi"))
       ? bgpFamilyField(await routerOSVersion(ctx.device))
       : "afi";
+  const mdbField =
+    menu === "/interface/bridge/mdb"
+      ? mdbPortField(await routerOSVersion(ctx.device))
+      : "interface";
+  const propertyName = (key: string) =>
+    key === "afi"
+      ? family
+      : key === "interface" && menu === "/interface/bridge/mdb"
+        ? mdbField
+        : key;
   if (menu === "/routing/bgp/template") {
     const issue = await bgpReferenceError(
       ctx,
@@ -4078,7 +4108,7 @@ async function applyFields(
     );
     if (issue) return issue;
   }
-  if (menu === "/interface/bridge/port" || menu === "/interface/bonding") {
+  if (isLinkMenu(menu)) {
     const problem = await linkMemberError(ctx, menu, changes, unset);
     if (problem) return problem;
   }
@@ -4159,7 +4189,7 @@ async function applyFields(
     if (Object.hasOwn(changes, key)) return "Error: Cannot set and unset the same field.";
     // A template requires the interfaces property even when it has no members.
     if (menu === isisTemplate && key === "interfaces") cmd.set(key, "");
-    else cmd.switch(key === "afi" ? family : key, false);
+    else cmd.switch(propertyName(key), false);
   }
   if (menu === selectRule) {
     const count = Object.keys(changes).filter((key) => key.startsWith("do-")).length;
@@ -4324,7 +4354,7 @@ async function applyFields(
         cmd.set(key, source);
       } else if (isPonChange(menu, { [key]: scalar }, false))
         cmd.raw(`${key}=${quoted(String(scalar))}`);
-      else cmd.set(key === "afi" ? family : key, scalar);
+      else cmd.set(propertyName(key), scalar);
     } else
       return "Error: Property is unavailable for this menu. Omit properties to inspect accepted fields.";
   }
@@ -6649,6 +6679,8 @@ export const routerConfigTools: ToolModule = [
         return "Error: A blackhole route discards the gateway. Supply only one forwarding mode.";
       if (bgp && keys.includes("afi"))
         keys[keys.indexOf("afi")] = bgpFamilyField(await routerOSVersion(ctx.device));
+      if (menu === "/interface/bridge/mdb" && keys.includes("interface"))
+        keys[keys.indexOf("interface")] = mdbPortField(await routerOSVersion(ctx.device));
       const args = resetArgs ?? (await inspectArguments(`${menu}/reset`, ctx, true));
       if (!args?.size || args.has("numbers") !== row || keys.some((k) => !args.has(k)))
         return "Error: Cannot verify reset and its arguments on this router.";
@@ -9605,6 +9637,14 @@ export const routerConfigTools: ToolModule = [
       const fileEdit =
         setter && a.menu === "/file" && (a.operation === "edit" || a.operation === "set");
       const fileAction = (name: string) => ({ action: name === "contents" ? "write" : "rename" });
+      const legacyMdb =
+        a.live &&
+        a.menu === "/interface/bridge/mdb" &&
+        mdbPortField(await routerOSVersion(ctx.device)) === "ports";
+      const nativeField = (name: string) =>
+        legacyMdb && (name === "interface" || name === "on-interface")
+          ? name.replace("interface", "ports")
+          : name;
       let available: Set<string> | undefined;
       if (a.live && fixedOutput)
         return "Error: This diagnostic has no proplist completion. Use live=false for documented output fields.";
@@ -9614,7 +9654,7 @@ export const routerConfigTools: ToolModule = [
         available = await inspectFieldNames(
           `${cli(a.menu)} ${source}=`,
           ctx,
-          new Set(readNames),
+          new Set(readNames.map(nativeField)),
         ).catch(() => undefined);
         if (!available?.size)
           return `Error: No public ${source} completions verified on this target. Use live=false for the static list.`;
@@ -9700,7 +9740,7 @@ export const routerConfigTools: ToolModule = [
             name,
             input_key: get ? "value_name" : "fields",
             status_only: flags?.includes(name) || undefined,
-            advertised: available?.has(name),
+            advertised: available?.has(nativeField(name)),
             type: flags?.includes(name) ? "boolean" : details.get(name)?.type,
           })),
         });
@@ -10279,7 +10319,7 @@ export const routerConfigTools: ToolModule = [
               a.operation === "add" && requiredOnCreate[a.menu]?.split(" ").includes(name)
                 ? true
                 : undefined,
-            advertised: available?.has(name),
+            advertised: available?.has(nativeField(name)),
             sensitive:
               !!credential ||
               inputKey === "secret" ||

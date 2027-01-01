@@ -134,9 +134,15 @@ in any layout except `value-list`. Terse output is limited to 100 rows and 16 Ki
   Use `"51,53-55"` to match that entry. A filter of `"54"` misses it.
 - For `list_bridge_hosts` and `list_bridge_mdb`, `vid_filter` selects a single VLAN.
   `interface_filter` matches `interface` and `on_interface_filter` matches `on-interface`.
-  Use `mac_address` for one host or `exact_group` for one multicast group.
+  Use `mac_address` for one [host](https://manual.mikrotik.com/docs/cli-reference/interface/bridge/host/) or `exact_group` for one [multicast group](https://manual.mikrotik.com/docs/cli-reference/interface/bridge/mdb/).
+  For MDB, supply the whole list in router order, for example `interface_filter="ether2,ether3"`. The same rule applies to equality filters in `read_routeros_table`.
+  Use `interface` and `on-interface` in structured requests across releases. Before [RouterOS 7.19](https://forum.mikrotik.com/t/v7-19-6-stable-is-released/183849) the tools translate these to `ports` and `on-ports`.
 - For `list_vlan_interfaces`, use `vlan_id_filter` with a single ID and
   `interface_filter` for the parent. Use `exact_name` for equality on VLAN or bridge names.
+
+For `add_bridge_vlan`, use full interface names or IDs. RouterOS 7.17 and later also accept interface lists. When copying a VLAN, omit `tagged`, `untagged` or `mvrp_forbidden` to inherit that list. Pass `""` to clear it. Check the returned row ID and confirm `current-tagged` and `current-untagged` before enabling filtering.
+
+Create a static host or MDB entry with `add_routeros_item` and edit it by ID with `edit_routeros_item`. A host takes one interface and a MAC address. A [static MDB entry](https://help.mikrotik.com/docs/spaces/ROS/pages/59277403/Bridge%2BIGMP%2BMLD%2Bsnooping) requires RouterOS 7.7 or later. Supply a multicast group and a comma-separated list of individual ports. RouterOS always floods `224.0.0.0/24` and `ff02::1`. On 6.49.18, use explicit host and VLAN edits. The reset preview cannot verify the native arguments on this build.
 
 ### Read address and route tables
 

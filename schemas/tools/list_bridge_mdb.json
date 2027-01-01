@@ -29,12 +29,12 @@
       "description": "Exact VLAN ID in the forwarding table"
     },
     "interface_filter": {
-      "description": "Exact interface property",
+      "description": "Complete comma-separated list of configured ports in RouterOS order",
       "type": "string",
       "minLength": 1
     },
     "on_interface_filter": {
-      "description": "Exact on-interface property",
+      "description": "Complete comma-separated list of subscribed ports in RouterOS order",
       "type": "string",
       "minLength": 1
     },

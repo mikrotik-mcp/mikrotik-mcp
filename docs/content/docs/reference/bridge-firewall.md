@@ -358,7 +358,7 @@ Lists Layer-2 multicast group memberships learned or statically configured on br
 | `bridge_filter`       | No       | Exact bridge name `{"type":"string"}`                                                                                      |
 | `dynamic_only`        | No       | `{"type":"boolean"}`                                                                                                       |
 | `vid_filter`          | No       | Exact VLAN ID in the forwarding table `{"type":"integer","minimum":1,"maximum":4094}`                                      |
-| `interface_filter`    | No       | Exact interface property `{"type":"string","minLength":1}`                                                                 |
-| `on_interface_filter` | No       | Exact on-interface property `{"type":"string","minLength":1}`                                                              |
+| `interface_filter`    | No       | Complete comma-separated list of configured ports in RouterOS order `{"type":"string","minLength":1}`                      |
+| `on_interface_filter` | No       | Complete comma-separated list of subscribed ports in RouterOS order `{"type":"string","minLength":1}`                      |
 | `group_filter`        | No       | Partial multicast group IP/MAC match `{"type":"string"}`                                                                   |
 | `exact_group`         | No       | Exact multicast group IP or MAC. Omit group_filter. `{"type":"string","minLength":1}`                                      |

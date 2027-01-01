@@ -584,7 +584,12 @@ test.each([
     { vid_filter: 41, mac_address: "02:00:00:00:00:41" },
     'vid=41 mac-address="02:00:00:00:00:41"',
   ],
-  ["list_bridge_vlans", "bridge vlan", { vlan_ids_filter: "51,53-55" }, 'vlan-ids="51,53-55"'],
+  [
+    "list_bridge_vlans",
+    "bridge vlan",
+    { vlan_ids_filter: "51,53-55" },
+    '([:tostr $"vlan-ids"]="51;53-55")',
+  ],
   [
     "list_vlan_interfaces",
     "vlan",

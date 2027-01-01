@@ -139,6 +139,148 @@ test.each(["create_bonding_interface", "update_bonding_interface"])(
     expect(command.mock.calls[1]?.[0]).toContain("mlag-id=4294967295");
   },
 );
+test.each([17, 18, 19, 26])(
+  "7.%i maps configured and learned MDB lists through every read path",
+  async (minor) => {
+    version.minor = minor;
+    const menu = "/interface/bridge/mdb",
+      member = minor < 19 ? "ports" : "interface",
+      pair = "lan1,lan2";
+    await run("list_bridge_mdb", { interface_filter: pair, on_interface_filter: pair });
+    expect(command.mock.calls[0]?.[0]).toContain(
+      `([:tostr $"${member}"]="lan1;lan2") ([:tostr $"on-${member}"]="lan1;lan2")`,
+    );
+    command.mockResolvedValueOnce(
+      JSON.stringify({ total: 1, rows: [{ ".id": "*1", [member]: ["lan1", "lan2"] }] }),
+    );
+    const r = await run("read_routeros_table", {
+      menu,
+      fields: ["interface"],
+      filters: [{ field: "on-interface", operator: "!=", value: pair }],
+    });
+    expect(command.mock.calls[1]?.[0]).toContain(`([:tostr $"on-${member}"]!="lan1;lan2")`);
+    expect(JSON.parse(z.string().parse(r)).rows[0].interface).toEqual(["lan1", "lan2"]);
+    command.mockResolvedValueOnce(JSON.stringify([{ type: "completion", completion: member }]));
+    const d = await run("describe_routeros_fields", {
+      menu,
+      operation: "print",
+      field: "interface",
+      live: true,
+      reference: false,
+    });
+    expect(JSON.parse(z.string().parse(d)).fields[0]).toMatchObject({
+      name: "interface",
+      advertised: true,
+    });
+  },
+);
+test("7.17.2 MDB writes use ports and reject incomplete member names", async () => {
+  version.minor = 17;
+  version.patch = 2;
+  const menu = "/interface/bridge/mdb",
+    args = { menu, id: "*A", confirm_target: `${menu} *A` };
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+  expect(
+    await run("edit_routeros_item", { ...args, properties: { interface: "ether1,eth" } }),
+  ).toContain("exact");
+  expect(command).toHaveBeenCalledTimes(2);
+  expect(
+    await run("edit_routeros_item", { ...args, properties: { interface: "ether1,ether2" } }),
+  ).toContain("accepted");
+  expect(
+    command.mock.calls.find(([cmd]) => cmd.startsWith("/interface bridge mdb set "))?.[0],
+  ).toContain("ports=ether1,ether2");
+});
+test("MDB reset validates the native ports argument before preview on 7.17.2", async () => {
+  version.minor = 17;
+  version.patch = 2;
+  const menu = "/interface/bridge/mdb";
+  const input = { menu, id: "*A", properties: { interface: "ether1", disabled: true } };
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("self reset cmd\nchild numbers arg\nchild ports arg\nchild disabled arg")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0 X ports=ether1 disabled=yes");
+  const plan = await run("reset_routeros_properties", input);
+  expect(plan).toContain("ports=ether1");
+  expect(plan).toContain("confirm_target");
+});
+test("Static MDB groups exclude unicast and permanently flooded addresses", async () => {
+  const menu = "/interface/bridge/mdb";
+  for (const group of [
+    "bad",
+    "02:00:00:00:00:01",
+    "192.0.2.1",
+    "224.0.0.1",
+    "ff02:0:0:0:0:0:0:1",
+  ]) {
+    expect(
+      await run("edit_routeros_item", {
+        menu,
+        id: "*A",
+        confirm_target: `${menu} *A`,
+        properties: { group },
+      }),
+    ).toContain("multicast");
+  }
+  expect(command).not.toHaveBeenCalled();
+});
+test("VLAN copies explicitly clear inherited members and verify the new ID", async () => {
+  const base = { bridge: "br", vlan_ids: "120,122-125" };
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+  expect(await run("add_bridge_vlan", { ...base, mvrp_forbidden: "trun" })).toContain("exact");
+  expect(command).toHaveBeenCalledTimes(2);
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1");
+  expect(
+    await run("add_bridge_vlan", {
+      ...base,
+      copy_from: "*A",
+      tagged: "",
+      untagged: "",
+      mvrp_forbidden: "",
+    }),
+  ).toContain("verified *F");
+  expect(command.mock.calls[4]?.[0]).toContain(
+    'tagged="" mvrp-forbidden="" untagged="" copy-from=*A',
+  );
+  await run("read_routeros_table", {
+    menu: "/interface/bridge/vlan",
+    fields: ["bridge"],
+    filters: [{ field: "tagged", value: "lan1,lan2" }],
+  });
+  expect(command.mock.calls.at(-1)?.[0]).toContain('([:tostr $"tagged"]="lan1;lan2")');
+});
+test("Early bridge tables exclude unavailable properties before querying", async () => {
+  version.minor = 17;
+  version.patch = 2;
+  expect(
+    await run("read_routeros_table", { menu: "/interface/bridge/host", fields: ["dhcpv4-status"] }),
+  ).toContain("lacks dhcpv4-status");
+  expect(
+    await run("read_routeros_table", { menu: "/interface/bridge/vlan", fields: ["managed"] }),
+  ).toContain("lacks managed");
+  version.major = 6;
+  try {
+    expect(
+      await run("add_bridge_vlan", { bridge: "br", vlan_ids: "3", mvrp_forbidden: "eth2" }),
+    ).toContain("lacks mvrp-forbidden");
+    const menu = "/interface/bridge/mdb";
+    expect(
+      await run("add_routeros_item", {
+        menu,
+        confirm_menu: menu,
+        properties: { bridge: "br", interface: "lan1", group: "239.1.2.3" },
+      }),
+    ).toContain("7.7");
+    expect(command).not.toHaveBeenCalled();
+  } finally {
+    version.major = 7;
+  }
+});
 test("Bridge reads include live status and compare the full bridge name", async () => {
   const menu = "/interface/bridge/port";
   await run("read_routeros_table", {
@@ -3687,6 +3829,7 @@ test.each([
   ["create_lte_apn_profile", { name: "apn", apn: "example.test" }, "use-peer-dns"],
   ["add_bridge_vlan", { bridge: "br", vlan_ids: "200,202-204" }, "tagged"],
 ] as const)("%s copies without default overrides", async (tool, input, key) => {
+  if (tool === "add_bridge_vlan") command.mockResolvedValueOnce("1");
   if (tool === "create_bonding_interface")
     command.mockResolvedValueOnce("1").mockResolvedValueOnce("1"); // Free MLAG ID and exact slave.
   command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");

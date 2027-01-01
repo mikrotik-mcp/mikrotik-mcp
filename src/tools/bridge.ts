@@ -15,7 +15,7 @@ import {
 import { routerOSDurationNanos } from "../core/routeros-time";
 import { interfaceTimers } from "./_interface-options";
 import { linkMemberError } from "./_interface-refs";
-import { resolveSingleRowId, interfaceCondition, rowId } from "./_row-operation";
+import { resolveSingleRowId, interfaceCondition, rowId, listCondition } from "./_row-operation";
 import { cliOptions } from "./_cli-options";
 import { writeInterface } from "./_checked-write";
 import { z } from "zod";
@@ -830,17 +830,34 @@ export const bridgeTools: ToolModule = [
       "for setting per-port native VLAN use the `pvid` parameter in `add_bridge_port`.",
     inputSchema: {
       copy_from: addSelectors.copy_from,
-      mvrp_forbidden: z.string().trim().min(1).optional(),
+      mvrp_forbidden: z
+        .string()
+        .optional()
+        .describe(
+          "Exact comma-separated MVRP exclusion members. Empty text clears inherited members.",
+        ),
 
-      bridge: z.string().describe("Bridge to add the VLAN entry to"),
+      bridge: z.string().describe("Exact bridge name or stable ID"),
       vlan_ids: vlanRanges.describe("VLAN IDs and ranges, e.g. 100,200-205"),
-      tagged: z.string().optional().describe("Comma-separated tagged interfaces"),
-      untagged: z.string().optional().describe("Comma-separated untagged interfaces"),
+      tagged: z
+        .string()
+        .optional()
+        .describe(
+          "Exact comma-separated tagged interface names or IDs. Interface lists require RouterOS 7.17 or later.",
+        ),
+      untagged: z
+        .string()
+        .optional()
+        .describe(
+          "Exact comma-separated untagged interface names or IDs. Interface lists require RouterOS 7.17 or later.",
+        ),
       comment: z.string().optional(),
       disabled: z.boolean().optional().describe("Disable this VLAN table entry"),
     },
     async handler(a, ctx) {
       ctx.info(`Adding bridge VLAN: bridge=${a.bridge}, vlan_ids=${a.vlan_ids}`);
+      const problem = await linkMemberError(ctx, "/interface/bridge/vlan", a);
+      if (problem) return problem;
       const cmd = new Cmd("/interface bridge vlan add")
         .set("bridge", a.bridge)
         .set("vlan-ids", a.vlan_ids)
@@ -849,10 +866,7 @@ export const bridgeTools: ToolModule = [
         .opt("untagged", a.untagged)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled);
-      if (a.copy_from) return addVerifiedRow("/interface bridge vlan", cmd, ctx, a);
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-      if (looksLikeError(result)) return `Failed to add bridge VLAN: ${result}`;
-      return `Bridge VLAN '${a.vlan_ids}' added to '${a.bridge}' successfully.`;
+      return addVerifiedRow("/interface bridge vlan", cmd, ctx, a);
     },
   }),
 
@@ -877,7 +891,7 @@ export const bridgeTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info("Listing bridge VLANs");
       const filters = bridgeMemberFilters(a);
-      if (a.vlan_ids_filter) filters.push(`vlan-ids=${quoted(a.vlan_ids_filter)}`);
+      if (a.vlan_ids_filter) filters.push(listCondition("vlan-ids", a.vlan_ids_filter));
       return printInventory("/interface bridge vlan", filters, a, ctx);
     },
   }),

@@ -124,12 +124,51 @@ const earlyPortFields = [
 ];
 const earlyBondFields = ["lacp-mode", "lacp-system-id", "lacp-system-priority", "mlag-id"];
 
+const linkMenus = [
+  "/interface/bridge/port",
+  "/interface/bonding",
+  "/interface/bridge/host",
+  "/interface/bridge/mdb",
+  "/interface/bridge/vlan",
+] as const;
+export type LinkMenu = (typeof linkMenus)[number];
+export function isLinkMenu(menu: string): menu is LinkMenu {
+  return linkMenus.some((path) => path === menu);
+}
+
+/** RouterOS 7.19 renamed both configured and learned MDB port lists. */
+export function mdbPortField(version: Awaited<ReturnType<typeof routerOSVersion>>) {
+  return version && (version.major === 6 || (version.major === 7 && version.minor < 19))
+    ? "ports"
+    : "interface";
+}
+
 /** Unsupported columns reject a whole print. Check the same names before changing a link. */
 export function missingLinkFields(
-  menu: "/interface/bridge/port" | "/interface/bonding",
+  menu: LinkMenu,
   version: Awaited<ReturnType<typeof routerOSVersion>>,
 ) {
   if (!version || version.major > 7 || (version.major === 7 && version.minor >= 26)) return [];
+  if (menu === "/interface/bridge/host")
+    return isRouterOS6Or7172(version)
+      ? [
+          "aged",
+          "aged-peer",
+          "dhcpv4-expires-after",
+          "dhcpv4-ip",
+          "dhcpv4-server-id",
+          "dhcpv4-status",
+          "remote-ip",
+        ]
+      : [];
+  if (menu === "/interface/bridge/vlan")
+    return version.major === 6
+      ? ["managed", "mvrp-forbidden"]
+      : isRouterOS7172(version)
+        ? ["managed"]
+        : [];
+  if (menu === "/interface/bridge/mdb")
+    return version.major === 6 ? ["interface", "disabled", "invalid"] : [];
   const port = menu === "/interface/bridge/port";
   const fields = port ? ["host-moves", "trusted-ipsg"] : ["esi", "lacp-strict"];
   if (isRouterOS6Or7172(version)) fields.push(...(port ? earlyPortFields : earlyBondFields));

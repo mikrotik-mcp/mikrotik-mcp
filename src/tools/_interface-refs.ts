@@ -3,6 +3,7 @@ import { Cmd, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolContext } from "../core/context";
 import { missingLinkFields, routerOSVersion } from "../core/routeros-v6";
+import type { LinkMenu } from "../core/routeros-v6";
 import { rowId } from "./_row-operation";
 
 /** Resolve each exact interface or list to its ID for writes and its name for verification. */
@@ -92,11 +93,18 @@ export async function verifyRoutingTemplate(
 /** CHR accepts unique prefixes for both bridge and bond members, even when quoted. */
 export async function linkMemberError(
   ctx: ToolContext,
-  menu: "/interface/bridge/port" | "/interface/bonding",
+  menu: LinkMenu,
   values: Record<string, unknown>,
   unset: string[] = [],
 ) {
-  const missing = missingLinkFields(menu, await routerOSVersion(ctx.device)).find(
+  const version = await routerOSVersion(ctx.device);
+  if (
+    menu === "/interface/bridge/mdb" &&
+    version &&
+    (version.major === 6 || (version.major === 7 && version.minor < 7))
+  )
+    return "Error: Static bridge MDB entries require RouterOS 7.7 or later.";
+  const missing = missingLinkFields(menu, version).find(
     (key) =>
       values[key] !== undefined ||
       values[key.replaceAll("-", "_")] !== undefined ||
@@ -104,26 +112,43 @@ export async function linkMemberError(
       unset.includes(key.replaceAll("-", "_")),
   );
   if (missing) return `Error: This RouterOS version lacks ${missing} on ${menu}.`;
-  const refs = menu === "/interface/bridge/port" ? ["bridge", "interface"] : ["slaves", "primary"];
+  const vlan = menu === "/interface/bridge/vlan";
+  const refs = vlan
+    ? ["bridge", "tagged", "untagged", "mvrp-forbidden"]
+    : menu === "/interface/bonding"
+      ? ["slaves", "primary"]
+      : ["bridge", "interface"];
   for (const key of refs) {
-    const value = values[key];
-    if (value === undefined || (key === "primary" && value === "none")) continue;
-    const names = key === "slaves" && typeof value === "string" ? value.split(",") : [value];
-    if (new Set(names).size !== names.length) return "Error: Supply each bonding member only once.";
+    const value = values[key] ?? values[key.replaceAll("-", "_")];
+    const vlanMembers = vlan && key !== "bridge";
+    if (
+      value === undefined ||
+      (key === "primary" && value === "none") ||
+      (vlanMembers && value === "")
+    )
+      continue;
+    const multiple =
+      vlanMembers || key === "slaves" || (key === "interface" && menu === "/interface/bridge/mdb");
+    const names = multiple && typeof value === "string" ? value.split(",") : [value];
+    if (new Set(names).size !== names.length)
+      return `Error: Supply each member of ${key} only once.`;
+    const allowList =
+      (key === "interface" && menu === "/interface/bridge/port") ||
+      (vlanMembers &&
+        (!version || version.major > 7 || (version.major === 7 && version.minor >= 17)));
     for (const name of names) {
       if (typeof name !== "string" || !name.trim())
         return `Error: Supply the complete interface name for ${key}.`;
       const selector = rowId.safeParse(name).success ? `.id=${name}` : `name=${quoted(name)}`;
-      const cmd =
-        key === "interface"
-          ? new Cmd(
-              `:put ([:len [/interface find where ${selector}]] + [:len [/interface list find where ${selector}]])`,
-            )
-          : new Cmd(
-              key === "bridge"
-                ? "/interface bridge print count-only where"
-                : "/interface print count-only where",
-            ).raw(selector);
+      const cmd = allowList
+        ? new Cmd(
+            `:put ([:len [/interface find where ${selector}]] + [:len [/interface list find where ${selector}]])`,
+          )
+        : new Cmd(
+            key === "bridge"
+              ? "/interface bridge print count-only where"
+              : "/interface print count-only where",
+          ).raw(selector);
       const count = await executeMikrotikCommand(cmd.build(), ctx).catch(() => "");
       if (count.trim() !== "1") return `Error: Supply an exact existing name or ID for ${key}.`;
     }

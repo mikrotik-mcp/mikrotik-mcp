@@ -1848,7 +1848,15 @@ export const tablePrintViews = new Map<
   ],
   [
     "/interface/bridge/mdb",
-    { modes: nativePrintModes, filters: { ...forwardingSelectors, group: "exact_group" } },
+    {
+      modes: nativePrintModes,
+      filters: {
+        ...forwardingSelectors,
+        group: "exact_group",
+        ports: "interface_filter",
+        "on-ports": "on_interface_filter",
+      },
+    },
   ],
   [
     "/interface/vlan",

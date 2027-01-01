@@ -291,11 +291,11 @@ Adds a VLAN membership entry to a bridge's 802.1Q VLAN table (`/interface bridge
 | Parameter        | Required | Definition                                                                                                                                                           |
 | ---------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `copy_from`      | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
-| `mvrp_forbidden` | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
-| `bridge`         | Yes      | Bridge to add the VLAN entry to `{"type":"string"}`                                                                                                                  |
+| `mvrp_forbidden` | No       | Exact comma-separated MVRP exclusion members. Empty text clears inherited members. `{"type":"string"}`                                                               |
+| `bridge`         | Yes      | Exact bridge name or stable ID `{"type":"string"}`                                                                                                                   |
 | `vlan_ids`       | Yes      | VLAN IDs and ranges, e.g. 100,200-205 `{"type":"string","pattern":"^\\d{1,4}(?:-\\d{1,4})?(?:,\\d{1,4}(?:-\\d{1,4})?)*$"}`                                           |
-| `tagged`         | No       | Comma-separated tagged interfaces `{"type":"string"}`                                                                                                                |
-| `untagged`       | No       | Comma-separated untagged interfaces `{"type":"string"}`                                                                                                              |
+| `tagged`         | No       | Exact comma-separated tagged interface names or IDs. Interface lists require RouterOS 7.17 or later. `{"type":"string"}`                                             |
+| `untagged`       | No       | Exact comma-separated untagged interface names or IDs. Interface lists require RouterOS 7.17 or later. `{"type":"string"}`                                           |
 | `comment`        | No       | `{"type":"string"}`                                                                                                                                                  |
 | `disabled`       | No       | Disable this VLAN table entry `{"type":"boolean"}`                                                                                                                   |
 
