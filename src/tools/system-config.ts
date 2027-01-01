@@ -8,6 +8,7 @@
  * menus are hardware/version dependent, so reads fall back to a friendly
  * message when `commandUnsupported(result)`.
  */
+import { systemSettingsMatch } from "./_system-settings";
 import { setNtp } from "./_time-settings";
 import { z } from "zod";
 import { fingerprintOf } from "../core/approvals";
@@ -169,7 +170,7 @@ export const systemConfigTools: ToolModule = [
       "Use to set or clear the message displayed to users at login. " +
       "To read the current note use `get_note`. " +
       "Accepts optional `note` (text string) and `show_at_login` (boolean). " +
-      "Returns the updated note on success.",
+      "Verifies the requested text and visibility without returning the note.",
     inputSchema: {
       show_at_cli_login: z
         .boolean()
@@ -178,14 +179,22 @@ export const systemConfigTools: ToolModule = [
           "Expose the note to unauthenticated clients before the Telnet login prompt. Never include secrets.",
         ),
 
-      note: z.string().optional().describe("The note text to display"),
+      note: z
+        .string()
+        .optional()
+        .describe(
+          "Text to display. Use an empty string to clear the note or omit it to keep the current text.",
+        ),
       show_at_login: z.boolean().optional().describe("Show the note on login"),
     },
     async handler(a, ctx) {
       ctx.info("Setting system note");
       const base = "/system note set";
-      const cmd = new Cmd(base)
-        .opt("note", a.note)
+      if (a.show_at_cli_login !== undefined && (await isRouterOS6(ctx)))
+        return "Error: RouterOS 6 lacks show-at-cli-login.";
+      const write = new Cmd(base);
+      if (a.note !== undefined) write.set("note", a.note);
+      const cmd = write
         .bool("show-at-cli-login", a.show_at_cli_login)
         .bool("show-at-login", a.show_at_login)
         .build();
@@ -193,8 +202,13 @@ export const systemConfigTools: ToolModule = [
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to set system note: ${result}`;
 
-      const details = await executeMikrotikCommand("/system note print", ctx);
-      return `System note updated successfully:\n\n${details}`;
+      return (await systemSettingsMatch(ctx, "/system/note", {
+        note: a.note,
+        "show-at-cli-login": a.show_at_cli_login,
+        "show-at-login": a.show_at_login,
+      }))
+        ? "System note updated successfully. Requested settings verified."
+        : "Error: System note unconfirmed. Check the note and its visibility before retrying.";
     },
   }),
 

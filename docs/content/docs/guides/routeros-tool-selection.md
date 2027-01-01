@@ -500,6 +500,16 @@ The first three commands accept `duration` from 20ms through 5s, `freeze_frame_i
 }
 ```
 
+### Set a router name and login note
+
+Use `set_system_identity` for the [router name](https://manual.mikrotik.com/docs/cli-reference/system/identity/). The 64-byte limit includes spaces. For example, 32 copies of the Persian letter آ fit and 33 exceed the limit on CHR. A reset without a name restores the device default. Read the resulting name with `get_system_identity`.
+
+For the [login note](https://manual.mikrotik.com/docs/system-information-and-utilities/note/), `set_note` with `{"note":""}` clears the text and leaves visibility alone. Omit `note` when you only want to change visibility. The tool checks the exact text on the router without returning it. Use `get_note` to read it. Keep secrets out of the banner. With `show_at_cli_login` enabled, a Telnet client can see the text before authentication. CHR 6.49.18 lacks this setting. On 7.25.3 and 7.26rc4, an empty reset cleared the note and restored display after login only.
+
+Use `configure_routeros_settings` for the [console editor](https://manual.mikrotik.com/docs/cli-reference/console/settings/) or [screen](https://manual.mikrotik.com/docs/cli-reference/system/console/screen/). CHR 7.17.2 supports `sanitize-names` but lacks `tab-width` and `log-script-errors`. On 7.25.3 and 7.26rc4 an empty reset restored tab width 4, script error logging on, name sanitization off, 25 screen lines and a 10-minute blank interval.
+
+For [package update settings](https://manual.mikrotik.com/docs/cli-reference/system/package/update/) specify the full `vrf` name on RouterOS 7.26 or later. On 6.49.18 and 7.17.2 use only `channel`. Saving preferences does not check for, download or install packages.
+
 ### Set a manual offset and choose NTP sources
 
 Use `configure_routeros_settings` with `menu` and `confirm_menu` both set to [`/system/clock/manual`](https://manual.mikrotik.com/docs/cli-reference/system/clock/manual/). For example, these `properties` describe one local daylight saving period.

@@ -6,7 +6,7 @@ import { Cmd, looksLikeError } from "../core/routeros";
 import { parseRouterosDate } from "../core/routeros-parse";
 import { isRouterOS6 } from "../core/routeros-v6";
 import { peerAddress, peerAddressWithVrf, validScopedIPv6 } from "../core/schema";
-import { readRowValues, readSettingsValues } from "./_row-operation";
+import { readRowValues, readSettingsValues, vrfNameError } from "./_row-operation";
 
 const manual = "/system/clock/manual";
 const client = "/system/ntp/client";
@@ -112,12 +112,7 @@ export async function timeInputError(ctx: ToolContext, menu: Menu, p: Values) {
         : "Error: Supply distinct IPv4 broadcast addresses.";
     p[list] = entries.join(",");
   }
-  if (p.vrf !== undefined && p.vrf !== "main") {
-    if (typeof p.vrf !== "string" || !p.vrf.trim()) return "Error: Supply an exact VRF name.";
-    const query = new Cmd("/ip vrf print count-only where").set("name", p.vrf);
-    if ((await executeMikrotikCommand(query.build(), ctx).catch(() => "")).trim() !== "1")
-      return "Error: Supply an exact VRF name.";
-  }
+  return vrfNameError(ctx, p.vrf);
 }
 
 /** Bind approval to the static configuration, excluding live clock and sync status. */

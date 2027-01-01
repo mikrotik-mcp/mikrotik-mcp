@@ -1342,7 +1342,7 @@ test.each([
     expect(await set(invalid)).toContain(key);
     expect(command).not.toHaveBeenCalled();
     command.mockResolvedValue("");
-    if (menu === "/ipv6/nd/settings")
+    if (menu === "/ipv6/nd/settings" || menu === "/console/settings")
       command.mockResolvedValueOnce("").mockResolvedValueOnce("true");
     expect(await set(valid)).toContain("accepted");
     expect(command.mock.calls[0]?.[0]).toContain(`${key}=${valid}`);
@@ -4587,6 +4587,7 @@ test.each([
   const before = relay
     ? "prefer-relay-code: EUR2\r\nrelay-rtts: 50ms"
     : "mode: https\r\ncheck-certificate: yes\r\nchannel: long-term";
+  if (field === "vrf") command.mockResolvedValueOnce("1");
   command.mockResolvedValueOnce(inspect).mockResolvedValueOnce(before);
   const preview = JSON.parse(z.string().parse(await run(tool, request)));
   expect(preview.command).toContain(`${field}=${value}`);
@@ -4599,14 +4600,70 @@ test.each([
     const after = relay
       ? "prefer-relay-code: EUR1"
       : "mode: https \r\ncheck-certificate: yes\r\nchannel: stable\r\nip-version: ipv6\r\nvrf: mgmt";
+    command.mockClear();
+    if (field === "vrf") command.mockResolvedValueOnce("1");
     command
-      .mockClear()
       .mockResolvedValueOnce(inspect)
       .mockResolvedValueOnce(before.replace("50ms", "15ms"))
       .mockResolvedValueOnce("")
       .mockResolvedValueOnce(ok ? after : "status: unknown");
     expect(await confirm()).toContain(ok ? "verified" : "unconfirmed");
-    expect(command.mock.calls[2]?.[0]).toBe(preview.command);
+    expect(command.mock.calls[field === "vrf" ? 3 : 2]?.[0]).toBe(preview.command);
+  }
+});
+test("identity uses the same byte limit for set and reset and preserves spaces", async () => {
+  const menu = "/system/identity";
+  for (const name of ["", "x".repeat(65), "آ".repeat(33)]) {
+    await expect(run("set_system_identity", { name })).rejects.toThrow(z.ZodError);
+    expect(await run("reset_routeros_properties", { menu, properties: { name } })).toMatch(
+      /^Error:/,
+    );
+  }
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("true");
+  expect(await run("set_system_identity", { name: "آ".repeat(32) })).toContain("Verified");
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("false");
+  expect(await run("set_system_identity", { name: " Lab name " })).toContain("unconfirmed");
+  expect(command.mock.calls.at(-1)?.[0]).toContain('" Lab name "');
+});
+test("notes distinguish explicit clearing, visibility-only updates and multiline text", async () => {
+  const note = 'hello\n"$banner"';
+  for (const [args, text] of [
+    [{ note: "" }, 'note=""'],
+    [{ show_at_login: false }, "show-at-login=no"],
+    [{ note }, 'note="hello\\n\\"\\$banner\\""'],
+  ] as const) {
+    command.mockResolvedValueOnce("").mockResolvedValueOnce("true");
+    const result = await run("set_note", args);
+    expect(result).toContain("verified");
+    expect(result).not.toContain("hello");
+    const write = command.mock.calls.at(-2)?.[0];
+    expect(write).toBe(`/system note set ${text}`);
+    expect(command.mock.calls.at(-1)?.[0]).not.toContain("\n");
+  }
+  command.mockResolvedValueOnce("").mockRejectedValueOnce(new Error("lost"));
+  expect(await run("set_note", { note: "" })).toContain("unconfirmed");
+});
+test("old clients reject unsupported console settings before changing supported fields", async () => {
+  const set = (menu: string, properties: Record<string, unknown>) =>
+    run("configure_routeros_settings", { menu, confirm_menu: menu, properties });
+  version.minor = 17;
+  version.patch = 2;
+  expect(
+    await set("/console/settings", { "log-script-errors": false, "sanitize-names": true }),
+  ).toContain("7.17.2");
+  expect(
+    await set("/system/package/update", { channel: "stable", "ip-version": "auto" }),
+  ).toContain("7.17.2");
+  version.major = 6;
+  try {
+    expect(await run("set_note", { note: "example", show_at_cli_login: true })).toContain(
+      "RouterOS 6",
+    );
+    expect(await set("/console/settings", { "sanitize-names": false })).toContain("RouterOS 6");
+    expect(command).not.toHaveBeenCalled();
+  } finally {
+    version.major = 7;
   }
 });
 test("package resets pin HTTPS and certificate checks even when the caller omits them", async () => {
@@ -4639,8 +4696,12 @@ test("package update VRF is gated before any channel changes", async () => {
   expect(await set()).toContain("7.26");
   expect(command).not.toHaveBeenCalled();
   version.minor = 26;
+  command.mockResolvedValueOnce("0");
+  expect(await set()).toContain("exact VRF");
+  expect(command.mock.calls[0]?.[0]).toBe("/ip vrf print count-only where name=mgmt");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("true");
   expect(await set()).toContain("accepted");
-  expect(command.mock.calls[0]?.[0]).toBe("/system package update set channel=stable vrf=mgmt");
+  expect(command.mock.calls[2]?.[0]).toBe("/system package update set channel=stable vrf=mgmt");
 });
 
 test.each([

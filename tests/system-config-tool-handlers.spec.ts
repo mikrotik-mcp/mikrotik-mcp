@@ -91,6 +91,7 @@ test.each([
     expect(execute).not.toHaveBeenCalled();
     const lookup = name === "set_port" ? 1 : 0;
     if (lookup) execute.mockResolvedValueOnce("*A");
+    if (name === "set_note") execute.mockResolvedValueOnce("").mockResolvedValueOnce("true");
     if (name === "set_ntp_server")
       execute
         .mockResolvedValueOnce("")

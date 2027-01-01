@@ -44,7 +44,7 @@ test.each([
     "set_system_identity",
     { name: "Office Router" },
     "/system identity set",
-    "/system identity print",
+    "/system identity get",
     "system identity",
   ],
   [
@@ -64,6 +64,8 @@ test.each([
 ] as const)(
   "%s writes then verifies, but skips verification on failure",
   async (name, args, prefix, read, label) => {
+    if (name === "set_system_identity")
+      execute.mockResolvedValueOnce("").mockResolvedValueOnce("true");
     if (name === "set_system_clock")
       execute.mockResolvedValueOnce("").mockResolvedValueOnce("time-zone-autodetect: no");
     if (name === "set_ntp_client")
@@ -74,7 +76,7 @@ test.each([
       `${label.toLowerCase()} updated successfully`,
     );
     expect(String(execute.mock.calls[0]?.[0])).toContain(prefix);
-    expect(execute.mock.calls.at(-1)?.[0]).toBe(read);
+    expect(execute.mock.calls.at(-1)?.[0]).toContain(read);
     execute.mockClear();
     execute.mockResolvedValueOnce("failure: denied");
     expect(await call(name, args)).toContain(`Failed to set ${label}`);

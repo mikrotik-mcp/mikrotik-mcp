@@ -79,12 +79,12 @@ No tool-specific parameters.
 
 **Set System Login Note** · Risk: **write-idempotent**
 
-Writes the system-wide login banner text (`/system note set`). Use to set or clear the message displayed to users at login. To read the current note use `get_note`. Accepts optional `note` (text string) and `show_at_login` (boolean). Returns the updated note on success.
+Writes the system-wide login banner text (`/system note set`). Use to set or clear the message displayed to users at login. To read the current note use `get_note`. Accepts optional `note` (text string) and `show_at_login` (boolean). Verifies the requested text and visibility without returning the note.
 
 | Parameter           | Required | Definition                                                                                                             |
 | ------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `show_at_cli_login` | No       | Expose the note to unauthenticated clients before the Telnet login prompt. Never include secrets. `{"type":"boolean"}` |
-| `note`              | No       | The note text to display `{"type":"string"}`                                                                           |
+| `note`              | No       | Text to display. Use an empty string to clear the note or omit it to keep the current text. `{"type":"string"}`        |
 | `show_at_login`     | No       | Show the note on login `{"type":"boolean"}`                                                                            |
 
 ## get_ntp_server

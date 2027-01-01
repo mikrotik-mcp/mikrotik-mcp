@@ -360,6 +360,8 @@ test("each singleton previews its exact field set and emits only the confirmed p
     if (menu === bootMenu) command.mockResolvedValueOnce("self set cmd\nchild auto-upgrade arg");
     command.mockResolvedValueOnce("");
     if (menu === "/system/clock/manual") command.mockResolvedValueOnce("found\nv=3600");
+    if (["/system/package/update", "/console/settings", "/system/console/screen"].includes(menu))
+      command.mockResolvedValueOnce("true");
     if (menu === "/system/health") command.mockResolvedValueOnce("enabled");
     if (menu === "/system/health/settings" || menu === bootMenu || menu === wifiHistoryMenu)
       command.mockResolvedValueOnce(JSON.stringify(properties));
@@ -2372,7 +2374,7 @@ test("package update settings select a channel without staging or downgrading tr
   ] as const)
     expect(await set(properties)).toMatch(/^Error:/);
   expect(command).not.toHaveBeenCalled();
-  command.mockResolvedValueOnce("");
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("true");
   expect(
     await set({
       channel: "development",
@@ -2383,6 +2385,7 @@ test("package update settings select a channel without staging or downgrading tr
   ).toContain("accepted");
   expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
     "/system package update set channel=development mode=https check-certificate=yes ip-version=auto",
+    expect.stringContaining("/system package update get"),
   ]);
 });
 test("generic add, edit and singleton writes enforce the choices shown by discovery", async () => {
@@ -8627,9 +8630,33 @@ test("reset binds reviewed state, command and device before one write and readba
     command.mock.calls.filter(([s]) => s.startsWith("/ip pool reset")).map(([s]) => s),
   ).toEqual([plan.command]);
 });
+test("note approval binds the complete banner and reset checks both visibility defaults", async () => {
+  const menu = "/system/note",
+    input = { menu, properties: {} };
+  const read = (hash: string) =>
+    command
+      .mockResolvedValueOnce("self reset cmd\nchild note arg")
+      .mockResolvedValueOnce(hash.repeat(128));
+  read("a");
+  const plan = JSON.parse((await run(resetTool, input)) as string);
+  expect(plan.warning).toContain("before authentication");
+  expect(command.mock.calls[1]?.[0]).toContain("transform=sha512");
+  const request = { ...input, confirm_target: plan.confirm_target };
+  read("b");
+  expect(await run(resetTool, request)).toContain("Preview again");
+  read("a")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("c".repeat(128))
+    .mockResolvedValueOnce("false");
+  expect(await run(resetTool, request)).toContain("unconfirmed");
+  const check = command.mock.calls.at(-1)?.[0];
+  expect(check).toContain('($saved->"note")]=""');
+  expect(check).toContain('($saved->"show-at-cli-login")]="false"');
+  expect(check).toContain('($saved->"show-at-login")]="true"');
+});
 test("reset can restore singleton defaults, quotes overrides and never retries uncertain writes", async () => {
   const menu = "/system/note",
-    state = "note: hello";
+    state = "a".repeat(128);
   const read = () =>
     command.mockResolvedValueOnce("self reset cmd\nchild note arg").mockResolvedValueOnce(state);
   read();

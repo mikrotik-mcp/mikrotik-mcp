@@ -5,7 +5,9 @@
   "properties": {
     "name": {
       "type": "string",
-      "description": "New system identity / hostname"
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "System identity, 1 to 64 UTF-8 bytes. Spaces are preserved."
     }
   },
   "required": ["name"]

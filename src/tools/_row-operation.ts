@@ -27,6 +27,15 @@ export const rowId = z
   .regex(/^\*[0-9a-fA-F]+$/)
   .describe("Stable .id from a fresh listing");
 
+/** RouterOS accepts VRF prefixes, which can select a different network than requested. */
+export async function vrfNameError(ctx: ToolContext, name: unknown) {
+  if (name === undefined || name === "main") return;
+  if (typeof name !== "string" || !name.trim()) return "Error: Supply an exact VRF name.";
+  const query = new Cmd("/ip vrf print count-only where").set("name", name);
+  if ((await executeMikrotikCommand(query.build(), ctx).catch(() => "")).trim() !== "1")
+    return "Error: Supply an exact VRF name.";
+}
+
 /** Fetch selected values only after the selector matches exactly one row. Reject incomplete replies. */
 export async function readRowValues(
   ctx: ToolContext,

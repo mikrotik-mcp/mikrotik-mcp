@@ -43,9 +43,9 @@ No tool-specific parameters.
 
 Set the system hostname (`/system identity set`) — the name shown in neighbor discovery, Winbox title bar, and SSH prompts. To read the current value use `get_system_identity`. Returns the updated identity after the change.
 
-| Parameter | Required | Definition                                         |
-| --------- | -------- | -------------------------------------------------- |
-| `name`    | Yes      | New system identity / hostname `{"type":"string"}` |
+| Parameter | Required | Definition                                                                                                   |
+| --------- | -------- | ------------------------------------------------------------------------------------------------------------ |
+| `name`    | Yes      | System identity, 1 to 64 UTF-8 bytes. Spaces are preserved. `{"type":"string","minLength":1,"maxLength":64}` |
 
 ## get_system_resources
 

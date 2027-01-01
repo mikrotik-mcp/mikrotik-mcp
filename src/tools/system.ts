@@ -5,6 +5,7 @@
  * high-blast-radius lifecycle tools (reboot / shutdown), which require an
  * explicit `confirm=true` guard before they touch the device.
  */
+import { systemIdentity, systemSettingsMatch } from "./_system-settings";
 import { setNtp } from "./_time-settings";
 import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -201,16 +202,17 @@ export const systemTools: ToolModule = [
       "To read the current value use `get_system_identity`. " +
       "Returns the updated identity after the change.",
     inputSchema: {
-      name: z.string().describe("New system identity / hostname"),
+      name: systemIdentity,
     },
     async handler(a, ctx) {
-      ctx.info(`Setting system identity: name=${a.name}`);
+      ctx.info("Setting system identity");
       const cmd = new Cmd("/system identity set").set("name", a.name).build();
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to set system identity: ${result}`;
 
-      const details = await executeMikrotikCommand("/system identity print", ctx);
-      return `System identity updated successfully:\n\n${details}`;
+      return (await systemSettingsMatch(ctx, "/system/identity", { name: a.name }))
+        ? `System identity updated successfully. Verified name: ${a.name}`
+        : "Error: Identity unconfirmed. Read the name before retrying.";
     },
   }),
 

@@ -235,6 +235,12 @@ import {
   lteHardwareFields,
 } from "../core/routeros-config-fields";
 import type { BondMembers } from "./_interface-refs";
+import {
+  systemIdentity,
+  systemSettingsMenu,
+  systemSettingsMatch,
+  systemTextState,
+} from "./_system-settings";
 import { ntpSource, timeMenu, timeInputError, timeState, verifyTime } from "./_time-settings";
 import { dnsTimers, dnsTtl, resolverError, staticDnsReset, verifyDns } from "./dns";
 import { forwarderError } from "./_dns-forwarders";
@@ -576,6 +582,7 @@ import {
   matcherReferences,
   matcherReference,
   resolveSingleRowId,
+  vrfNameError,
   readRowValues,
   namedReferenceCondition,
   nextPoolError,
@@ -664,6 +671,16 @@ const attachmentResets = {
 const linkResets: Readonly<Record<string, { required: readonly string[]; warning: string }>> = {
   ...attachmentResets,
   ...addressResets,
+  "/system/identity": {
+    required: [],
+    warning:
+      "Omitting name restores a device-dependent identity visible in discovery and login prompts.",
+  },
+  "/system/note": {
+    required: [],
+    warning:
+      "Omitting note clears the banner. show-at-cli-login exposes it before authentication. Keep secrets out of the note.",
+  },
   "/system/clock/manual": {
     required: [],
     warning:
@@ -1807,7 +1824,8 @@ const teLegacyTimers: Record<string, z.ZodType> = {
 const scaledUint32 = scaledInteger(0, 4294967295);
 const distanceField = scaledInteger(1, 255);
 const missingOn7172: Readonly<Record<string, readonly string[]>> = {
-  "/console/settings": ["tab-width"],
+  "/console/settings": ["tab-width", "log-script-errors"],
+  "/system/package/update": ["mode", "check-certificate", "ip-version"],
   "/interface/lte/settings": ["link-recovery-timer"],
   "/caps-man/configuration": ["hw-protection-threshold"],
   "/caps-man/interface": ["configuration.hw-protection-threshold"],
@@ -4385,7 +4403,7 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
     .partial(),
   "/routing/rip/keys": z.object({ chain: label, "key-id": numericField(ripKeyId) }).partial(),
   "/system/note": z.object({ note: z.string().optional() }),
-  "/system/identity": z.object({ name: z.string().optional() }),
+  "/system/identity": z.object({ name: systemIdentity.optional() }),
   "/ip/pool": z
     .object({
       ranges: z.string().trim().min(1),
@@ -4894,6 +4912,14 @@ async function applyFields(
     const problem = await linkMemberError(ctx, menu, changes, unset, members);
     if (problem) return problem;
   }
+  if (menu === "/console/settings" && (await isRouterOS6(ctx)))
+    return "Error: RouterOS 6 has no /console/settings menu.";
+  if (
+    menu === "/system/package/update" &&
+    ["mode", "check-certificate", "ip-version"].some((k) => k in changes) &&
+    (await isRouterOS6(ctx))
+  )
+    return "Error: RouterOS 6 only supports channel here.";
   const missing = missingOn7172[menu]?.find((k) => Object.hasOwn(changes, k) || unset.includes(k));
   if (missing && isRouterOS7172(await routerOSVersion(ctx.device)))
     return `Error: RouterOS 7.17.2 lacks ${missing} on ${menu}.`;
@@ -5684,6 +5710,8 @@ async function applyFields(
     const version = await routerOSVersion(ctx.device);
     if (version && (version.major < 7 || (version.major === 7 && version.minor < 26)))
       return "Error: Package update VRF requires RouterOS 7.26 or later.";
+    const problem = await vrfNameError(ctx, changes.vrf);
+    if (problem) return problem;
   }
   if (
     [
@@ -8114,6 +8142,8 @@ export const routerConfigTools: ToolModule = [
           .raw("and")
           .set("user", properties.user!);
       const snapshot = async () => {
+        if (menu === "/system/identity" || menu === "/system/note")
+          return systemTextState(ctx, menu);
         if (timeMenu(menu)) return JSON.stringify(await timeState(ctx, menu, id));
         if (menu === databaseMenu) return inactiveManagerPath(ctx);
         if (guarded) return guarded.snapshot();
@@ -8482,6 +8512,13 @@ export const routerConfigTools: ToolModule = [
         if (reply.trim() === "skipped" && dhcpAllocationRules[menu])
           return "Error: Static DHCP row changed. Reset skipped.";
         const after = reply.trim() ? undefined : await snapshot();
+        if (systemSettingsMenu(menu) && !updates) {
+          if (!after || !(await systemSettingsMatch(ctx, menu, properties, true)))
+            return "Error: System reset unconfirmed. Verify settings before retrying.";
+          return menu === "/system/identity" && properties.name === undefined
+            ? "Reset accepted. A nonempty identity was verified. Read the device-specific name with get_system_identity."
+            : "Reset accepted. System settings verified.";
+        }
         if (timeMenu(menu))
           return after
             ? ((await verifyTime(ctx, menu, properties, id, before, after)) ??
@@ -9048,6 +9085,10 @@ export const routerConfigTools: ToolModule = [
         verifySnmp || cmr
           ? await executeMikrotikCommand(actual, ctx).catch(() => "failed")
           : await executeMikrotikCommand(actual, ctx);
+      if (systemSettingsMenu(menu) && !looksLikeError(result))
+        return (await systemSettingsMatch(ctx, menu, changes))
+          ? "Settings accepted. System settings verified."
+          : "Error: System settings unconfirmed. Read them before retrying.";
       if (menu === "/system/clock/manual" && !looksLikeError(result))
         return (
           (await verifyTime(ctx, menu, changes)) ??

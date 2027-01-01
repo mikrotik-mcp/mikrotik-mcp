@@ -71646,7 +71646,9 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "New system identity / hostname"
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "System identity, 1 to 64 UTF-8 bytes. Spaces are preserved."
           }
         },
         "required": ["name"]
@@ -72892,7 +72894,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Writes the system-wide login banner text (`/system note set`). Use to set or clear the message displayed to users at login. To read the current note use `get_note`. Accepts optional `note` (text string) and `show_at_login` (boolean). Returns the updated note on success.",
+      "description": "Writes the system-wide login banner text (`/system note set`). Use to set or clear the message displayed to users at login. To read the current note use `get_note`. Accepts optional `note` (text string) and `show_at_login` (boolean). Verifies the requested text and visibility without returning the note.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -72902,7 +72904,7 @@
             "type": "boolean"
           },
           "note": {
-            "description": "The note text to display",
+            "description": "Text to display. Use an empty string to clear the note or omit it to keep the current text.",
             "type": "string"
           },
           "show_at_login": {
