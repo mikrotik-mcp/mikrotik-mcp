@@ -1909,6 +1909,7 @@ test.each([
   ["/interface/mesh", "hwmp-rann-propagation-delay"],
   ["/interface/wireless/channels", "frequency"],
   ["/interface/wireless/channels", "width"],
+  ["/routing/ospf/instance", "domain-id"],
 ])("%s projects %s in writable units with explicit raw get", async (menu, value_name) => {
   const id = "*A";
   await run("read_routeros_table", { menu, fields: [value_name] });
@@ -6033,6 +6034,138 @@ test("bridge membership validates individual VLAN IDs and both range ends", asyn
     await expect(run("add_bridge_vlan", { bridge: "br", vlan_ids })).rejects.toThrow();
   expect(command).not.toHaveBeenCalled();
 });
+test("OSPF repeated names require a matching stable ID before set or removal", async () => {
+  const name = "branch",
+    instance_id = "*B";
+  command
+    .mockResolvedValueOnce("*A;*B")
+    .mockResolvedValueOnce("*A;*B")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("0");
+  expect(await run("update_ospf_instance", { name, disabled: true })).toContain("exactly one");
+  expect(await run("remove_ospf_instance", { name })).toContain("exactly one");
+  expect(await run("update_ospf_instance", { name, instance_id, disabled: true })).toContain(
+    "must match",
+  );
+  expect(await run("remove_ospf_instance", { name, instance_id })).toContain("missing");
+  expect(
+    command.mock.calls.every(([cmd]) => !cmd.includes(" set ") && !cmd.includes(" remove ")),
+  ).toBe(true);
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+  expect(await run("remove_ospf_instance", { name, instance_id })).toContain("removed");
+  expect(command.mock.calls.slice(-3).map(([cmd]) => cmd)).toEqual([
+    "/routing ospf instance print count-only where .id=*B and name=branch",
+    "/routing ospf instance remove numbers=*B",
+    "/routing ospf instance print count-only where .id=*B",
+  ]);
+});
+
+test("OSPF checks the domain ID, source list, DN flag and cleared policy on the selected row", async () => {
+  const update = (p: Record<string, unknown>) =>
+    run("update_ospf_instance", { name: "branch", ...p });
+  for (const p of [
+    { unset: ["disabled"] },
+    { unset: ["router-id"] },
+    { unset: ["routing-table", "routing_table"] },
+    { domain_tag: 1, unset: ["domain-tag"] },
+  ])
+    expect(await update(p)).toContain("distinct overrides");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("*A").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+  expect(
+    await update({
+      domain_id: "65011:10",
+      redistribute: "static, connected",
+      use_dn: false,
+      unset: ["routing_table"],
+    }),
+  ).toContain("unconfirmed");
+  const check = command.mock.lastCall![0];
+  expect(check).toContain("where .id=*A and ");
+  expect(check).toContain("and name=branch");
+  expect(check).toContain('value-name=domain-id as-string]="65011:10"');
+  expect(check).toContain('[:tostr $"redistribute"]="connected;static"');
+  expect(check).toContain('[:tostr $"use-dn"]="false"');
+  expect(check).toContain('[:tostr $"routing-table"]=""');
+});
+
+test("OSPF rejects invalid IDs and unverified references before add or reset", async () => {
+  const menu = "/routing/ospf/instance";
+  const add = (p: Record<string, unknown>) => run("add_ospf_instance", { name: "lab", ...p });
+  for (const p of [
+    { redistribute: "static,unknown" },
+    { domain_id: "65536:65536" },
+    { mpls_te_address: "192.0.2.1/24" },
+  ])
+    await expect(add(p)).rejects.toThrow();
+  for (const properties of [
+    { "domain-id": "192.0.2.1" },
+    { "mpls-te-area": "backbone" },
+    { redistribute: "stat" },
+  ])
+    expect(await run("reset_routeros_properties", { menu, id: "*A", properties })).toContain(
+      "Error:",
+    );
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValue("0");
+  for (const key of ["vrf", "routing_table", "router_id"])
+    expect(await add({ [key]: "ma" })).toContain("exact");
+  expect(command.mock.calls.every(([cmd]) => cmd.includes("print count-only where name="))).toBe(
+    true,
+  );
+});
+
+test("7.17.2 rejects unsupported OSPF policies and silent router ID replacement", async () => {
+  version.minor = 17;
+  version.patch = 2;
+  const add = (p: Record<string, unknown>) => run("add_ospf_instance", { name: "edge", ...p });
+  for (const p of [
+    { redistribute: "slaac" },
+    { router_id: "0.0.0.0" },
+    { version: 3, mpls_te_address: "192.0.2.1" },
+  ])
+    expect(await add(p)).toContain("7.17.2");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("192.0.2.1");
+  expect(
+    await run("reset_routeros_properties", {
+      menu: "/routing/ospf/instance",
+      id: "*A",
+      properties: { "router-id": "main", disabled: true },
+    }),
+  ).toContain("existing named");
+  expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
+    "/routing id print count-only where name=main",
+    ":put [/routing ospf instance get number=*A value-name=router-id]",
+  ]);
+});
+
+test("RouterOS 6 OSPF writes native route types and filter names", async () => {
+  version.major = 6;
+  try {
+    const add = (p: Record<string, unknown>) => run("add_ospf_instance", { name: "lab", ...p });
+    expect(await add({ redistribute: "static" })).toContain("RouterOS 6");
+    expect(await add({ version: 3 })).toContain("OSPFv3");
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("*C").mockResolvedValueOnce("*C name=lab");
+    expect(
+      await add({
+        redistribute_static: "as-type-1",
+        distribute_default: "never",
+        in_filter_chain: "branch",
+        domain_id: "192.0.2.1",
+      }),
+    ).toContain("successfully");
+    for (const [cmd] of command.mock.calls) {
+      expect(cmd).toContain("in-filter=branch");
+      expect(cmd).toContain("redistribute-static=as-type-1");
+      expect(cmd).not.toContain("version=");
+    }
+  } finally {
+    version.major = 7;
+  }
+});
+
 test("OSPF area removal binds one stable ID to its current name", async () => {
   const name = "branch",
     row_id = "*B";
@@ -6094,6 +6227,31 @@ test("OSPF static neighbor edits compare whole seconds on the same row", async (
     "/routing ospf static-neighbor set numbers=*A poll-interval=90",
     "/routing ospf static-neighbor print count-only where .id=*A and poll-interval=90",
   ]);
+});
+
+test("OSPF instance reset checks omitted version, VRF and named or literal router ID", async () => {
+  const input = { menu: "/routing/ospf/instance", id: "*A", properties: {} };
+  for (const [minor, router, expected] of [
+    [17, "edge", "version=2 and vrf=main and router-id=main"],
+    [17, "192.0.2.1", "version=2 and vrf=main and router-id=192.0.2.1"],
+    [25, "edge", "version=3 and vrf=lab and router-id=edge"],
+  ] as const) {
+    version.minor = minor;
+    version.patch = minor === 17 ? 2 : 3;
+    command.mockImplementation(async (line) => {
+      if (line.includes("inspect")) return "self reset cmd\nchild numbers arg";
+      if (line.includes("print detail"))
+        return `*A X name=test version=3 vrf=lab router-id=${router}`;
+      if (line.includes(" reset numbers=")) return "";
+      return "1";
+    });
+    const plan = JSON.parse(z.string().parse(await run("reset_routeros_properties", input)));
+    expect(JSON.stringify(plan)).toContain("named router ID reverts to main");
+    expect(
+      await run("reset_routeros_properties", { ...input, confirm_target: plan.confirm_target }),
+    ).toContain("verified");
+    expect(command.mock.calls.at(-1)?.[0]).toContain(expected);
+  }
 });
 
 test("OSPF previews disclose defaults that can change routing policy", async () => {
@@ -11994,7 +12152,11 @@ test.each([
   ["create_ppp_secret", { name: "lab", password: "test", service: "async" }, "service=async"],
   ["update_ppp_secret", { name: "lab", service: "async" }, "service=async"],
 ] as const)("%s sends the documented value %s", async (name, args, expected) => {
-  if (name === "update_switch_port" || name === "update_ppp_secret")
+  if (
+    name === "update_switch_port" ||
+    name === "update_ppp_secret" ||
+    name === "update_ospf_instance"
+  )
     command.mockResolvedValueOnce("*F");
   if (name === "update_switch_port") {
     command.mockResolvedValueOnce("1");

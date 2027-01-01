@@ -5,7 +5,13 @@
   "properties": {
     "name": {
       "type": "string",
-      "description": "OSPF instance name to remove"
+      "minLength": 1,
+      "description": "Current OSPF instance name."
+    },
+    "instance_id": {
+      "description": "Stable .id from list_ospf_instances. Required for repeated names. Both the ID and name must match.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
     }
   },
   "required": ["name"]

@@ -413,6 +413,8 @@ function fixture(name: string) {
     input.name = "lab";
     delete input.numbers;
   }
+  if (name === "update_ospf_instance")
+    return tool.handler({ name: "lab", disabled: true } as never, ctx);
   if (name === "add_ospf_area") input.area_id = "0.0.0.1";
   if (name === "add_ospf_area_range") input.prefix = "192.0.2.0/24";
   if (name === "add_bfd_configuration") input.interfaces = "ether1";
@@ -577,7 +579,8 @@ update_zerotier_instance update_zerotier_interface wake_on_lan
     name === "remove_bonding_interface" ||
     name === "update_bonding_interface" ||
     name === "remove_bridge_port" ||
-    name === "remove_mpls_interface"
+    name === "remove_mpls_interface" ||
+    name === "update_ospf_instance"
   )
     command.mockResolvedValueOnce("*F");
   expect(await reply(name)).toMatch(/^(Failed|Error:)/);
@@ -585,6 +588,13 @@ update_zerotier_instance update_zerotier_interface wake_on_lan
     expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
       ":put [/ip dhcp-client find where .id=*F]",
       "/ip dhcp-client renew numbers=*F",
+    ]);
+    return;
+  }
+  if (name === "update_ospf_instance") {
+    expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
+      ":put [/routing ospf instance find where name=lab]",
+      "/routing ospf instance set numbers=*F disabled=yes",
     ]);
     return;
   }
@@ -813,7 +823,7 @@ test.each(
   `
 add_address_list_entry add_bridge_port add_dhcp_alert add_dot1x_client add_dot1x_server
 add_dhcp_client create_dhcp_server create_ipv6_dhcp_server
-add_rip_instance add_ip_address add_ipv6_address add_ipv6_address_list_entry add_ipv6_dhcp_binding add_ipv6_dhcp_client
+add_ospf_instance add_rip_instance add_ip_address add_ipv6_address add_ipv6_address_list_entry add_ipv6_dhcp_binding add_ipv6_dhcp_client
 add_ipv6_dhcp_option add_ipv6_dhcp_relay add_ipv6_nd add_ipv6_nd_prefix add_logging_action
 add_logging_rule add_netwatch add_ovpn_server add_radius_server add_romon_port add_script
 add_switch_rule add_traffic_generator_port add_traffic_generator_stream add_traffic_monitor
@@ -852,7 +862,7 @@ create_ipsec_proposal create_sstp_client create_vlan_interface
 
 test.each(
   `
-add_bgp_connection add_ospf_instance add_pimsm_instance
+add_bgp_connection add_pimsm_instance
 add_routing_id add_routing_table add_wireguard_peer
 create_dhcp_network create_dhcp_pool
 create_ipv6_pool create_pppoe_server

@@ -1191,6 +1191,15 @@ export const routeSources = [
   "bgp-mpls-vpn",
   "slaac",
 ];
+export const ospfRedistribute = routingList(
+  routeSources,
+  "OSPF route sources",
+  true,
+  routingSelection,
+);
+export const ospfDomainId = z
+  .union([bgpRd, z.literal("")])
+  .describe("OSPF domain ID such as 65011:10 or 192.0.2.1:42. Empty text clears it.");
 export const ripRedistribute = routingList(
   routeSources,
   "RIP route sources",

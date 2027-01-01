@@ -76,7 +76,15 @@ import {
 } from "./_firewall-reset";
 import { hostVlan, switchMatches, switchDropVerified } from "./_switch-update";
 import { capsUnused, profileReset, sharedCapsProfile } from "./_profile-reset";
-import { legacyOspfRangeError, ospfField, verifyOspfRow, ospfResetWarnings } from "./routing-ospf";
+import {
+  ospfInstanceError,
+  legacyInstanceError,
+  clearOspfInstance,
+  legacyOspfRangeError,
+  ospfField,
+  verifyOspfRow,
+  ospfResetWarnings,
+} from "./routing-ospf";
 import { ripSeconds, ripTimerFields, verifyRipRow, ripResetWarning } from "./routing-rip";
 import { bgpTcpKey, bgpReferenceError, evpnError } from "./routing-bgp";
 import { isPonChange, ponInputs, writePon } from "./_pon";
@@ -405,6 +413,8 @@ import {
   ospfNetwork,
   wholeUnitTimer,
   ospfNetworks,
+  ospfDomainId,
+  ospfRedistribute,
   scopedPeerAddress,
   ripRedistribute,
   mqttKeepAlive,
@@ -2113,7 +2123,14 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
     "doh-max-server-connections": numericField(dohLimit).describe("Use 1..4294967295."),
   },
   "/routing/rule": { realm: uint32Field, "min-prefix": uint32Field },
-  "/routing/ospf/instance": { "domain-tag": uint32Field },
+  "/routing/ospf/instance": {
+    "domain-tag": uint32Field,
+    "domain-id": ospfDomainId,
+    "mpls-te-address": z
+      .union([z.ipv4(), z.ipv6()])
+      .describe("Use a complete IPv4 or IPv6 address."),
+    redistribute: ospfRedistribute,
+  },
   "/port": {
     "latency-timer": numericField(serialLatency).describe("Use 0..255 on FTDI adapters."),
   },
@@ -4978,11 +4995,12 @@ async function applyFields(
         if (!parsed.success) return `Error: ${key} — ${validator.description}`;
         if (
           validator === ripSources ||
+          validator === ospfRedistribute ||
           validator === ripRedistribute ||
           validator === ospfNetworks
         ) {
           const list = String(parsed.data);
-          if (key === "redistribute") {
+          if (validator === ripRedistribute) {
             const error = await ripRedistributionError(ctx, list);
             if (error) return error;
           }
@@ -5275,6 +5293,10 @@ async function applyFields(
   if (menu === "/cmr/alert") {
     const issue = cmrConditionError(changes, !row && changes["copy-from"] === undefined);
     if (issue) return issue;
+  }
+  if (menu === "/routing/ospf/instance" && !legacyOspf) {
+    const error = await ospfInstanceError(ctx, changes, row);
+    if (error) return error;
   }
   // Only interface and template resets already compare the saved area in their identity guard.
   if (menu.startsWith("/routing/ospf/") && (row || spec !== routingResetFields[menu])) {
@@ -6012,9 +6034,15 @@ async function unsetRow(menu: string, id: string, keys: string[], ctx: ToolConte
       : "Error: Script policy clear unconfirmed. Verify grants before retrying.";
   }
   // Native unset takes one value-name. Clear multiple overrides in one set to avoid partial loops.
-  const single = keys.length === 1 && path !== "/ppp secret" && !verifyOverrides;
+  const legacyOspf = menu === "/routing/ospf/instance" && (await isRouterOS6(ctx));
+  if (legacyOspf) {
+    const problem = await legacyInstanceError(ctx, {}, keys);
+    if (problem) return problem;
+  }
+  const single = !legacyOspf && keys.length === 1 && path !== "/ppp secret" && !verifyOverrides;
   const write = new Cmd(`${path} ${single ? "unset" : "set"}`).set("numbers", id);
-  if (single) write.set("value-name", keys[0]!);
+  if (legacyOspf) clearOspfInstance(write, keys, true);
+  else if (single) write.set("value-name", keys[0]!);
   else for (const key of keys) write.switch(key, false);
   const update =
     path === "/ppp secret"
@@ -6032,6 +6060,10 @@ async function unsetRow(menu: string, id: string, keys: string[], ctx: ToolConte
     `:do { :if (${check}) do={ ${update}; :if (${check}) do={ :put "accepted" } } }`,
   );
   const raw = await executeMikrotikCommand(cmd.build(), ctx).catch(() => "");
+  if (raw.trim() === "accepted" && menu === "/routing/ospf/instance")
+    return (
+      (await verifyOspfRow(ctx, path, id, {}, keys)) ?? "Unset accepted. OSPF overrides verified."
+    );
   if (raw.trim() === "accepted" && menu === "/routing/rip/instance")
     return (
       (await verifyRipRow(ctx, path, id, {}, keys)) ?? "Unset accepted. RIP overrides verified."
@@ -7453,7 +7485,9 @@ export const routerConfigTools: ToolModule = [
           spec,
           overrides,
           [],
-          menu === flowMenu || menu === "/ip/pool" || vpls ? id : undefined,
+          menu === flowMenu || menu === "/ip/pool" || menu === "/routing/ospf/instance" || vpls
+            ? id
+            : undefined,
           true,
         );
         if (problem) return problem;
@@ -8394,8 +8428,8 @@ export const routerConfigTools: ToolModule = [
               path,
               id,
               properties,
-              fieldsOf(rowSetFields[menu]!).unset,
-              true,
+              dedicatedUnset[menu]?.split(" ") ?? fieldsOf(rowSetFields[menu]!).unset,
+              before,
             )) ?? "OSPF reset verified. Check routing policy before enabling."
           );
         if (after && id && verifiedIpRows.has(menu))

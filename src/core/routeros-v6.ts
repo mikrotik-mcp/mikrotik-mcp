@@ -202,7 +202,7 @@ export function missingAddressFields(
 /** Keep stable IDs first. On v6 get includes disabled and dynamic flags omitted by as-value. */
 export async function printWithRowIds(read: string, ctx: { device?: string }) {
   const match =
-    /^(\/ip(?:v6)? (?:pool|address|route|firewall address-list)|\/routing (?:rip neighbor|ospf area(?: range)?)|\/queue type|\/interface list(?: member)?|\/interface mesh(?: port)?|\/mpls (?:interface|local-bindings|remote-bindings|ldp (?:interface|accept-filter|advertise-filter)|traffic-eng (?:interface|tunnel-path))|\/interface traffic-eng|\/ipv6 (?:nd(?: prefix)?|neighbor|dhcp-server (?:binding|option))) print( brief| detail| active| terse without-paging)? show-ids(?= |$)/.exec(
+    /^(\/ip(?:v6)? (?:pool|address|route|firewall address-list)|\/routing (?:rip neighbor|ospf (?:instance|area(?: range)?))|\/queue type|\/interface list(?: member)?|\/interface mesh(?: port)?|\/mpls (?:interface|local-bindings|remote-bindings|ldp (?:interface|accept-filter|advertise-filter)|traffic-eng (?:interface|tunnel-path))|\/interface traffic-eng|\/ipv6 (?:nd(?: prefix)?|neighbor|dhcp-server (?:binding|option))) print( brief| detail| active| terse without-paging)? show-ids(?= |$)/.exec(
       read,
     );
   if (!match || !(await isRouterOS6(ctx))) return read;

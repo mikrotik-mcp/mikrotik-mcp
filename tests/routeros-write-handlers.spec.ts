@@ -367,6 +367,7 @@ beforeEach(() => {
       text.startsWith(":put [/queue simple find where ") ||
       text.startsWith(":put [/queue tree find where ") ||
       text.startsWith(":put ([/queue tree find where ") ||
+      text.startsWith(":put [/routing ospf instance find where name=") ||
       text.startsWith(":put [/routing rip instance find where name=")
     )
       return "*A";
@@ -497,6 +498,25 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
     if (tool.name === "create_l2tp_client") args.allow_fast_path = false;
     if (tool.name === "add_bfd_configuration") delete args.match_all; // The fixture supplies selectors.
     if (tool.name === "add_ospf_area") args.type = "nssa";
+    if (tool.name === "add_ospf_instance" || tool.name === "update_ospf_instance") {
+      for (const key of Object.keys(args))
+        if (
+          key.startsWith("redistribute_") ||
+          key === "distribute_default" ||
+          key === "mpls_te_router_id" ||
+          key === "new_name" ||
+          key === "unset"
+        )
+          delete args[key];
+      Object.assign(args, {
+        router_id: "192.0.2.1",
+        domain_id: "65011:10",
+        mpls_te_area: "0.0.0.0",
+        mpls_te_address: "192.0.2.1",
+        redistribute: "static,connected",
+        version: 2,
+      });
+    }
     if (tool.name.includes("_rip_")) {
       delete args.comment;
       delete args.router_id;

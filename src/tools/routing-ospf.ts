@@ -1,5 +1,6 @@
 /** OSPF — `/routing ospf` (instance, area, area-range, interface-template, neighbor, lsa) — RouterOS v7. */
-import { prepareRename, replacementName } from "./_checked-write";
+import { parseRecords } from "../core/routeros-parse";
+import { replacementName } from "./_checked-write";
 import {
   printWithRowIds,
   isRouterOS6,
@@ -14,6 +15,7 @@ import {
 } from "./_interface-refs";
 import {
   rowId,
+  interfaceNameError,
   resolveSingleRowId,
   referenceCondition,
   routingReferenceError,
@@ -27,13 +29,20 @@ import {
   hostOrNetwork,
   ospfNetworks,
   routerUint32,
+  ospfRedistribute,
+  ospfDomainId,
+  routeSources,
+  peerAddress,
 } from "../core/schema";
+import { bgpReferenceError } from "./routing-bgp";
+import { dedicatedUnset } from "../core/routeros-config-fields";
 import { z } from "zod";
-import { addVerifiedRow, addSelectors } from "./_create-rule";
+import { addVerifiedRow, addWithDetails, addSelectors } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import {
+  readBackUnavailable,
   looksLikeError,
   isEmpty,
   commandUnsupported,
@@ -57,12 +66,20 @@ function emptyOspfTable(result: string) {
 }
 
 export const ospfResetWarnings: Record<string, string> = {
+  "/routing/ospf/instance":
+    "On 7.17.2, omitted version and VRF revert to 2 and main. A named router ID reverts to main, while a literal IPv4 ID persists. On 7.25.3 and 7.26rc4, all three settings persist. Repeat all policy overrides to preserve filters, redistribution, routing table, default origination, DN bit, domain and MPLS TE settings.",
   "/routing/ospf/area":
     "Repeat default-cost, no-summaries and nssa-translator to preserve them. On 7.17.2, omitted area-id and type revert to 0.0.0.0 and default.",
   "/routing/ospf/area/range":
     "An omitted advertise flag becomes yes, even on a previously suppressed range. Omitted cost returns to automatic.",
   "/routing/ospf/static-neighbor":
     "Omitted instance-id and poll-interval return to 0 and 2m. RouterOS 7.17.2 requires an interface suffix on the address.",
+};
+
+const ospfPath = "/routing ospf instance";
+const legacyKeys: Record<string, string> = {
+  "in-filter-chain": "in-filter",
+  "out-filter-chain": "out-filter",
 };
 
 type OspfFields = Record<string, string | boolean | number | undefined>;
@@ -99,12 +116,19 @@ export async function verifyOspfRow(
   id: string,
   fields: OspfFields,
   unset: string[] = [],
-  reset = false,
+  beforeReset?: string,
 ) {
   const legacy = await isRouterOS6(ctx);
   const early = isRouterOS7172(await routerOSVersion(ctx.device));
   const expected: OspfFields = { ...fields };
-  if (reset) {
+  if (beforeReset !== undefined) {
+    if (path === ospfPath) {
+      const previous = parseRecords(beforeReset).rows[0];
+      const router = previous?.["router-id"];
+      expected.version ??= early ? 2 : previous?.version;
+      expected.vrf ??= early ? "main" : previous?.vrf;
+      expected["router-id"] ??= early && !z.ipv4().safeParse(router).success ? "main" : router;
+    }
     if (path === "/routing ospf area range") expected.advertise ??= true;
     if (path === "/routing ospf static-neighbor") {
       expected["poll-interval"] ??= "2m";
@@ -123,16 +147,30 @@ export async function verifyOspfRow(
       check.raw(
         '((type=nssa and nssa-translator=candidate) or (type!=nssa and [:tostr $"nssa-translator"]=""))',
       );
-    else check.raw(`([:tostr $"${key}"]="")`);
+    else check.raw(`([:tostr $"${legacy ? (legacyKeys[key] ?? key) : key}"]="")`);
   }
+  matchOspfFields(check, expected, legacy);
+  if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
+    return "Error: OSPF settings unconfirmed. Verify the selected row before retrying.";
+}
+
+function matchOspfFields(check: Cmd, expected: OspfFields, legacy: boolean) {
   for (const [key, value] of Object.entries(expected)) {
     if (value === undefined || key === "copy-from") continue;
     check.raw("and");
     if (key === "comment" && value === "") check.switch(key, false);
+    else if (key === "domain-id" && !legacy)
+      // Numeric AS pairs in get and print as-value can become timestamps.
+      check.raw(
+        `([/routing ospf instance get number=$".id" value-name=domain-id as-string]=${quoted(value)})`,
+      );
+    else if (key === "redistribute") {
+      const selected = String(value).split(",");
+      const saved = routeSources.filter((source) => selected.includes(source)).join(";");
+      check.raw(`([:tostr $"redistribute"]=${quoted(saved)})`);
+    } else if (key === "use-dn") check.raw(`([:tostr $"use-dn"]=${quoted(value)})`);
     else ospfField(check, key, value, legacy);
   }
-  if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
-    return "Error: OSPF settings unconfirmed. Verify the selected row before retrying.";
 }
 
 /** RouterOS 6 has IPv4 ranges and reserves the maximum 24-bit route metric. */
@@ -147,6 +185,12 @@ async function addOspfRow(ctx: ToolContext, path: string, fields: OspfFields, co
   const cmd = new Cmd(`${path} add`);
   for (const [key, value] of Object.entries(fields))
     if (value !== undefined) ospfField(cmd, key, value, legacy);
+  if (path === ospfPath && !copy_from) {
+    const result = await addWithDetails(path, cmd, "OSPF instance", ctx, (read) =>
+      matchOspfFields(read, fields, legacy),
+    );
+    return result.startsWith("Failed") && commandUnsupported(result) ? UNSUPPORTED : result;
+  }
   return addVerifiedRow(path, cmd, ctx, { copy_from }, (id) =>
     verifyOspfRow(ctx, path, id, fields),
   );
@@ -157,11 +201,11 @@ async function changeOspfRow(
   cmd: Cmd,
   ctx: ToolContext,
   removeId?: string,
-  areaName?: string,
+  currentName?: string,
 ) {
   if (removeId) {
     const check = new Cmd(`${path} print count-only where`).set(".id", removeId);
-    if (areaName !== undefined) check.raw("and").set("name", areaName);
+    if (currentName !== undefined) check.raw("and").set("name", currentName);
     const count = await executeMikrotikCommand(check.build(), ctx);
     if (commandUnsupported(count)) return UNSUPPORTED;
     if (count.trim() !== "1")
@@ -184,6 +228,232 @@ async function changeOspfRow(
   return "Error: OSPF change unconfirmed. Refresh the table before retrying.";
 }
 
+const instanceUnset = dedicatedUnset["/routing/ospf/instance"]!.split(" ");
+const instanceSelector = {
+  name: z.string().min(1).describe("Current OSPF instance name."),
+  instance_id: rowId
+    .optional()
+    .describe(
+      "Stable .id from list_ospf_instances. Required for repeated names. Both the ID and name must match.",
+    ),
+};
+const legacySource = z
+  .enum(["no", "as-type-1", "as-type-2"])
+  .optional()
+  .describe("RouterOS 6 only. Set the external route type explicitly.");
+const legacyOptions = {
+  redistribute_connected: legacySource,
+  redistribute_static: legacySource,
+  redistribute_bgp: legacySource,
+  redistribute_rip: legacySource,
+  redistribute_other_ospf: legacySource,
+  distribute_default: z
+    .enum([
+      "never",
+      "always-as-type-1",
+      "always-as-type-2",
+      "if-installed-as-type-1",
+      "if-installed-as-type-2",
+    ])
+    .optional()
+    .describe("RouterOS 6 default origination and external route type."),
+  mpls_te_router_id: z.string().min(1).optional().describe("RouterOS 6 MPLS TE interface name."),
+};
+const instanceOptions = {
+  version: z.int().min(2).max(3).optional().describe("2 = OSPFv2, 3 = OSPFv3"),
+  out_filter_select: z.string().trim().min(1).optional(),
+  routing_table: z.string().trim().min(1).optional(),
+  router_id: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe("IPv4 address or exact RouterOS 7 /routing id name, including main."),
+  vrf: z.string().trim().min(1).optional(),
+  redistribute: ospfRedistribute.optional(),
+  in_filter_chain: z.string().optional().describe("Routing filter chain for received routes"),
+  out_filter_chain: z.string().optional().describe("Routing filter chain for redistributed routes"),
+  originate_default: originateDefault.optional(),
+  domain_id: z
+    .union([ospfDomainId, z.ipv4()])
+    .optional()
+    .describe("RouterOS 7 domain ID such as 65011:10 or 192.0.2.1:42. RouterOS 6 requires IPv4."),
+  domain_tag: routerUint32.optional().describe("OSPF domain tag (MPLS VPN PE-CE OSPF)"),
+  use_dn: z.boolean().optional().describe("Use/ignore DN bit on OSPF routes (MPLS VPN)"),
+  mpls_te_area: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe("IPv4 area ID on RouterOS 7, exact OSPF area name on RouterOS 6."),
+  mpls_te_address: peerAddress.optional().describe("Router address advertised for MPLS TE"),
+  comment: z.string().optional(),
+  disabled: z.boolean().optional(),
+  ...legacyOptions,
+};
+
+/** Validate exact references before applying any part of an instance policy. */
+export async function ospfInstanceError(ctx: ToolContext, fields: OspfFields, source?: string) {
+  const early = isRouterOS7172(await routerOSVersion(ctx.device));
+  if (fields.name !== undefined && (typeof fields.name !== "string" || !fields.name.trim()))
+    return "Error: Supply a nonempty OSPF instance name.";
+  if (fields["domain-id"] !== undefined && !ospfDomainId.safeParse(fields["domain-id"]).success)
+    return "Error: Use an OSPF domain ID such as 65011:10 or 192.0.2.1:42.";
+  if (fields["mpls-te-area"] !== undefined && !z.ipv4().safeParse(fields["mpls-te-area"]).success)
+    return "Error: Supply an IPv4 area ID for mpls-te-area.";
+  if (early) {
+    if (String(fields.redistribute).split(",").includes("slaac"))
+      return "Error: RouterOS 7.17.2 does not support OSPF redistribution of slaac.";
+    if (fields["router-id"] === "0.0.0.0")
+      return "Error: RouterOS 7.17.2 rejects router-id=0.0.0.0.";
+    if (
+      fields["mpls-te-address"] !== undefined &&
+      fields.version !== undefined &&
+      String(fields["mpls-te-address"]).includes(":") !== (Number(fields.version) === 3)
+    )
+      return "Error: Match the MPLS TE address family to the OSPF version on RouterOS 7.17.2.";
+  }
+  const router = fields["router-id"];
+  if (router !== undefined && !z.ipv4().safeParse(router).success) {
+    if (typeof router !== "string" || !router.trim())
+      return "Error: Supply an IPv4 address or exact /routing id name.";
+    const check = new Cmd("/routing id print count-only where").set("name", router);
+    if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+      return "Error: Supply an IPv4 address or exact /routing id name.";
+    // 7.17.2 acknowledges a named ID but keeps an existing literal IPv4 address.
+    if (early && source) {
+      const read = new Cmd(`${ospfPath} get`).set("number", source).set("value-name", "router-id");
+      const current = (
+        await executeMikrotikCommand(`:put [${read.build()}]`, ctx).catch(() => "")
+      ).trim();
+      if (!current || looksLikeError(current) || z.ipv4().safeParse(current).success)
+        return "Error: RouterOS 7.17.2 requires an existing named router ID before switching to another name. Check the original row.";
+    }
+  }
+  return bgpReferenceError(ctx, fields);
+}
+
+/** Keep v6 route types explicit because each redistributed source has its own metric type. */
+export async function legacyInstanceError(ctx: ToolContext, fields: OspfFields, unset: string[]) {
+  if (fields.version !== undefined && fields.version !== 2)
+    return "Error: RouterOS 6 uses a separate OSPFv3 menu.";
+  delete fields.version;
+  for (const key of [
+    "vrf",
+    "redistribute",
+    "out-filter-select",
+    "mpls-te-address",
+    "originate-default",
+  ]) {
+    if (fields[key] !== undefined || unset.includes(key))
+      return `Error: RouterOS 6 lacks ${key}. Use native OSPFv2 options such as redistribute_static or distribute_default.`;
+  }
+  if (fields["router-id"] !== undefined && !z.ipv4().safeParse(fields["router-id"]).success)
+    return "Error: RouterOS 6 requires an IPv4 router ID.";
+  if (fields["domain-id"] !== undefined && !z.ipv4().safeParse(fields["domain-id"]).success)
+    return "Error: RouterOS 6 requires an IPv4 domain ID.";
+  for (const [key, native] of Object.entries(legacyKeys)) {
+    if (fields[key] !== undefined) {
+      fields[native] = fields[key];
+      delete fields[key];
+    }
+  }
+  if (fields["mpls-te-router-id"] !== undefined) {
+    const error = await interfaceNameError(ctx, String(fields["mpls-te-router-id"]));
+    if (error) return error;
+  }
+  return routingReferenceError(ctx, "OSPF", { area: fields["mpls-te-area"] });
+}
+
+/** Build only allowlisted overrides. Legacy filters clear with an empty value. */
+export function clearOspfInstance(cmd: Cmd, keys: string[], legacy: boolean) {
+  for (const key of keys) {
+    if (legacy && legacyKeys[key]) cmd.set(legacyKeys[key], "");
+    else cmd.switch(key, false);
+  }
+  return cmd;
+}
+
+type InstanceInput = z.infer<z.ZodObject<typeof instanceOptions>> & {
+  name: string;
+  new_name?: string;
+  instance_id?: string;
+  copy_from?: string;
+  unset?: string[];
+};
+async function writeInstance(ctx: ToolContext, a: InstanceInput, create: boolean) {
+  const legacy = await isRouterOS6(ctx);
+  const fields: OspfFields = {};
+  if (create || a.new_name) fields.name = a.new_name ?? a.name;
+  if (create && !a.copy_from) fields.version = a.version ?? 2;
+  for (const key of Object.keys(instanceOptions) as (keyof typeof instanceOptions)[]) {
+    if (a[key] !== undefined) fields[key.replaceAll("_", "-")] = a[key];
+  }
+  const unset = (a.unset ?? []).map((key) => key.replaceAll("_", "-"));
+  if (
+    new Set(unset).size !== unset.length ||
+    unset.some(
+      (key) =>
+        (!instanceUnset.includes(key) && !(legacy && key === "mpls-te-router-id")) ||
+        fields[key] !== undefined,
+    )
+  )
+    return `Error: Unset distinct overrides without assigning them. Choose from ${instanceUnset.join(", ")}.`;
+  if (
+    !legacy &&
+    Object.keys(legacyOptions).some((key) => fields[key.replaceAll("_", "-")] !== undefined)
+  )
+    return "Error: The per-source route types, distribute_default and mpls_te_router_id require RouterOS 6.";
+  if (legacy) {
+    const error = await legacyInstanceError(ctx, fields, unset);
+    if (error) return error;
+  }
+  if (!Object.keys(fields).length && !unset.length) return "No updates specified.";
+  const id = create
+    ? undefined
+    : (a.instance_id ?? (await resolveSingleRowId(ospfPath, "name", a.name, undefined, ctx)));
+  if (!create && !id)
+    return "Error: Expected exactly one OSPF instance. Check name and instance_id or whether OSPF is unsupported.";
+  if (a.instance_id) {
+    const target = new Cmd(`${ospfPath} print count-only where`)
+      .set(".id", a.instance_id)
+      .raw("and")
+      .set("name", a.name);
+    if ((await executeMikrotikCommand(target.build(), ctx)).trim() !== "1")
+      return "Error: OSPF name and instance_id must match one row.";
+  }
+  if (a.new_name && a.new_name !== a.name) {
+    const duplicate = new Cmd(`${ospfPath} print count-only where`).set("name", a.new_name);
+    if ((await executeMikrotikCommand(duplicate.build(), ctx)).trim() !== "0")
+      return "Error: Duplicate or inaccessible destination selector.";
+  }
+  if (!legacy) {
+    const error = await ospfInstanceError(ctx, fields, id ?? a.copy_from);
+    if (error) return error;
+  }
+  if (!id) return addOspfRow(ctx, ospfPath, fields, a.copy_from);
+  const cmd = new Cmd(`${ospfPath} set`).set("numbers", id);
+  for (const [key, value] of Object.entries(fields))
+    if (value !== undefined) ospfField(cmd, key, value, legacy);
+  const result = await executeMikrotikCommand(clearOspfInstance(cmd, unset, legacy).build(), ctx);
+  if (commandUnsupported(result)) return UNSUPPORTED;
+  if (looksLikeError(result)) return "Error: RouterOS rejected the OSPF instance update.";
+  const error = await verifyOspfRow(
+    ctx,
+    ospfPath,
+    id,
+    { name: a.new_name ?? a.name, ...fields },
+    unset,
+  );
+  if (error) return error;
+  const detail = new Cmd(`${ospfPath} print detail show-ids where`).set(".id", id);
+  const saved = await executeMikrotikCommand(await printWithRowIds(detail.build(), ctx), ctx).catch(
+    () => "",
+  );
+  const summary = `OSPF instance verified on ${id}.`;
+  return readBackUnavailable(saved) ? summary : `${summary}\n\n${saved}`;
+}
+
 export const routingOspfTools: ToolModule = [
   // ── Instances ─────────────────────────────────────────────────────────────
   defineTool({
@@ -191,14 +461,17 @@ export const routingOspfTools: ToolModule = [
     title: "List OSPF Instances",
     annotations: READ,
     description:
-      "List all OSPF instances (`/routing ospf instance`) — each instance is one OSPF process with a fixed " +
+      "List all OSPF instances (`/routing ospf instance`) — each stable .id identifies an OSPF process with a " +
       "protocol version (2=OSPFv2/IPv4, 3=OSPFv3/IPv6), router-id, redistribution list, and import/export " +
       "filter chains. Use this to verify running processes before adding areas or interface templates. " +
       "For area topology use list_ospf_areas; for per-link config use list_ospf_interface_templates; " +
       "for adjacency state use list_ospf_neighbors. Returns full detail for every instance including disabled ones.",
     async handler(_a, ctx) {
       ctx.info("Listing OSPF instances");
-      const result = await executeMikrotikCommand("/routing ospf instance print detail", ctx);
+      const result = await executeMikrotikCommand(
+        await printWithRowIds("/routing ospf instance print detail show-ids", ctx),
+        ctx,
+      );
       if (commandUnsupported(result)) return UNSUPPORTED;
       return isEmpty(result) ? "No OSPF instances found." : `OSPF INSTANCES:\n\n${result}`;
     },
@@ -213,65 +486,16 @@ export const routingOspfTools: ToolModule = [
       "`version` 2 = OSPFv2 (IPv4 routing), 3 = OSPFv3 (IPv6 routing); each address family needs its own instance. " +
       "`router_id` may be an IPv4 address, 'main', or the name of a `/routing id`. " +
       "`redistribute` is a comma-separated list (connected,static,rip,bgp,…). " +
-      "Requires RouterOS v7 with the routing package. " +
+      "On RouterOS 6 use OSPFv2 and explicit per-source redistribution types. " +
       "After creating an instance, add areas with add_ospf_area and bind interfaces with add_ospf_interface_template. " +
-      "Returns the created instance's full detail.",
+      "Returns verified detail or the stable ID of a copy.",
     inputSchema: {
       copy_from: addSelectors.copy_from,
-      out_filter_select: z.string().trim().min(1).optional(),
-      routing_table: z.string().trim().min(1).optional(),
-
-      name: z.string().trim().min(1).describe("Unique instance name"),
-      version: z.number().int().min(2).max(3).optional().describe("2 = OSPFv2, 3 = OSPFv3"),
-      router_id: z.string().optional().describe("IPv4 address, 'main', or a /routing id name"),
-      vrf: z.string().optional(),
-      redistribute: z.string().optional().describe('Comma list, e.g. "connected,static"'),
-      in_filter_chain: z.string().optional().describe("Routing filter chain for received routes"),
-      out_filter_chain: z
-        .string()
-        .optional()
-        .describe("Routing filter chain for redistributed routes"),
-      originate_default: originateDefault.optional().describe("never, if-installed, or always"),
-      domain_id: z.string().optional().describe("OSPF domain ID (MPLS VPN PE-CE OSPF)"),
-      domain_tag: routerUint32.optional().describe("OSPF domain tag (MPLS VPN PE-CE OSPF)"),
-      use_dn: z.boolean().optional().describe("Use/ignore DN bit on OSPF routes (MPLS VPN)"),
-      mpls_te_area: z.string().optional().describe("Area used for MPLS traffic engineering"),
-      mpls_te_address: z.string().optional().describe("Router address advertised for MPLS TE"),
-      comment: z.string().optional(),
-      disabled: z.boolean().optional(),
+      name: z.string().trim().min(1).describe("OSPF instance name. Prefer a unique name."),
+      ...instanceOptions,
     },
     async handler(a, ctx) {
-      ctx.info(`Adding OSPF instance: ${a.name}`);
-      const legacy = await isRouterOS6(ctx);
-      if (legacy && a.version !== undefined && a.version !== 2)
-        return "Error: RouterOS 6 uses a separate OSPFv3 menu.";
-      const cmd = new Cmd("/routing ospf instance add")
-        .set("name", a.name)
-        .opt("version", legacy ? undefined : (a.version ?? (a.copy_from ? undefined : 2)))
-        .opt("out-filter-select", a.out_filter_select)
-        .opt("routing-table", a.routing_table)
-        .opt("router-id", a.router_id)
-        .opt("vrf", a.vrf)
-        .opt("redistribute", a.redistribute)
-        .opt("in-filter-chain", a.in_filter_chain)
-        .opt("out-filter-chain", a.out_filter_chain)
-        .opt("originate-default", a.originate_default)
-        .opt("domain-id", a.domain_id)
-        .opt("domain-tag", a.domain_tag)
-        .opt("mpls-te-area", a.mpls_te_area)
-        .opt("mpls-te-address", a.mpls_te_address);
-      if (a.use_dn !== undefined) cmd.bool("use-dn", a.use_dn);
-      cmd.opt("comment", a.comment).bool("disabled", a.disabled);
-
-      if (a.copy_from) return addVerifiedRow("/routing ospf instance", cmd, ctx, a);
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-      if (commandUnsupported(result)) return UNSUPPORTED;
-      if (looksLikeError(result)) return `Failed to add OSPF instance: ${result}`;
-      const details = await executeMikrotikCommand(
-        `/routing ospf instance print detail where name=${quoted(a.name)}`,
-        ctx,
-      );
-      return `OSPF instance '${a.name}' added successfully:\n\n${details}`;
+      return writeInstance(ctx, a, true);
     },
   }),
 
@@ -286,63 +510,15 @@ export const routingOspfTools: ToolModule = [
       "`name` identifies the target instance (use list_ospf_instances to find names). " +
       "Returns the updated instance detail. To remove an instance entirely use remove_ospf_instance.",
     inputSchema: {
+      ...instanceSelector,
       new_name: replacementName,
-      out_filter_select: z.string().trim().min(1).optional(),
-      routing_table: z.string().trim().min(1).optional(),
-      vrf: z.string().trim().min(1).optional(),
-      version: z.number().int().min(2).max(3).optional(),
-
-      unset: unsetProperties,
-      name: z.string().describe("Existing OSPF instance name"),
-      router_id: z.string().optional(),
-      redistribute: z.string().optional(),
-      in_filter_chain: z.string().optional(),
-      out_filter_chain: z.string().optional(),
-      originate_default: originateDefault.optional(),
-      domain_id: z.string().optional().describe("OSPF domain ID (MPLS VPN PE-CE OSPF)"),
-      domain_tag: routerUint32.optional().describe("OSPF domain tag (MPLS VPN PE-CE OSPF)"),
-      use_dn: z.boolean().optional().describe("Use/ignore DN bit on OSPF routes (MPLS VPN)"),
-      mpls_te_area: z.string().optional().describe("Area used for MPLS traffic engineering"),
-      mpls_te_address: z.string().optional().describe("Router address advertised for MPLS TE"),
-      comment: z.string().optional(),
-      disabled: z.boolean().optional(),
+      ...instanceOptions,
+      unset: unsetProperties.describe(
+        `Clear distinct overrides without assigning them. Choose from ${instanceUnset.join(", ")}. Snake case is accepted. RouterOS 6 also accepts mpls_te_router_id.`,
+      ),
     },
     async handler(a, ctx) {
-      ctx.info(`Updating OSPF instance: ${a.name}`);
-      const rename = await prepareRename("/routing ospf instance", a, ctx);
-      if (typeof rename === "string") return rename;
-      const base = rename?.base ?? `/routing ospf instance set [find name=${quoted(a.name)}]`;
-      const cmd = new Cmd(base)
-        .opt("name", a.new_name)
-        .opt("out-filter-select", a.out_filter_select)
-        .opt("routing-table", a.routing_table)
-        .opt("vrf", a.vrf)
-        .opt("version", a.version)
-        .opt("router-id", a.router_id)
-        .opt("redistribute", a.redistribute)
-        .opt("in-filter-chain", a.in_filter_chain)
-        .opt("out-filter-chain", a.out_filter_chain)
-        .opt("originate-default", a.originate_default)
-        .opt("domain-id", a.domain_id)
-        .opt("domain-tag", a.domain_tag)
-        .opt("mpls-te-area", a.mpls_te_area)
-        .opt("mpls-te-address", a.mpls_te_address);
-      if (a.use_dn !== undefined) cmd.bool("use-dn", a.use_dn);
-      if (a.comment !== undefined) cmd.set("comment", a.comment);
-      if (a.disabled !== undefined) cmd.bool("disabled", a.disabled);
-
-      const built = cmd.unset(a.unset).build();
-      if (built === base) return "No updates specified.";
-      if (rename) return rename.write(built);
-
-      const result = await executeMikrotikCommand(built, ctx);
-      if (commandUnsupported(result)) return UNSUPPORTED;
-      if (looksLikeError(result)) return `Failed to update OSPF instance: ${result}`;
-      const details = await executeMikrotikCommand(
-        `/routing ospf instance print detail where name=${quoted(a.name)}`,
-        ctx,
-      );
-      return `OSPF instance '${a.name}' updated successfully:\n\n${details}`;
+      return writeInstance(ctx, a, false);
     },
   }),
 
@@ -357,16 +533,19 @@ export const routingOspfTools: ToolModule = [
       "(remove_ospf_interface_template) first to avoid orphaned config or removal errors. " +
       "Irreversible — all OSPF adjacencies for that process will drop immediately. " +
       "For a non-destructive pause use update_ospf_instance with disabled=true.",
-    inputSchema: { name: z.string().describe("OSPF instance name to remove") },
+    inputSchema: instanceSelector,
     async handler(a, ctx) {
-      ctx.info(`Removing OSPF instance: ${a.name}`);
-      const result = await executeMikrotikCommand(
-        `/routing ospf instance remove [find name=${quoted(a.name)}]`,
+      const id =
+        a.instance_id ?? (await resolveSingleRowId(ospfPath, "name", a.name, undefined, ctx));
+      if (!id)
+        return "Error: Expected exactly one OSPF instance. Check name and instance_id or whether OSPF is unsupported.";
+      return changeOspfRow(
+        ospfPath,
+        new Cmd(`${ospfPath} remove`).set("numbers", id),
         ctx,
+        id,
+        a.name,
       );
-      if (commandUnsupported(result)) return UNSUPPORTED;
-      if (looksLikeError(result)) return `Failed to remove OSPF instance: ${result}`;
-      return `OSPF instance '${a.name}' removed successfully.`;
     },
   }),
 

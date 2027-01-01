@@ -1067,6 +1067,33 @@ address family, VRF, disabled state and timers. It cleared `in-filter-chain`,
 and `routing-table`. Repeat the policies you need to keep in the reset request,
 or use `update_rip_instance` with `unset` to clear individual overrides.
 
+## OSPF instances
+
+Use `list_ospf_instances` to look up the current name and stable ID of an
+[OSPF instance](https://manual.mikrotik.com/docs/cli-reference/routing/ospf/instance/).
+On 7.25.3 and 7.26rc4 the same name can identify multiple processes. Pass
+`instance_id` alongside `name` to edit or remove one of them. Use `new_name`
+to rename the selected process. Check references from areas before removal.
+
+On RouterOS 7, use an IPv4 address or an exact [router ID](https://manual.mikrotik.com/docs/cli-reference/routing/id/)
+name for `router_id`. Supply full VRF and routing table names. On 7.17.2 an
+existing literal router ID can survive an attempted change to a named one on
+edit, copy or reset. The tools reject that transition before writing. This
+version also rejects `slaac` redistribution and requires an MPLS TE address
+matching the OSPF address family.
+
+For `domain_id`, use a route distinguisher such as `65011:10` or
+`192.0.2.1:42`. The table reader requests the CLI spelling of `domain-id`
+because RouterOS can interpret a numeric pair as a time. An explicit
+`as_string=false` on a single-field read returns the raw value.
+
+On RouterOS 6.49.18 the instance menu handles OSPFv2. Router and domain IDs
+are IPv4 addresses. Use `redistribute_connected`, `redistribute_static`,
+`redistribute_bgp`, `redistribute_rip` or `redistribute_other_ospf` with
+`no`, `as-type-1` or `as-type-2`. For default origination specify
+`distribute_default`, for example `if-installed-as-type-1`. For MPLS TE use
+an exact area name in `mpls_te_area` and an interface in `mpls_te_router_id`.
+
 ## OSPF areas, ranges and static neighbors
 
 Check `list_ospf_areas` before removing an [area](https://manual.mikrotik.com/docs/cli-reference/routing/ospf/area/).
@@ -2840,6 +2867,7 @@ Use `get_mpls_forwarding_table` with `include_bindings=true` to find stable IDs.
 
 Check omitted settings before confirming a reset on RouterOS 7.
 
+- **OSPF instance** — On CHR 7.17.2, an empty reset switched OSPFv3 to OSPFv2, restored the VRF and a named router ID to `main`, and retained a literal IPv4 router ID. CHR 7.25.3 and 7.26rc4 kept the version, VRF and router ID. Supply all three explicitly to preserve them across versions. All three builds kept the name, comment and disabled state and cleared the domain ID and tag, DN override, MPLS TE area and address, routing table, redistribution, default origination, filter chains and output selection. Use `update_ospf_instance` with `unset` to clear individual overrides.
 - **OSPF area** — Repeat `default-cost`, `no-summaries` and `nssa-translator` to preserve them. On 7.17.2, an empty reset also returns `area-id` to `0.0.0.0` and `type` to `default`. An NSSA uses `candidate` when its translator override is cleared on that version.
 - **OSPF area range** — Repeat `advertise=false` to keep a summary suppressed. Omission enables advertisement and an omitted cost returns to automatic.
 - **OSPF static neighbor** — Omission restores `instance-id=0` and `poll-interval=2m`.

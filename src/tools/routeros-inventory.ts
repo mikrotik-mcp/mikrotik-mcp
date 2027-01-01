@@ -272,6 +272,7 @@ function displayedTextField(menu: string, field: string) {
   if (menu === "/interface/mesh") return field === meshDelayField;
   if (menu === "/interface/wireless/channels") return field === "frequency" || field === "width";
   if (menu === "/routing/route") return field === "dst-address";
+  if (menu === "/routing/ospf/instance") return field === "domain-id";
   if (menu === "/interface/vpls") return field === "vpls-id";
   if (menu === "/routing/bgp/vpls")
     return ["rd", "export-route-targets", "import-route-targets", "current-peers"].includes(field);
@@ -343,7 +344,9 @@ async function readValue(a: ValueInput, available: string[], ctx: ToolContext, c
     (a.menu === "/system/resource/irq" && a.value_name === "cpu");
   const asString =
     a.as_string ??
-    (!a.as_string_value && (price || display || displayedTextField(a.menu, a.value_name)));
+    (!a.as_string_value &&
+      (price || display || displayedTextField(a.menu, a.value_name)) &&
+      !(a.menu === "/routing/ospf/instance" && (await isRouterOS6(ctx))));
   const legacyDelay =
     asString &&
     a.menu === "/interface/mesh" &&
@@ -1442,7 +1445,8 @@ export const inventoryTools: ToolModule = [
         if (
           typeof value === "string" &&
           displayedTextField(a.menu, key) &&
-          ((a.menu === "/routing/route" && (operator === "~" || /^\d+:\d+$/.test(value))) ||
+          ((a.menu === "/routing/ospf/instance" && version?.major !== 6) ||
+            (a.menu === "/routing/route" && (operator === "~" || /^\d+:\d+$/.test(value))) ||
             ((a.menu === "/routing/bgp/vpls" || a.menu === "/interface/vpls") &&
               (key === "current-peers" ||
                 isRouterOS7172(version) ||

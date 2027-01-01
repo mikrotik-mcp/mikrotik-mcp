@@ -3,11 +3,27 @@
   "title": "update_ospf_instance",
   "type": "object",
   "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Current OSPF instance name."
+    },
+    "instance_id": {
+      "description": "Stable .id from list_ospf_instances. Required for repeated names. Both the ID and name must match.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "new_name": {
       "description": "Optional replacement name. Verify references before renaming. The existing name selects one row and the result is checked by its stable ID.",
       "type": "string",
       "minLength": 1,
       "pattern": "^\\P{Cc}+$"
+    },
+    "version": {
+      "description": "2 = OSPFv2, 3 = OSPFv3",
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 3
     },
     "out_filter_select": {
       "type": "string",
@@ -17,37 +33,25 @@
       "type": "string",
       "minLength": 1
     },
+    "router_id": {
+      "description": "IPv4 address or exact RouterOS 7 /routing id name, including main.",
+      "type": "string",
+      "minLength": 1
+    },
     "vrf": {
       "type": "string",
       "minLength": 1
     },
-    "version": {
-      "type": "integer",
-      "minimum": 2,
-      "maximum": 3
-    },
-    "unset": {
-      "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
-      "type": "array",
-      "items": {
-        "type": "string",
-        "pattern": "^[a-z][a-z0-9_-]*$"
-      }
-    },
-    "name": {
-      "type": "string",
-      "description": "Existing OSPF instance name"
-    },
-    "router_id": {
-      "type": "string"
-    },
     "redistribute": {
-      "type": "string"
+      "type": "string",
+      "description": "Comma-separated OSPF route sources from connected, static, rip, ospf, isis, bgp, vpn, dhcp, fantasy, modem, bgp-mpls-vpn, slaac. Empty text clears the list."
     },
     "in_filter_chain": {
+      "description": "Routing filter chain for received routes",
       "type": "string"
     },
     "out_filter_chain": {
+      "description": "Routing filter chain for redistributed routes",
       "type": "string"
     },
     "originate_default": {
@@ -55,8 +59,27 @@
       "enum": ["never", "always", "if-installed"]
     },
     "domain_id": {
-      "description": "OSPF domain ID (MPLS VPN PE-CE OSPF)",
-      "type": "string"
+      "description": "RouterOS 7 domain ID such as 65011:10 or 192.0.2.1:42. RouterOS 6 requires IPv4.",
+      "anyOf": [
+        {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "Use one route distinguisher such as 192.0.2.1:1010 or 65011:1010. A four-byte AS or IPv4 address allows a suffix of 0..65535."
+            },
+            {
+              "type": "string",
+              "const": ""
+            }
+          ],
+          "description": "OSPF domain ID such as 65011:10 or 192.0.2.1:42. Empty text clears it."
+        },
+        {
+          "type": "string",
+          "format": "ipv4",
+          "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+        }
+      ]
     },
     "domain_tag": {
       "description": "OSPF domain tag (MPLS VPN PE-CE OSPF)",
@@ -69,18 +92,79 @@
       "type": "boolean"
     },
     "mpls_te_area": {
-      "description": "Area used for MPLS traffic engineering",
-      "type": "string"
+      "description": "IPv4 area ID on RouterOS 7, exact OSPF area name on RouterOS 6.",
+      "type": "string",
+      "minLength": 1
     },
     "mpls_te_address": {
       "description": "Router address advertised for MPLS TE",
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "ipv4",
+          "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+        },
+        {
+          "type": "string",
+          "format": "ipv6",
+          "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+        }
+      ]
     },
     "comment": {
       "type": "string"
     },
     "disabled": {
       "type": "boolean"
+    },
+    "redistribute_connected": {
+      "description": "RouterOS 6 only. Set the external route type explicitly.",
+      "type": "string",
+      "enum": ["no", "as-type-1", "as-type-2"]
+    },
+    "redistribute_static": {
+      "description": "RouterOS 6 only. Set the external route type explicitly.",
+      "type": "string",
+      "enum": ["no", "as-type-1", "as-type-2"]
+    },
+    "redistribute_bgp": {
+      "description": "RouterOS 6 only. Set the external route type explicitly.",
+      "type": "string",
+      "enum": ["no", "as-type-1", "as-type-2"]
+    },
+    "redistribute_rip": {
+      "description": "RouterOS 6 only. Set the external route type explicitly.",
+      "type": "string",
+      "enum": ["no", "as-type-1", "as-type-2"]
+    },
+    "redistribute_other_ospf": {
+      "description": "RouterOS 6 only. Set the external route type explicitly.",
+      "type": "string",
+      "enum": ["no", "as-type-1", "as-type-2"]
+    },
+    "distribute_default": {
+      "description": "RouterOS 6 default origination and external route type.",
+      "type": "string",
+      "enum": [
+        "never",
+        "always-as-type-1",
+        "always-as-type-2",
+        "if-installed-as-type-1",
+        "if-installed-as-type-2"
+      ]
+    },
+    "mpls_te_router_id": {
+      "description": "RouterOS 6 MPLS TE interface name.",
+      "type": "string",
+      "minLength": 1
+    },
+    "unset": {
+      "description": "Clear distinct overrides without assigning them. Choose from domain-id, domain-tag, in-filter-chain, mpls-te-address, mpls-te-area, originate-default, out-filter-chain, out-filter-select, redistribute, routing-table, use-dn. Snake case is accepted. RouterOS 6 also accepts mpls_te_router_id.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]*$"
+      }
     }
   },
   "required": ["name"]
