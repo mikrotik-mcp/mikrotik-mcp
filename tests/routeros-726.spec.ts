@@ -6032,6 +6032,79 @@ test("bridge membership validates individual VLAN IDs and both range ends", asyn
     await expect(run("add_bridge_vlan", { bridge: "br", vlan_ids })).rejects.toThrow();
   expect(command).not.toHaveBeenCalled();
 });
+test("RIP removal requires one matching instance and confirms its disappearance", async () => {
+  const name = "lab",
+    instance_id = "*B";
+  command.mockResolvedValueOnce("*A;*B").mockResolvedValueOnce("0");
+  expect(await run("remove_rip_instance", { name })).toContain("instance_id");
+  expect(await run("remove_rip_instance", { name, instance_id })).toContain("instance_id");
+  for (const [tool, key] of [
+    ["remove_rip_static_neighbor", "neighbor_id"],
+    ["remove_rip_interface_template", "template_id"],
+  ] as const)
+    await expect(run(tool, { [key]: "*A,*B" })).rejects.toThrow();
+  expect(command).toHaveBeenCalledTimes(2);
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+  expect(await run("remove_rip_instance", { name, instance_id })).toContain("successfully");
+  expect(command.mock.calls.slice(2).map(([cmd]) => cmd)).toEqual([
+    "/routing rip instance print count-only where .id=*B and name=lab",
+    "/routing rip instance remove numbers=*B",
+    "/routing rip instance print count-only where .id=*B",
+  ]);
+});
+
+test("RIP validates overrides and checks the stored policy on the selected row", async () => {
+  const target = { name: "lab", instance_id: "*B" };
+  for (const args of [
+    { unset: ["routing_table", "routing-table"] },
+    { unset: ["routing-table"], routing_table: "main" },
+    { unset: ["disabled"] },
+  ])
+    expect(await run("update_rip_instance", { ...target, ...args })).toContain("Error:");
+  version.minor = 17;
+  version.patch = 2;
+  for (const args of [{ router_id: "main" }, { comment: "test" }])
+    expect(await run("update_rip_instance", { ...target, ...args })).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("");
+  expect(
+    await run("update_rip_instance", {
+      ...target,
+      redistribute: "static,connected",
+      unset: ["routing_table"],
+    }),
+  ).toContain("unconfirmed");
+  const check = command.mock.lastCall![0];
+  expect(check).toContain(".id=*B");
+  expect(check).toContain('[:tostr $"redistribute"]="connected;static"');
+  expect(check).toContain('[:tostr $"routing-table"]=""');
+});
+
+test("RIP reset respects the same timer limits and exact references as instance writes", async () => {
+  const target = { menu: "/routing/rip/instance", id: "*A" };
+  expect(
+    await run("reset_routeros_properties", { ...target, properties: { "route-timeout": 4 } }),
+  ).toContain("Error:");
+  command.mockResolvedValue("0");
+  for (const key of ["vrf", "routing_table"])
+    expect(await run("update_rip_instance", { name: "lab", [key]: "ma" })).toContain("Error:");
+  expect(command.mock.calls.every(([cmd]) => !cmd.includes(" instance set"))).toBe(true);
+});
+
+test("RouterOS 6 RIP interface lists project IDs and status without authentication keys", async () => {
+  version.major = 6;
+  try {
+    await run("list_rip_interface_templates", {});
+    const read = command.mock.lastCall![0];
+    expect(read).toContain("/routing rip interface get $ref");
+    expect(read).toContain('$row->".id"');
+    expect(read).toContain('$row->"disabled"');
+    expect(read).not.toContain('$row->"authentication-key"');
+  } finally {
+    version.major = 7;
+  }
+});
+
 test("RIP timers are bounded whole seconds on create and update", async () => {
   const name = "lab";
   for (const settings of [
@@ -6048,7 +6121,7 @@ test("RIP timers are bounded whole seconds on create and update", async () => {
     await run("add_rip_static_neighbor", { address: "192.0.2.3", comment: "invalid" }),
   ).toContain("do not support comments");
   expect(command).not.toHaveBeenCalled();
-  command.mockResolvedValueOnce("").mockResolvedValueOnce("");
+  command.mockResolvedValueOnce("*A").mockResolvedValueOnce("");
   expect(
     await run("add_rip_instance", {
       name,
@@ -6058,7 +6131,7 @@ test("RIP timers are bounded whole seconds on create and update", async () => {
     }),
   ).toContain("unconfirmed");
   expect(command.mock.calls[0]?.[0]).toBe(
-    "/routing rip instance add name=lab route-timeout=180 route-gc-timeout=80 update-interval=35",
+    ":put [/routing rip instance add name=lab route-timeout=180 route-gc-timeout=80 update-interval=35]",
   );
   command.mockResolvedValueOnce("*B").mockResolvedValueOnce("").mockResolvedValueOnce("name=lab");
   await run("update_rip_instance", {
@@ -6243,7 +6316,9 @@ test("RIP copies can explicitly clear sources and redistribution", async () => {
     if (tool === "add_rip_interface_template") command.mockResolvedValueOnce("1");
     command.mockResolvedValueOnce("1").mockResolvedValueOnce("*B");
     expect(await run(tool, { ...params, copy_from: "*A" })).toContain("verified");
-    expect(command.mock.calls.at(-2)?.[0]).toContain(`${field}="" copy-from=*A`);
+    expect(command.mock.calls.at(tool === "add_rip_instance" ? -3 : -2)?.[0]).toContain(
+      `${field}="" copy-from=*A`,
+    );
   }
   command.mockResolvedValueOnce("*F");
   await run("update_rip_instance", { name: "lab", redistribute: "" });

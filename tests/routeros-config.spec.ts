@@ -504,7 +504,9 @@ test("every supported table edit binds exactly one present row and one selected 
       menu === "/zerotier/peer/hint"
         ? `:local hints [${path} get number=*A value-name=addresses]; :if ([:len $hints]>0) do={ ${path} set numbers=*A ${expected} addresses=$hints } else={ ${path} set numbers=*A ${expected} }; :if ($hints!=[${path} get number=*A value-name=addresses]) do={ :put "failure: ZeroTier addresses changed" }`
         : `${path} set numbers=*A ${expected}`,
-      menu.startsWith("/routing/filter/community") || menu === "/routing/filter/num-list"
+      menu === "/routing/rip/static-neighbor" ||
+      menu.startsWith("/routing/filter/community") ||
+      menu === "/routing/filter/num-list"
         ? `${check} and !disabled`
         : menu.startsWith("/interface/mesh")
           ? expect.stringContaining(`${path} find where .id=*A and !dynamic`)
@@ -602,6 +604,8 @@ test("dedicated tables expose only the approved unset keys and keep the original
       continue;
     }
     command.mockResolvedValueOnce("accepted\r\n");
+    const rip = menu === "/routing/rip/instance";
+    if (rip) command.mockResolvedValueOnce("1");
     expect(await run("edit_routeros_item", { ...args, unset: [unset[0]] })).toContain(
       "Unset accepted",
     );
@@ -618,11 +622,12 @@ test("dedicated tables expose only the approved unset keys and keep the original
         );
       command.mockResolvedValueOnce("accepted");
       if (radio) command.mockResolvedValueOnce('{"checked":true}');
+      if (rip) command.mockResolvedValueOnce("1");
       expect(await run("edit_routeros_item", { ...args, unset })).toContain("Unset accepted");
       const expected = unset.map((key) =>
         menu === "/container" && key === "dns" ? 'dns=""' : `!${key}`,
       );
-      expect(command.mock.calls[radio ? 2 : 1]?.[0]).toContain(
+      expect(command.mock.calls[radio || rip ? 2 : 1]?.[0]).toContain(
         `set numbers=*A ${expected.join(" ")}`,
       );
     }

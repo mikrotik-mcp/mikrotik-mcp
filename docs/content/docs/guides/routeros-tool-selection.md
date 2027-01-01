@@ -1048,6 +1048,25 @@ On RouterOS 7, select a [key chain](https://manual.mikrotik.com/docs/cli-referen
 
 When copying, omit `source_addresses` on a template or `redistribute` on an [instance](https://manual.mikrotik.com/docs/cli-reference/routing/rip/instance/) to keep the source list. Send an empty string to clear the list. Use full route source names such as `connected,static`. RouterOS 7.17.2 rejects `slaac`.
 
+## RIP instances and static neighbors
+
+Use `list_rip_instances` before an update or removal. When names repeat, pass the
+current `name` and the matching `.id` as `instance_id`. To rename that row, supply
+`new_name`. Use the IDs from `list_rip_interface_templates` and
+`list_rip_static_neighbors` to remove one template or peer at a time. On RouterOS 6,
+RIP has global settings, interfaces and unscoped IPv4 neighbors.
+
+Use `afi=ip` or `afi=ipv6` and exact VRF and routing table names. Omit instance
+`router_id` and `comment` on 7.17.2 and 7.25 or later. Specify `update_interval`
+as 1–1800 whole seconds and `route_timeout` and `route_gc_timeout` as 5–1800
+whole seconds. Durations such as `1m30s` work for both writes and resets.
+
+On CHR 7.17.2, 7.25.3 and 7.26rc4, an empty instance reset preserved the name,
+address family, VRF, disabled state and timers. It cleared `in-filter-chain`,
+`out-filter-chain`, `out-filter-select`, `originate-default`, `redistribute`
+and `routing-table`. Repeat the policies you need to keep in the reset request,
+or use `update_rip_instance` with `unset` to clear individual overrides.
+
 ## OSPF and IS-IS neighbors
 
 Supply the complete instance or area name. On CHR 7.25.3 and 7.26rc4, RouterOS matched abbreviated names in [OSPF neighbor](https://manual.mikrotik.com/docs/cli-reference/routing/ospf/neighbor/) and [IS-IS neighbor](https://manual.mikrotik.com/docs/cli-reference/routing/isis/neighbor/) filters. The tools compare the full text. Before creating or copying an OSPF area, range or interface template, check the parent name with `list_ospf_instances` or `list_ospf_areas`.

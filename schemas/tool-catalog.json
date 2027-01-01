@@ -48975,7 +48975,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "List RIP process instances (`/routing rip instance`) — each instance is one RIPv2 process with its own router-id, redistribution policy, and import/export filter chains. Use before creating or updating an instance with add_rip_instance or update_rip_instance. For OSPF use the OSPF tools; for BGP use list_bgp_connections; for static routes use list_routes. Returns all instance details including router-id, VRF, redistribution config, and enabled/disabled state. Requires RouterOS v7 with the routing package.",
+      "description": "List RIP process instances (`/routing rip instance`) — each instance is a RIPv2 or RIPng process with its own address family, redistribution policy, and import/export filter chains. Use before creating or updating an instance with add_rip_instance or update_rip_instance. For OSPF use the OSPF tools; for BGP use list_bgp_connections; for static routes use list_routes. Returns all instance details including stable ID, VRF, redistribution config, and enabled/disabled state. RouterOS 6 returns the global RIP configuration.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -49003,7 +49003,7 @@
           "name": {
             "type": "string",
             "minLength": 1,
-            "description": "Unique instance name"
+            "description": "Instance name. Prefer a unique name."
           },
           "afi": {
             "type": "string",
@@ -49056,15 +49056,18 @@
             "minLength": 1
           },
           "router_id": {
-            "description": "IPv4 address, 'main', or a /routing id name",
-            "type": "string"
+            "description": "Omit on 7.17.2 and 7.25 or later.",
+            "type": "string",
+            "minLength": 1
           },
           "vrf": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "routing_table": {
-            "description": "Routing table to install routes into",
-            "type": "string"
+            "description": "Exact routing table name.",
+            "type": "string",
+            "minLength": 1
           },
           "redistribute": {
             "type": "string",
@@ -49077,11 +49080,11 @@
             "type": "string"
           },
           "originate_default": {
-            "description": "never, if-installed, or always",
             "type": "string",
             "enum": ["never", "always", "if-installed"]
           },
           "comment": {
+            "description": "Omit on 7.17.2 and 7.25 or later.",
             "type": "string"
           },
           "disabled": {
@@ -49105,22 +49108,15 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
-          "vrf": {
-            "type": "string",
-            "minLength": 1
-          },
-          "unset": {
-            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
-            "type": "array",
-            "items": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9_-]*$"
-            }
-          },
           "name": {
             "type": "string",
             "minLength": 1,
-            "description": "Existing RIP instance name"
+            "description": "Current RIP instance name."
+          },
+          "instance_id": {
+            "description": "Stable .id from list_rip_instances. Required for repeated names. Both the ID and name must match.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "new_name": {
             "type": "string",
@@ -49177,11 +49173,18 @@
             "minLength": 1
           },
           "router_id": {
-            "type": "string"
+            "description": "Omit on 7.17.2 and 7.25 or later.",
+            "type": "string",
+            "minLength": 1
+          },
+          "vrf": {
+            "type": "string",
+            "minLength": 1
           },
           "routing_table": {
-            "description": "Routing table to install routes into",
-            "type": "string"
+            "description": "Exact routing table name.",
+            "type": "string",
+            "minLength": 1
           },
           "redistribute": {
             "type": "string",
@@ -49198,10 +49201,19 @@
             "enum": ["never", "always", "if-installed"]
           },
           "comment": {
+            "description": "Omit on 7.17.2 and 7.25 or later.",
             "type": "string"
           },
           "disabled": {
             "type": "boolean"
+          },
+          "unset": {
+            "description": "Clear one or more overrides. Choose from in-filter-chain, originate-default, out-filter-chain, out-filter-select, redistribute, routing-table. Snake case is also accepted.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]*$"
+            }
           }
         },
         "required": ["name"]
@@ -49223,7 +49235,13 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "RIP instance name to remove"
+            "minLength": 1,
+            "description": "Current RIP instance name."
+          },
+          "instance_id": {
+            "description": "Stable .id from list_rip_instances. Required for repeated names. Both the ID and name must match.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
           }
         },
         "required": ["name"]
@@ -49238,7 +49256,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "List RIP interface templates (`/routing rip interface-template`) — records that bind one or more interfaces to a RIP instance and set per-link options such as passive mode and authentication key-chain. Use to inspect which interfaces participate in RIP before adding or removing templates with add_rip_interface_template or remove_rip_interface_template. For static unicast neighbors use list_rip_static_neighbors; for discovered active peers use list_rip_neighbors. Returns all templates with their instance, interface(s), passive, key-chain, and enabled/disabled state. Requires RouterOS v7 with the routing package.",
+      "description": "List RIP interface templates (`/routing rip interface-template`) — records that bind one or more interfaces to a RIP instance and set per-link options such as passive mode and authentication key-chain. Use to inspect which interfaces participate in RIP before adding or removing templates with add_rip_interface_template or remove_rip_interface_template. For static unicast neighbors use list_rip_static_neighbors; for discovered active peers use list_rip_neighbors. Returns all templates with their instance, interface(s), passive, key-chain, and enabled/disabled state. RouterOS 6 lists RIP interfaces. Use the stable ID for removal.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -49336,7 +49354,8 @@
         "properties": {
           "template_id": {
             "type": "string",
-            "description": "Template id, e.g. \"*1\""
+            "pattern": "^(?:\\*[0-9a-fA-F]+|\\d+)$",
+            "description": "One stable .id or zero-based row position. Prefer the .id."
           }
         },
         "required": ["template_id"]
@@ -49351,7 +49370,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "List manually configured RIP static neighbors (`/routing rip static-neighbor`) — IPv4 unicast targets for RIP updates on non-broadcast or point-to-point links where multicast does not reach. Use before adding or removing entries with add_rip_static_neighbor or remove_rip_static_neighbor. For dynamically discovered active peers see list_rip_neighbors; for interface participation config see list_rip_interface_templates. Returns address, instance, and enabled/disabled state. Requires RouterOS v7 with the routing package.",
+      "description": "List manually configured RIP static neighbors (`/routing rip static-neighbor`) — IPv4 or IPv6 unicast targets for RIP updates on non-broadcast or point-to-point links where multicast does not reach. Use before adding or removing entries with add_rip_static_neighbor or remove_rip_static_neighbor. For dynamically discovered active peers see list_rip_neighbors; for interface participation config see list_rip_interface_templates. Returns stable ID, address, instance and enabled state. RouterOS 6 uses /routing rip neighbor.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -49403,14 +49422,15 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Delete a static RIP neighbor entry (`/routing rip static-neighbor remove`) by its `.id`, stopping unicast RIP updates to that IPv4 peer. Obtain the `.id` from list_rip_static_neighbors. The link itself is unaffected. Requires RouterOS v7 with the routing package.",
+      "description": "Delete a static RIP neighbor entry (`/routing rip static-neighbor remove`) by its `.id`, stopping unicast RIP updates to that peer. Obtain the `.id` from list_rip_static_neighbors. The link itself is unaffected. On RouterOS 6 this removes a /routing rip neighbor.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "neighbor_id": {
             "type": "string",
-            "description": "Static-neighbor id, e.g. \"*1\""
+            "pattern": "^(?:\\*[0-9a-fA-F]+|\\d+)$",
+            "description": "One stable .id or zero-based row position. Prefer the .id."
           }
         },
         "required": ["neighbor_id"]

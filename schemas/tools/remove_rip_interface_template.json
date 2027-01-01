@@ -5,7 +5,8 @@
   "properties": {
     "template_id": {
       "type": "string",
-      "description": "Template id, e.g. \"*1\""
+      "pattern": "^(?:\\*[0-9a-fA-F]+|\\d+)$",
+      "description": "One stable .id or zero-based row position. Prefer the .id."
     }
   },
   "required": ["template_id"]

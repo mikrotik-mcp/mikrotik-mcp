@@ -820,12 +820,17 @@ test.each(["update_queue_type", "update_rip_instance"])(
   },
 );
 test("renaming a RIP instance verifies the new name and original ID", async () => {
-  command.mockResolvedValueOnce("*B").mockResolvedValueOnce("").mockResolvedValueOnce("name=new");
+  command
+    .mockResolvedValueOnce("*B")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("*B name=new");
   expect(await run("update_rip_instance", { name: "old", new_name: "new" })).toContain(
     "'new' updated",
   );
   expect(issued()).toContain("/routing rip instance set name=new numbers=*B");
-  expect(issued()).toContain("/routing rip instance print detail where .id=*B and name=new");
+  expect(issued()).toContain(
+    '/routing rip instance print detail show-ids where .id=*B and ([:tostr $"name"]="new")',
+  );
 });
 test("queue writes reject ignored catch-alls, partial references and lossy schedules", async () => {
   for (const dst of ["0.0.0.0/0", "::/0"])

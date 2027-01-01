@@ -76,6 +76,7 @@ import {
 } from "./_firewall-reset";
 import { hostVlan, switchMatches, switchDropVerified } from "./_switch-update";
 import { capsUnused, profileReset, sharedCapsProfile } from "./_profile-reset";
+import { ripSeconds, ripTimerFields, verifyRipRow, ripResetWarning } from "./routing-rip";
 import { bgpTcpKey, bgpReferenceError, evpnError } from "./routing-bgp";
 import { isPonChange, ponInputs, writePon } from "./_pon";
 import {
@@ -2786,7 +2787,7 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
       .enum(["ip", "ipv6", "ip,ipv6", "ipv6,ip"])
       .describe("Use ip, ipv6 or both, separated by a comma."),
   },
-  "/routing/rip/instance": { redistribute: ripRedistribute },
+  "/routing/rip/instance": { ...ripTimerFields, redistribute: ripRedistribute },
   "/routing/rip/static-neighbor": { address: scopedPeerAddress },
   "/routing/rip/interface-template": {
     cost: uint32Field,
@@ -4590,6 +4591,19 @@ async function applyFields(
 ) {
   const queuePath = cli(menu);
   const { values, switches, unset: clearable } = fieldsOf(spec);
+  if (menu === "/routing/rip/instance") {
+    if (changes.name !== undefined && (typeof changes.name !== "string" || !changes.name.trim()))
+      return "Error: Supply a nonempty RIP instance name.";
+    const error = await bgpReferenceError(ctx, changes);
+    if (error) return error;
+  }
+  if (menu === "/routing/rip/static-neighbor" && typeof changes.address === "string") {
+    const scope = changes.address.split("%")[1];
+    if (scope) {
+      const error = await interfaceNameError(ctx, scope);
+      if (error) return error;
+    }
+  }
   if (dhcpCodeFields[menu] || dhcpAssignment(menu, "options")) {
     if (changes.name !== undefined && !String(changes.name).trim())
       return "Error: Supply a nonempty DHCP option, set or matcher name.";
@@ -5072,7 +5086,11 @@ async function applyFields(
         cmd.set(key, resolved.ids);
         changes[key] = resolved.names;
       } else if (menu === "/routing/rip/instance" && key === "afi") {
-        cmd.set(key, await ripAfi(ctx, String(scalar)));
+        changes[key] = await ripAfi(ctx, String(scalar));
+        cmd.set(key, changes[key]);
+      } else if (menu === "/routing/rip/instance" && Object.hasOwn(ripTimerFields, key)) {
+        changes[key] = ripSeconds(String(scalar).trim())!;
+        cmd.set(key, changes[key]);
       } else if (menu === "/routing/rpki" && Object.hasOwn(rpkiIntervals, key)) {
         cmd.set(key, rpkiSeconds(scalar)!);
       } else if (menu === "/ip/pool" && key === "next-pool") {
@@ -5968,6 +5986,10 @@ async function unsetRow(menu: string, id: string, keys: string[], ctx: ToolConte
     `:do { :if (${check}) do={ ${update}; :if (${check}) do={ :put "accepted" } } }`,
   );
   const raw = await executeMikrotikCommand(cmd.build(), ctx).catch(() => "");
+  if (raw.trim() === "accepted" && menu === "/routing/rip/instance")
+    return (
+      (await verifyRipRow(ctx, path, id, {}, keys)) ?? "Unset accepted. RIP overrides verified."
+    );
   if (raw.trim() === "accepted" && verifyOverrides)
     return (await verifyOverrides(id)) ?? "Unset accepted. Wi-Fi override removal verified.";
   return raw.trim() === "accepted"
@@ -6945,6 +6967,7 @@ export const routerConfigTools: ToolModule = [
       const warning =
         definition?.warning ??
         poolReset?.warning ??
+        (menu === "/routing/rip/instance" ? ripResetWarning : undefined) ??
         (filterLists.includes(menu) ? filterListWarning : undefined) ??
         ndReset?.warning ??
         listReset?.warning ??
@@ -8306,6 +8329,15 @@ export const routerConfigTools: ToolModule = [
             "VXLAN reset verified. Check remote VTEPs against the underlay address family."
           );
         }
+        if (
+          after &&
+          id &&
+          (menu === "/routing/rip/instance" || menu === "/routing/rip/static-neighbor")
+        )
+          return (
+            (await verifyRipRow(ctx, path, id, properties, dedicatedUnset[menu]?.split(" "))) ??
+            "RIP reset verified. Check routing policy before enabling."
+          );
         if (after && id && verifiedIpRows.has(menu))
           return (
             (await verifyRowSettings(ctx, path, id, properties)) ??
@@ -9397,6 +9429,11 @@ export const routerConfigTools: ToolModule = [
         return (
           (await verifyBridgeSettings(ctx, menu, id, changes, unset)) ??
           "Edit accepted. Bridge port settings verified."
+        );
+      if (menu === "/routing/rip/static-neighbor")
+        return (
+          (await verifyRipRow(ctx, path, id, changes)) ??
+          "Edit accepted. RIP static neighbor verified."
         );
       if (verifiedIpRows.has(menu))
         return (
@@ -11302,6 +11339,7 @@ export const routerConfigTools: ToolModule = [
                   warning:
                     definition?.warning ??
                     poolReset?.warning ??
+                    (a.menu === "/routing/rip/instance" ? ripResetWarning : undefined) ??
                     (filterLists.includes(a.menu) ? filterListWarning : undefined) ??
                     ndReset?.warning ??
                     listReset?.warning ??

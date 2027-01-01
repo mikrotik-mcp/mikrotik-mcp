@@ -3,22 +3,15 @@
   "title": "update_rip_instance",
   "type": "object",
   "properties": {
-    "vrf": {
-      "type": "string",
-      "minLength": 1
-    },
-    "unset": {
-      "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
-      "type": "array",
-      "items": {
-        "type": "string",
-        "pattern": "^[a-z][a-z0-9_-]*$"
-      }
-    },
     "name": {
       "type": "string",
       "minLength": 1,
-      "description": "Existing RIP instance name"
+      "description": "Current RIP instance name."
+    },
+    "instance_id": {
+      "description": "Stable .id from list_rip_instances. Required for repeated names. Both the ID and name must match.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
     },
     "new_name": {
       "type": "string",
@@ -75,11 +68,18 @@
       "minLength": 1
     },
     "router_id": {
-      "type": "string"
+      "description": "Omit on 7.17.2 and 7.25 or later.",
+      "type": "string",
+      "minLength": 1
+    },
+    "vrf": {
+      "type": "string",
+      "minLength": 1
     },
     "routing_table": {
-      "description": "Routing table to install routes into",
-      "type": "string"
+      "description": "Exact routing table name.",
+      "type": "string",
+      "minLength": 1
     },
     "redistribute": {
       "type": "string",
@@ -96,10 +96,19 @@
       "enum": ["never", "always", "if-installed"]
     },
     "comment": {
+      "description": "Omit on 7.17.2 and 7.25 or later.",
       "type": "string"
     },
     "disabled": {
       "type": "boolean"
+    },
+    "unset": {
+      "description": "Clear one or more overrides. Choose from in-filter-chain, originate-default, out-filter-chain, out-filter-select, redistribute, routing-table. Snake case is also accepted.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]*$"
+      }
     }
   },
   "required": ["name"]

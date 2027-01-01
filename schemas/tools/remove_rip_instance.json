@@ -5,7 +5,13 @@
   "properties": {
     "name": {
       "type": "string",
-      "description": "RIP instance name to remove"
+      "minLength": 1,
+      "description": "Current RIP instance name."
+    },
+    "instance_id": {
+      "description": "Stable .id from list_rip_instances. Required for repeated names. Both the ID and name must match.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
     }
   },
   "required": ["name"]

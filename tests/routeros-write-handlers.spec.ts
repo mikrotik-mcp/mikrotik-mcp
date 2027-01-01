@@ -231,6 +231,10 @@ const cases = moduleCatalog.flatMap((module) => {
     const args = argsFor(tool.inputSchema);
     if (!args) return [];
     if (tool.name === "enable_disk_self_encryption") Object.assign(args, opalActivation);
+    if (tool.name.includes("_rip_")) {
+      delete args.comment;
+      if (tool.name === "update_rip_instance") args.update_interval = 30;
+    }
     if (tool.name === "add_routing_filter_num_list") args.range = "10-20";
     if (tool.name === "remove_traffic_flow_target") args.numbers = "*A";
     if (tool.name === "add_ipv6_address") args.address = "2001:db8:1::1/64";
@@ -493,6 +497,10 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
     if (tool.name === "create_l2tp_client") args.allow_fast_path = false;
     if (tool.name === "add_bfd_configuration") delete args.match_all; // The fixture supplies selectors.
     if (tool.name === "add_ospf_area") args.type = "nssa";
+    if (tool.name.includes("_rip_")) {
+      delete args.comment;
+      delete args.router_id;
+    }
     if (tool.name === "add_rip_interface_template") {
       args.interfaces = "ether1";
       delete args.passive;

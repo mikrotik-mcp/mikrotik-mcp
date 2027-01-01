@@ -1175,7 +1175,7 @@ export const bgpFamilies = routingList(
   ["ip", "ipv6", "l2vpn", "l2vpn-cisco", "vpnv4", "vpnv6", "evpn"],
   "BGP address families",
 );
-const routeSources = [
+export const routeSources = [
   "connected",
   "static",
   "rip",

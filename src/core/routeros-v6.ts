@@ -202,7 +202,7 @@ export function missingAddressFields(
 /** Keep stable IDs first. On v6 get includes disabled and dynamic flags omitted by as-value. */
 export async function printWithRowIds(read: string, ctx: { device?: string }) {
   const match =
-    /^(\/ip(?:v6)? (?:pool|address|route|firewall address-list)|\/queue type|\/interface list(?: member)?|\/interface mesh(?: port)?|\/mpls (?:interface|local-bindings|remote-bindings|ldp (?:interface|accept-filter|advertise-filter)|traffic-eng (?:interface|tunnel-path))|\/interface traffic-eng|\/ipv6 (?:nd(?: prefix)?|neighbor|dhcp-server (?:binding|option))) print( brief| detail| active| terse without-paging)? show-ids(?= |$)/.exec(
+    /^(\/ip(?:v6)? (?:pool|address|route|firewall address-list)|\/routing rip neighbor|\/queue type|\/interface list(?: member)?|\/interface mesh(?: port)?|\/mpls (?:interface|local-bindings|remote-bindings|ldp (?:interface|accept-filter|advertise-filter)|traffic-eng (?:interface|tunnel-path))|\/interface traffic-eng|\/ipv6 (?:nd(?: prefix)?|neighbor|dhcp-server (?:binding|option))) print( brief| detail| active| terse without-paging)? show-ids(?= |$)/.exec(
       read,
     );
   if (!match || !(await isRouterOS6(ctx))) return read;
@@ -508,9 +508,11 @@ export function legacyPrint(command: string, fields?: string) {
       return `${quoted(`${key}=`)} . ($row->${quoted(key)})`;
     })
     .join(' . ";" . ');
+  // The v6 as-value rows omit fields such as the disabled flag.
+  const menu = /^(\/tool netwatch|\/routing rip interface) print as-value/.exec(read)?.[1];
   return new Cmd(
-    read.startsWith("/tool netwatch print as-value") && projection
-      ? `:foreach ref in=[${read.replace("print as-value", "find")}] do={ :local row [/tool netwatch get $ref]; :put (${projection}) }`
+    menu && projection
+      ? `:foreach ref in=[${read.replace("print as-value", "find")}] do={ :local row [${menu} get $ref]; :put (${projection}) }`
       : `:foreach row in=[${read}] do={ :put ${projection ? `(${projection})` : "$row"} }`,
   ).build();
 }

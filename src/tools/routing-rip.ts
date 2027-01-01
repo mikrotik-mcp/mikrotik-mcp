@@ -1,6 +1,8 @@
 /** RIP — `/routing rip` (instance, interface-template, static-neighbor, neighbor) — RouterOS v7. */
 import {
   rowId,
+  canonicalAddress,
+  interfaceNameError,
   resolveSingleRowId,
   routingReferenceError,
   ripKeyChainError,
@@ -11,7 +13,11 @@ import {
   verifyRoutingTemplate,
 } from "./_interface-refs";
 import {
+  legacyPrint,
   isRouterOS6,
+  isRouterOS7172,
+  routerOSVersion,
+  printWithRowIds,
   ripAfi,
   isRouterOS725OrLater,
   ripRedistributionError,
@@ -19,6 +25,7 @@ import {
 import {
   scopedPeerAddress,
   ripSources,
+  routeSources,
   ripRedistribute,
   ripTemplatePassword,
   originateDefault,
@@ -27,7 +34,11 @@ import {
 import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
 import { exactRouterOSDurationSeconds } from "../core/routeros-time";
-import { addVerifiedRow, addSelectors } from "./_create-rule";
+import { ruleResolver } from "./_resolve-rule-id";
+import { dedicatedUnset } from "../core/routeros-config-fields";
+import { bgpReferenceError } from "./routing-bgp";
+import type { ToolContext } from "../core/context";
+import { addVerifiedRow, addSelectors, addWithDetails } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -37,10 +48,10 @@ import {
   commandUnsupported,
   Cmd,
   quoted,
-  quoteValue,
+  readBackUnavailable,
 } from "../core/routeros";
 
-function ripSeconds(value?: string | number) {
+export function ripSeconds(value?: string | number) {
   if (typeof value !== "string") return value;
   return /^\d+$/.test(value) ? Number(value) : (exactRouterOSDurationSeconds(value) ?? undefined);
 }
@@ -68,6 +79,200 @@ const ripTimers = {
 const UNSUPPORTED =
   "RIP is not available on this device (requires RouterOS v7 with the routing package).";
 
+/** These v7 command trees omit RIP comments and the instance router-id. */
+async function lacksRipComments(ctx: ToolContext) {
+  return (await isRouterOS725OrLater(ctx)) || isRouterOS7172(await routerOSVersion(ctx.device));
+}
+
+const riPath = "/routing rip instance";
+const ripClear = dedicatedUnset["/routing/rip/instance"]!.split(" ");
+export const ripResetWarning =
+  "On CHR 7.17.2, 7.25.3 and 7.26rc4, reset retains omitted timers, name, address family, VRF and disabled state. It clears omitted filter chains, route selection, redistribution, default origination and routing table. Repeat these to preserve routing policy.";
+const ripSelector = {
+  name: z.string().min(1).describe("Current RIP instance name."),
+  instance_id: rowId
+    .optional()
+    .describe(
+      "Stable .id from list_rip_instances. Required for repeated names. Both the ID and name must match.",
+    ),
+};
+const ripRow = z
+  .string()
+  .regex(/^(?:\*[0-9a-fA-F]+|\d+)$/)
+  .describe("One stable .id or zero-based row position. Prefer the .id.");
+const ripOptions = {
+  afi: z.enum(["ip", "ipv6"]).optional(),
+  ...ripTimers,
+  out_filter_select: z.string().trim().min(1).optional(),
+  router_id: z.string().min(1).optional().describe("Omit on 7.17.2 and 7.25 or later."),
+  vrf: z.string().trim().min(1).optional(),
+  routing_table: z.string().trim().min(1).optional().describe("Exact routing table name."),
+  redistribute: ripRedistribute.optional(),
+  in_filter_chain: z.string().optional(),
+  out_filter_chain: z.string().optional(),
+  originate_default: originateDefault.optional(),
+  comment: z.string().optional().describe("Omit on 7.17.2 and 7.25 or later."),
+  disabled: z.boolean().optional(),
+};
+export const ripTimerFields = {
+  "update-interval": ripTimers.update_interval,
+  "route-timeout": ripTimers.route_timeout,
+  "route-gc-timeout": ripTimers.route_gc_timeout,
+};
+
+type RipValues = Record<string, string | number | boolean | undefined>;
+
+/** Repeated instance names are legal, so bind the requested name to one stable row. */
+async function instanceId(ctx: ToolContext, name: string, id?: string) {
+  if (!id) return resolveSingleRowId(riPath, "name", name, undefined, ctx);
+  const check = new Cmd(`${riPath} print count-only where`)
+    .set(".id", id)
+    .raw("and")
+    .set("name", name);
+  if ((await executeMikrotikCommand(check.build(), ctx)).trim() === "1") return id;
+}
+const missingInstance =
+  "Error: Expected one RIP instance. Check the name and instance_id in list_rip_instances. RIP may be unsupported on this router.";
+
+/** Compare the stored routing policy, including cleared overrides and scoped peer addresses. */
+function matchRipRow(check: Cmd, fields: RipValues, cleared: string[] = []) {
+  for (const key of [
+    "name",
+    "afi",
+    "vrf",
+    "routing-table",
+    "in-filter-chain",
+    "out-filter-chain",
+    "out-filter-select",
+    "router-id",
+    "comment",
+    "originate-default",
+    "redistribute",
+    "route-timeout",
+    "route-gc-timeout",
+    "update-interval",
+    "address",
+    "instance",
+  ]) {
+    let value = fields[key] ?? (cleared.includes(key) ? "" : undefined);
+    if (value === undefined) continue;
+    if (key === "redistribute") {
+      const selected = String(value).split(",");
+      value = routeSources.filter((source) => selected.includes(source)).join(";");
+    }
+    if (key === "address") {
+      const [address, scope] = String(value).split("%");
+      value = canonicalAddress(address) + (scope ? `%${scope}` : "");
+    }
+    check.raw("and").raw(`([:tostr $"${key}"]=${quoted(value)})`);
+  }
+  if (typeof fields.disabled === "boolean") check.raw("and").switch("disabled", fields.disabled);
+}
+
+export async function verifyRipRow(
+  ctx: ToolContext,
+  path: string,
+  id: string,
+  fields: RipValues,
+  cleared: string[] = [],
+) {
+  const check = new Cmd(`${path} print count-only where`).set(".id", id);
+  matchRipRow(check, fields, cleared);
+  if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
+    return "Error: RIP row unconfirmed. Verify state before retrying.";
+}
+
+/** Build the same validated policy on add, copy and edit. */
+async function writeInstance(
+  ctx: ToolContext,
+  a: z.infer<z.ZodObject<typeof ripOptions>> & {
+    name: string;
+    new_name?: string;
+    copy_from?: string;
+    instance_id?: string;
+    unset?: string[];
+  },
+  creating: boolean,
+) {
+  if ((a.router_id !== undefined || a.comment !== undefined) && (await lacksRipComments(ctx)))
+    return "Error: RIP instances do not accept router-id or comment on this version.";
+  const unset = (a.unset ?? []).map((k) => k.replaceAll("_", "-"));
+  const fields: Record<string, string | number | boolean> = {};
+  if (creating || a.new_name) fields.name = a.new_name ?? a.name;
+  for (const key of Object.keys(ripOptions) as (keyof typeof ripOptions)[]) {
+    const value = a[key];
+    if (value === undefined) continue;
+    const field = key.replaceAll("_", "-");
+    fields[field] = Object.hasOwn(ripTimerFields, field) ? ripSeconds(String(value))! : value;
+  }
+  if (
+    new Set(unset).size !== unset.length ||
+    unset.some((key) => !ripClear.includes(key) || fields[key] !== undefined)
+  )
+    return `Error: Unset distinct properties without assigning them. Allowed fields are ${ripClear.join(", ")}.`;
+  if (!Object.keys(fields).length && !unset.length) return "No updates specified.";
+  const error =
+    (await ripRedistributionError(ctx, a.redistribute)) ?? (await bgpReferenceError(ctx, fields));
+  if (error) return error;
+  if (a.afi) fields.afi = await ripAfi(ctx, a.afi);
+  const cmd = new Cmd(`${riPath} ${creating ? "add" : "set"}`);
+  for (const [key, value] of Object.entries(fields)) {
+    if (typeof value === "boolean") cmd.bool(key, value);
+    else cmd.set(key, value);
+  }
+  if (creating) {
+    if (a.copy_from)
+      return addVerifiedRow(riPath, cmd, ctx, a, (id) => verifyRipRow(ctx, riPath, id, fields));
+    const result = await addWithDetails(riPath, cmd, "RIP instance", ctx, (read) =>
+      matchRipRow(read, fields),
+    );
+    return result.startsWith("Failed") && commandUnsupported(result) ? UNSUPPORTED : result;
+  }
+  const id = await instanceId(ctx, a.name, a.instance_id);
+  if (!id) return missingInstance;
+  const result = await executeMikrotikCommand(cmd.unset(unset).set("numbers", id).build(), ctx);
+  if (commandUnsupported(result)) return UNSUPPORTED;
+  if (looksLikeError(result)) return `Failed to update RIP instance: ${result}`;
+  const name = a.new_name ?? a.name;
+  const read = new Cmd(`${riPath} print detail show-ids where`).set(".id", id);
+  matchRipRow(read, { ...fields, name }, unset);
+  const details = await executeMikrotikCommand(read.build(), ctx).catch(() => "");
+  if (
+    readBackUnavailable(details) ||
+    details.match(/^[ \t]*(\*[\dA-F]+)\s/im)?.[1]?.toUpperCase() !== id.toUpperCase()
+  )
+    return "Error: RIP instance update unconfirmed. Inspect the instance before retrying.";
+  return `RIP instance '${name}' updated successfully:\n\n${details}`;
+}
+
+/** Resolve one row before removal and confirm that its ID disappeared. */
+async function removeRip(
+  ctx: ToolContext,
+  path: string,
+  selector: string | undefined,
+  label: string,
+  name?: string,
+) {
+  const id =
+    name === undefined
+      ? await ruleResolver(path)(selector!, ctx)
+      : await instanceId(ctx, name, selector);
+  if (!id)
+    return name === undefined
+      ? `Error: ${label} not found or unsupported. Refresh the list.`
+      : missingInstance;
+  const result = await executeMikrotikCommand(
+    new Cmd(`${path} remove`).set("numbers", id).build(),
+    ctx,
+  );
+  if (commandUnsupported(result)) return UNSUPPORTED;
+  if (looksLikeError(result)) return `Failed to remove ${label}: ${result}`;
+  const check = new Cmd(`${path} print count-only where`).set(".id", id);
+  if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "0")
+    return `Error: ${label} removal unconfirmed. Check the row before retrying.`;
+  return `${label} '${id}' removed successfully.`;
+}
+
 export const routingRipTools: ToolModule = [
   // ── Instances ─────────────────────────────────────────────────────────────
   defineTool({
@@ -75,15 +280,17 @@ export const routingRipTools: ToolModule = [
     title: "List RIP Instances",
     annotations: READ,
     description:
-      "List RIP process instances (`/routing rip instance`) — each instance is one RIPv2 process with its own " +
-      "router-id, redistribution policy, and import/export filter chains. Use before creating or updating an instance " +
+      "List RIP process instances (`/routing rip instance`) — each instance is a RIPv2 or RIPng process with its own " +
+      "address family, redistribution policy, and import/export filter chains. Use before creating or updating an instance " +
       "with add_rip_instance or update_rip_instance. For OSPF use the OSPF tools; for BGP use list_bgp_connections; " +
-      "for static routes use list_routes. Returns all instance details including router-id, VRF, redistribution " +
-      "config, and enabled/disabled state. Requires RouterOS v7 with the routing package.",
+      "for static routes use list_routes. Returns all instance details including stable ID, VRF, redistribution " +
+      "config, and enabled/disabled state. RouterOS 6 returns the global RIP configuration.",
     async handler(_a, ctx) {
       ctx.info("Listing RIP instances");
       const result = await executeMikrotikCommand(
-        (await isRouterOS6(ctx)) ? "/routing rip print" : "/routing rip instance print detail",
+        (await isRouterOS6(ctx))
+          ? "/routing rip print"
+          : "/routing rip instance print detail show-ids",
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;
@@ -105,57 +312,11 @@ export const routingRipTools: ToolModule = [
       "the routing package.",
     inputSchema: {
       copy_from: addSelectors.copy_from,
-      name: z.string().trim().min(1).describe("Unique instance name"),
-      afi: z.enum(["ip", "ipv6"]).optional(),
-      ...ripTimers,
-      out_filter_select: z.string().trim().min(1).optional(),
-      router_id: z.string().optional().describe("IPv4 address, 'main', or a /routing id name"),
-      vrf: z.string().optional(),
-      routing_table: z.string().optional().describe("Routing table to install routes into"),
-      redistribute: ripRedistribute.optional(),
-      in_filter_chain: z.string().optional(),
-      out_filter_chain: z.string().optional(),
-      originate_default: originateDefault.optional().describe("never, if-installed, or always"),
-      comment: z.string().optional(),
-      disabled: z.boolean().optional(),
+      name: z.string().trim().min(1).describe("Instance name. Prefer a unique name."),
+      ...ripOptions,
     },
     async handler(a, ctx) {
-      if (
-        (a.router_id !== undefined || a.comment !== undefined) &&
-        (await isRouterOS725OrLater(ctx))
-      )
-        return "Error: RIP instances do not accept router-id or comment on this version.";
-      const error = await ripRedistributionError(ctx, a.redistribute);
-      if (error) return error;
-      ctx.info(`Adding RIP instance: ${a.name}`);
-      const cmd = new Cmd("/routing rip instance add")
-        .set("name", a.name)
-        .opt("afi", a.afi && (await ripAfi(ctx, a.afi)))
-        .opt("route-timeout", ripSeconds(a.route_timeout))
-        .opt("route-gc-timeout", ripSeconds(a.route_gc_timeout))
-        .opt("update-interval", ripSeconds(a.update_interval))
-        .opt("out-filter-select", a.out_filter_select)
-        .opt("router-id", a.router_id)
-        .opt("vrf", a.vrf)
-        .opt("routing-table", a.routing_table)
-        .opt("in-filter-chain", a.in_filter_chain)
-        .opt("out-filter-chain", a.out_filter_chain)
-        .opt("originate-default", a.originate_default)
-        .opt("comment", a.comment)
-        .bool("disabled", a.disabled);
-
-      if (a.redistribute !== undefined) cmd.set("redistribute", a.redistribute);
-      if (a.copy_from) return addVerifiedRow("/routing rip instance", cmd, ctx, a);
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-      if (commandUnsupported(result)) return UNSUPPORTED;
-      if (looksLikeError(result)) return `Failed to add RIP instance: ${result}`;
-      const details = await executeMikrotikCommand(
-        `/routing rip instance print detail where name=${quoted(a.name)}`,
-        ctx,
-      );
-      if (isEmpty(details) || looksLikeError(details))
-        return "Error: RIP instance creation unconfirmed. Inspect the instance before retrying.";
-      return `RIP instance '${a.name}' added successfully:\n\n${details}`;
+      return writeInstance(ctx, a, true);
     },
   }),
 
@@ -170,70 +331,15 @@ export const routingRipTools: ToolModule = [
       "removing one use remove_rip_instance. Returns the updated instance's detail. Requires RouterOS v7 with " +
       "the routing package.",
     inputSchema: {
-      vrf: z.string().trim().min(1).optional(),
-
-      unset: unsetProperties,
-      name: z.string().min(1).describe("Existing RIP instance name"),
+      ...ripSelector,
       new_name: z.string().trim().min(1).optional(),
-      afi: z.enum(["ip", "ipv6"]).optional(),
-      ...ripTimers,
-      out_filter_select: z.string().trim().min(1).optional(),
-      router_id: z.string().optional(),
-      routing_table: z.string().optional().describe("Routing table to install routes into"),
-      redistribute: ripRedistribute.optional(),
-      in_filter_chain: z.string().optional(),
-      out_filter_chain: z.string().optional(),
-      originate_default: originateDefault.optional(),
-      comment: z.string().optional(),
-      disabled: z.boolean().optional(),
+      ...ripOptions,
+      unset: unsetProperties.describe(
+        `Clear one or more overrides. Choose from ${ripClear.join(", ")}. Snake case is also accepted.`,
+      ),
     },
     async handler(a, ctx) {
-      if (
-        (a.router_id !== undefined || a.comment !== undefined) &&
-        (await isRouterOS725OrLater(ctx))
-      )
-        return "Error: RIP instances do not accept router-id or comment on this version.";
-      const error = await ripRedistributionError(ctx, a.redistribute);
-      if (error) return error;
-      ctx.info(`Updating RIP instance: ${a.name}`);
-      const base = "/routing rip instance set";
-      const cmd = new Cmd(base)
-        .opt("name", a.new_name)
-        .opt("afi", a.afi && (await ripAfi(ctx, a.afi)))
-        .opt("route-timeout", ripSeconds(a.route_timeout))
-        .opt("route-gc-timeout", ripSeconds(a.route_gc_timeout))
-        .opt("update-interval", ripSeconds(a.update_interval))
-        .opt("out-filter-select", a.out_filter_select)
-        .opt("router-id", a.router_id)
-        .opt("vrf", a.vrf)
-        .opt("routing-table", a.routing_table)
-        .opt("in-filter-chain", a.in_filter_chain)
-        .opt("out-filter-chain", a.out_filter_chain)
-        .opt("originate-default", a.originate_default);
-      if (a.redistribute !== undefined) cmd.set("redistribute", a.redistribute);
-      if (a.comment !== undefined) cmd.set("comment", a.comment);
-      if (a.disabled !== undefined) cmd.bool("disabled", a.disabled);
-
-      if (cmd.unset(a.unset).build() === base) return "No updates specified.";
-
-      const id = await resolveSingleRowId("/routing rip instance", "name", a.name, undefined, ctx);
-      if (!id)
-        return "Error: Expected one RIP instance. Check the name. RIP may be unsupported on this router.";
-      const result = await executeMikrotikCommand(cmd.set("numbers", id).build(), ctx);
-      if (commandUnsupported(result)) return UNSUPPORTED;
-      if (looksLikeError(result)) return `Failed to update RIP instance: ${result}`;
-      const lookupName = a.new_name ?? a.name;
-      const details = await executeMikrotikCommand(
-        new Cmd("/routing rip instance print detail where")
-          .set(".id", id)
-          .raw("and")
-          .set("name", lookupName)
-          .build(),
-        ctx,
-      );
-      if (isEmpty(details) || looksLikeError(details))
-        return "Error: RIP instance update unconfirmed. Inspect the instance before retrying.";
-      return `RIP instance '${lookupName}' updated successfully:\n\n${details}`;
+      return writeInstance(ctx, a, false);
     },
   }),
 
@@ -246,16 +352,9 @@ export const routingRipTools: ToolModule = [
       "associated routing state. Obtain the name from list_rip_instances. Remove associated interface templates " +
       "first with remove_rip_interface_template to avoid orphaned entries. To disable without deleting use " +
       "update_rip_instance with disabled=true. Requires RouterOS v7 with the routing package.",
-    inputSchema: { name: z.string().describe("RIP instance name to remove") },
+    inputSchema: ripSelector,
     async handler(a, ctx) {
-      ctx.info(`Removing RIP instance: ${a.name}`);
-      const result = await executeMikrotikCommand(
-        `/routing rip instance remove [find name=${quoted(a.name)}]`,
-        ctx,
-      );
-      if (commandUnsupported(result)) return UNSUPPORTED;
-      if (looksLikeError(result)) return `Failed to remove RIP instance: ${result}`;
-      return `RIP instance '${a.name}' removed successfully.`;
+      return removeRip(ctx, riPath, a.instance_id, "RIP instance", a.name);
     },
   }),
 
@@ -270,13 +369,16 @@ export const routingRipTools: ToolModule = [
       "which interfaces participate in RIP before adding or removing templates with add_rip_interface_template or " +
       "remove_rip_interface_template. For static unicast neighbors use list_rip_static_neighbors; for discovered " +
       "active peers use list_rip_neighbors. Returns all templates with their instance, interface(s), passive, " +
-      "key-chain, and enabled/disabled state. Requires RouterOS v7 with the routing package.",
+      "key-chain, and enabled/disabled state. RouterOS 6 lists RIP interfaces. Use the stable ID for removal.",
     async handler(_a, ctx) {
       ctx.info("Listing RIP interface templates");
       const result = await executeMikrotikCommand(
         (await isRouterOS6(ctx))
-          ? "/routing rip interface print detail"
-          : "/routing rip interface-template print detail",
+          ? legacyPrint(
+              "/routing rip interface print detail show-ids",
+              ".id,interface,disabled,passive,send,receive,authentication,authentication-key-id,split-horizon,poison-reverse,comment",
+            )
+          : "/routing rip interface-template print detail show-ids",
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;
@@ -326,7 +428,7 @@ export const routingRipTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Adding RIP interface template for instance ${a.instance}`);
-      if (a.comment !== undefined && (await isRouterOS725OrLater(ctx)))
+      if (a.comment !== undefined && (await lacksRipComments(ctx)))
         return "Error: RIP interface templates do not support comments on this version.";
       if (a.mode !== undefined && a.passive !== undefined) return "Error: Choose mode or passive.";
       const legacy = await isRouterOS6(ctx);
@@ -406,16 +508,12 @@ export const routingRipTools: ToolModule = [
       "bound interfaces from the RIP instance. Obtain the `.id` from list_rip_interface_templates. To re-configure " +
       "instead of removing, delete and recreate with add_rip_interface_template. Requires RouterOS v7 with the " +
       "routing package.",
-    inputSchema: { template_id: z.string().describe('Template id, e.g. "*1"') },
+    inputSchema: { template_id: ripRow },
     async handler(a, ctx) {
-      ctx.info(`Removing RIP interface template ${a.template_id}`);
-      const result = await executeMikrotikCommand(
-        `${(await isRouterOS6(ctx)) ? "/routing rip interface" : "/routing rip interface-template"} remove ${quoteValue(a.template_id)}`,
-        ctx,
-      );
-      if (commandUnsupported(result)) return UNSUPPORTED;
-      if (looksLikeError(result)) return `Failed to remove RIP interface template: ${result}`;
-      return `RIP interface template '${a.template_id}' removed successfully.`;
+      const path = (await isRouterOS6(ctx))
+        ? "/routing rip interface"
+        : "/routing rip interface-template";
+      return removeRip(ctx, path, a.template_id, "RIP interface template");
     },
   }),
 
@@ -425,17 +523,17 @@ export const routingRipTools: ToolModule = [
     title: "List RIP Static Neighbors",
     annotations: READ,
     description:
-      "List manually configured RIP static neighbors (`/routing rip static-neighbor`) — IPv4 unicast targets for " +
+      "List manually configured RIP static neighbors (`/routing rip static-neighbor`) — IPv4 or IPv6 unicast targets for " +
       "RIP updates on non-broadcast or point-to-point links where multicast does not reach. Use before adding or " +
       "removing entries with add_rip_static_neighbor or remove_rip_static_neighbor. For dynamically discovered " +
       "active peers see list_rip_neighbors; for interface participation config see list_rip_interface_templates. " +
-      "Returns address, instance, and enabled/disabled state. Requires RouterOS v7 with the routing package.",
+      "Returns stable ID, address, instance and enabled state. RouterOS 6 uses /routing rip neighbor.",
     async handler(_a, ctx) {
       ctx.info("Listing RIP static neighbors");
       const result = await executeMikrotikCommand(
         (await isRouterOS6(ctx))
-          ? "/routing rip neighbor print detail"
-          : "/routing rip static-neighbor print detail",
+          ? await printWithRowIds("/routing rip neighbor print detail show-ids", ctx)
+          : "/routing rip static-neighbor print detail show-ids",
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;
@@ -463,7 +561,7 @@ export const routingRipTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Adding RIP static neighbor ${a.address}`);
-      if (a.comment !== undefined && (await isRouterOS725OrLater(ctx)))
+      if (a.comment !== undefined && (await lacksRipComments(ctx)))
         return "Error: RIP static neighbors do not support comments on this version.";
       const legacy = await isRouterOS6(ctx);
       if (legacy && a.instance && a.instance !== "default")
@@ -475,17 +573,20 @@ export const routingRipTools: ToolModule = [
         const error = await routingReferenceError(ctx, "RIP", { instance: a.instance });
         if (error) return error;
       }
+      const scope = a.address.split("%")[1];
+      if (scope) {
+        const issue = await interfaceNameError(ctx, scope);
+        if (issue) return issue;
+      }
       const cmd = new Cmd(`${path} add`)
         .set("address", a.address)
         .opt("instance", legacy ? undefined : a.instance)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled);
 
-      if (a.copy_from) return addVerifiedRow(path, cmd, ctx, a);
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-      if (commandUnsupported(result)) return UNSUPPORTED;
-      if (looksLikeError(result)) return `Failed to add RIP static neighbor: ${result}`;
-      return `RIP static neighbor '${a.address}' added successfully.`;
+      return addVerifiedRow(path, cmd, ctx, a, (id) =>
+        verifyRipRow(ctx, path, id, { ...a, instance: legacy ? undefined : a.instance }),
+      );
     },
   }),
 
@@ -495,20 +596,14 @@ export const routingRipTools: ToolModule = [
     annotations: DESTRUCTIVE,
     description:
       "Delete a static RIP neighbor entry (`/routing rip static-neighbor remove`) by its `.id`, stopping unicast " +
-      "RIP updates to that IPv4 peer. Obtain the `.id` from list_rip_static_neighbors. The link itself is " +
-      "unaffected. Requires RouterOS v7 with the routing package.",
-    inputSchema: {
-      neighbor_id: z.string().describe('Static-neighbor id, e.g. "*1"'),
-    },
+      "RIP updates to that peer. Obtain the `.id` from list_rip_static_neighbors. The link itself is " +
+      "unaffected. On RouterOS 6 this removes a /routing rip neighbor.",
+    inputSchema: { neighbor_id: ripRow },
     async handler(a, ctx) {
-      ctx.info(`Removing RIP static neighbor ${a.neighbor_id}`);
-      const result = await executeMikrotikCommand(
-        `${(await isRouterOS6(ctx)) ? "/routing rip neighbor" : "/routing rip static-neighbor"} remove ${quoteValue(a.neighbor_id)}`,
-        ctx,
-      );
-      if (commandUnsupported(result)) return UNSUPPORTED;
-      if (looksLikeError(result)) return `Failed to remove RIP static neighbor: ${result}`;
-      return `RIP static neighbor '${a.neighbor_id}' removed successfully.`;
+      const path = (await isRouterOS6(ctx))
+        ? "/routing rip neighbor"
+        : "/routing rip static-neighbor";
+      return removeRip(ctx, path, a.neighbor_id, "RIP static neighbor");
     },
   }),
 
