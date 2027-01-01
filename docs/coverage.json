@@ -1,6 +1,6 @@
 {
   "version": "8.1.1",
-  "toolCount": 1511,
+  "toolCount": 1519,
   "moduleCount": 198,
   "dashboardCount": 77,
   "modules": [
@@ -266,6 +266,7 @@
     {
       "slug": "routeros-items",
       "tools": [
+        "control_routeros_shell",
         "add_routeros_task",
         "manage_cmr_operation",
         "read_routeros_dashboard",
@@ -274,6 +275,7 @@
         "set_routeros_item_enabled",
         "move_routeros_item",
         "monitor_routeros_item",
+        "save_routeros_diagnostic",
         "reset_routeros_counters",
         "remove_routeros_item",
         "run_routeros_item_action",
@@ -498,6 +500,7 @@
         "create_pppoe_client",
         "list_pppoe_clients",
         "monitor_pppoe_client",
+        "reconnect_pppoe_client",
         "update_pppoe_client",
         "remove_pppoe_client",
         "create_pppoe_server",
@@ -543,6 +546,7 @@
     {
       "slug": "switch-port-isolation",
       "tools": [
+        "manage_switch_port_isolation_rule",
         "add_switch_port_isolation",
         "list_switch_port_isolation",
         "get_switch_port_isolation",
@@ -1350,6 +1354,9 @@
     {
       "slug": "ip-service",
       "tools": [
+        "get_webserver_settings",
+        "update_webserver_settings",
+        "add_reverse_proxy_record",
         "inspect_management_access",
         "list_reverse_proxy_records",
         "list_ip_services",
@@ -1511,6 +1518,7 @@
         "get_sstp_server",
         "set_sstp_server",
         "create_sstp_client",
+        "update_sstp_client",
         "list_sstp_clients",
         "get_sstp_client",
         "remove_sstp_client",

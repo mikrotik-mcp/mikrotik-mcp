@@ -662,6 +662,7 @@
         "create_pppoe_client",
         "list_pppoe_clients",
         "monitor_pppoe_client",
+        "reconnect_pppoe_client",
         "update_pppoe_client",
         "remove_pppoe_client",
         "create_pppoe_server",
@@ -1823,6 +1824,9 @@
       "description": "Management service ports — ssh/www/api/telnet (`/ip service`).",
       "alwaysOn": false,
       "tools": [
+        "get_webserver_settings",
+        "update_webserver_settings",
+        "add_reverse_proxy_record",
         "inspect_management_access",
         "list_reverse_proxy_records",
         "list_ip_services",
@@ -2032,6 +2036,7 @@
         "get_sstp_server",
         "set_sstp_server",
         "create_sstp_client",
+        "update_sstp_client",
         "list_sstp_clients",
         "get_sstp_client",
         "remove_sstp_client",
@@ -6057,6 +6062,14 @@
     },
     {
       "name": "monitor_pppoe_client",
+      "module": "pppoe",
+      "group": "Interfaces",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "reconnect_pppoe_client",
       "module": "pppoe",
       "group": "Interfaces",
       "noDevice": false,
@@ -11052,6 +11065,34 @@
       }
     },
     {
+      "name": "get_webserver_settings",
+      "module": "ip-service",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": {
+        "resourceUri": "ui://mikrotik/records.html?v=2",
+        "visibility": ["model", "app"],
+        "automatic": true
+      }
+    },
+    {
+      "name": "update_webserver_settings",
+      "module": "ip-service",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "add_reverse_proxy_record",
+      "module": "ip-service",
+      "group": "Security",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
       "name": "inspect_management_access",
       "module": "ip-service",
       "group": "Security",
@@ -12065,6 +12106,14 @@
     },
     {
       "name": "create_sstp_client",
+      "module": "sstp",
+      "group": "VPN & Tunneling",
+      "noDevice": false,
+      "requires": null,
+      "ui": null
+    },
+    {
+      "name": "update_sstp_client",
       "module": "sstp",
       "group": "VPN & Tunneling",
       "noDevice": false,

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "8.1.1",
   "generated": "by scripts/gen-schemas.ts — do not edit by hand",
-  "toolCount": 1514,
+  "toolCount": 1519,
   "tools": [
     {
       "name": "search_routeros_library",
@@ -29235,6 +29235,36 @@
       }
     },
     {
+      "name": "reconnect_pppoe_client",
+      "title": "Reconnect an Enabled PPPoE Client",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Interrupt one enabled PPPoE client for 500 ms in a router-local job, then check administrative and running state. May disconnect management. Requires alternate access and exact name confirmation. Unsupported during Safe Mode.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "confirm_target": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Repeat the exact name to confirm interruption and alternate access."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+          }
+        },
+        "required": ["name", "confirm_target", "reason"]
+      }
+    },
+    {
       "name": "update_pppoe_client",
       "title": "Update PPPoE Client Interface",
       "risk": "write-idempotent",
@@ -38637,6 +38667,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "exact_name": {
+            "description": "Exact DNS cache hostname, combined with any answer filter.",
+            "type": "string",
+            "minLength": 1
+          },
           "all_records": {
             "description": "Read /ip dns cache all, including answer data.",
             "type": "boolean"
@@ -38684,6 +38719,11 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "exact_name": {
+            "description": "Exact DNS cache hostname, combined with any answer filter.",
+            "type": "string",
+            "minLength": 1
+          },
           "all_records": {
             "description": "Read /ip dns cache all, including answer data.",
             "type": "boolean"
@@ -57571,7 +57611,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists certificates from the device certificate store (`/certificate`). Use to browse all installed certificates — CA, TLS server, client, and self-signed — along with their validity, fingerprint, and key-usage flags. Returns all entries or those matching an optional partial `name_filter` on the certificate name. Includes stable .id values. For public details on a single certificate use `get_certificate`.",
+      "description": "Lists certificates from the device certificate store (`/certificate`). Use to browse all installed certificates — CA, TLS server, client, and self-signed — along with their validity, fingerprint, and key-usage flags. Returns all entries or those matching an optional partial `name_filter` on the certificate name. Includes stable .id values, private-key presence, trust-store and acme-status when available. Omitted fields are unavailable. For public details on a single certificate use `get_certificate`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -59362,6 +59402,125 @@
       }
     },
     {
+      "name": "get_webserver_settings",
+      "title": "Get RouterOS Webserver Modules",
+      "risk": "read",
+      "annotations": {
+        "readOnlyHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Read the supported /ip service webserver modules for plain HTTP and HTTPS independently of parent listeners. Missing settings are unavailable.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "update_webserver_settings",
+      "title": "Update RouterOS Webserver Modules",
+      "risk": "dangerous",
+      "annotations": {
+        "destructiveHint": true,
+        "openWorldHint": false
+      },
+      "description": "Change selected /ip service webserver modules only. Disabling WebFig or REST can cut access. Enabling plain HTTP can expose management traffic. Verify alternate access first. Does not change listener settings.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "settings": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "enum": [
+                "index-plain",
+                "webfig-plain",
+                "graphs-plain",
+                "rest-plain",
+                "crl-plain",
+                "scep-plain",
+                "acme-plain",
+                "index-secure",
+                "webfig-secure",
+                "graphs-secure",
+                "rest-secure"
+              ]
+            },
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "description": "One or more module names from get_webserver_settings mapped to enabled booleans."
+          },
+          "confirm_access": {
+            "type": "boolean",
+            "const": true,
+            "description": "Confirm alternate access and intended exposure."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+          }
+        },
+        "required": ["settings", "confirm_access", "reason"]
+      }
+    },
+    {
+      "name": "add_reverse_proxy_record",
+      "title": "Add HTTPS Reverse Proxy SNI Record",
+      "risk": "write",
+      "annotations": {
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "description": "Add one /ip reverse-proxy SNI record for an exact DNS host, IP backend and certificate name. Defaults to disabled. Enabling may expose the backend through an existing listener. No listener changes.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "sni": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 253,
+            "format": "hostname",
+            "pattern": "^(?=.{1,253}\\.?$)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[-0-9a-zA-Z]{0,61}[0-9a-zA-Z])?)*\\.?$"
+          },
+          "ip_address": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "ipv4",
+                "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+              },
+              {
+                "type": "string",
+                "format": "ipv6",
+                "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+              }
+            ]
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "certificate": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "^[^\\p{C}]+$",
+            "description": "Installed certificate name or none."
+          },
+          "disabled": {
+            "default": true,
+            "type": "boolean"
+          }
+        },
+        "required": ["sni", "ip_address", "port", "certificate"]
+      }
+    },
+    {
       "name": "inspect_management_access",
       "title": "Inspect bridge ports and management service restrictions",
       "risk": "read",
@@ -59396,7 +59555,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Inventory the selected router's /ip/reverse-proxy SNI records. Set disabled=false to select enabled records or true for disabled records. Use count_only=true to return just the filtered count. Otherwise return up to 50 records per page with stable ID, SNI and disabled state. Backend addresses, certificates and comments are omitted. Use list_ip_services separately for listener state.",
+      "description": "Inventory the selected router's /ip/reverse-proxy SNI records. Set disabled=false to select enabled records or true for disabled records. Use count_only=true to return just the filtered count. Otherwise return up to 50 records per page with stable ID, SNI and disabled state. Use include_backend to include ip-address, port and certificate. Comments are omitted. Use list_ip_services separately for listener state.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -59407,6 +59566,10 @@
           },
           "count_only": {
             "description": "Read only the number of matching records.",
+            "type": "boolean"
+          },
+          "include_backend": {
+            "description": "Include backend IP, port and certificate reference.",
             "type": "boolean"
           },
           "offset": {
@@ -64698,6 +64861,42 @@
           }
         },
         "required": ["name", "connect_to", "user"]
+      }
+    },
+    {
+      "name": "update_sstp_client",
+      "title": "Update SSTP Client Port or Ciphers",
+      "risk": "write-idempotent",
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "description": "Update only the port or ciphers of one existing SSTP client by exact name. May reconnect the tunnel. Verify alternate access first. Preserves credentials and omitted settings.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "ciphers": {
+            "type": "string",
+            "enum": [
+              "aes256-sha",
+              "aes256-gcm-sha384",
+              "aes256-sha,aes256-gcm-sha384",
+              "aes256-gcm-sha384,aes256-sha"
+            ]
+          }
+        },
+        "required": ["name"]
       }
     },
     {
@@ -75405,7 +75604,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Run a bounded RouterOS Torch sample on one interface. Shows live flow addresses, ports and rates. Torch suspends FastTrack and IP fast path during sampling. Hardware-offloaded flows may be absent. Use mac_protocol to restrict the address family. A port filter alone still shows flows without ports.",
+      "description": "Run a bounded RouterOS Torch sample on one interface. Optionally supply ping to probe from a second SSH router during the sample. Reports observed start/end offsets in ms and overlap, missed or incomplete. Overlap does not prove packet capture. Shows live flow addresses, ports and rates. Torch suspends FastTrack and IP fast path during sampling. Hardware-offloaded flows may be absent. Use mac_protocol to restrict the address family. A port filter alone still shows flows without ports.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -75413,6 +75612,38 @@
           "interface": {
             "type": "string",
             "minLength": 1
+          },
+          "ping": {
+            "description": "Bounded ICMP probe from another authorized SSH device, started after the Torch command begins.",
+            "type": "object",
+            "properties": {
+              "device": {
+                "type": "string",
+                "minLength": 1
+              },
+              "address": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "ipv4",
+                    "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+                  },
+                  {
+                    "type": "string",
+                    "format": "ipv6",
+                    "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+                  }
+                ]
+              },
+              "count": {
+                "default": 3,
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              }
+            },
+            "required": ["device", "address"],
+            "additionalProperties": false
           },
           "ip_protocol": {
             "description": "IP protocol name, number or any.",
@@ -76396,6 +76627,11 @@
             "type": "string",
             "minLength": 1,
             "description": "DNS name to resolve, e.g. 'example.com'"
+          },
+          "type": {
+            "description": "Request an address family. Omit to keep the RouterOS default.",
+            "type": "string",
+            "enum": ["ipv4", "ipv6", "any", "any6"]
           },
           "server": {
             "description": "Specific DNS server IP to query; defaults to the system resolver",
@@ -85085,11 +85321,21 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Downloads a file from the device filesystem over SFTP and returns its raw bytes base64-encoded as `FILE_CONTENT_BASE64:<data>`. Works for any file type — `.backup`, `.rsc`, `.p12` certificates, keys, etc. Verifies file existence first (`/file print count-only`). The SSH user MUST have the `read` policy (and `sensitive` for `.backup` / certificate files) on RouterOS for SFTP downloads to work. NOT available on MAC-Telnet devices (Layer-2 has no file transfer). To list available files use `list_backups`; for file metadata use `backup_info`; to push a file onto the device use `upload_file`.",
+      "description": "Downloads a file from the device filesystem over SFTP and returns its raw bytes base64-encoded as `FILE_CONTENT_BASE64:<data>`. Works for any file type — `.backup`, `.rsc`, `.p12` certificates, keys, etc. By default checks existence first. Set timeout_ms for a single bounded SFTP download without a separate check. Use public_certificate instead to read one public CRT without SFTP. The SSH user MUST have the `read` policy (and `sensitive` for `.backup` / certificate files) on RouterOS for SFTP downloads to work. NOT available on MAC-Telnet devices (Layer-2 has no file transfer). To list available files use `list_backups`; for file metadata use `backup_info`; to push a file onto the device use `upload_file`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "timeout_ms": {
+            "description": "Total SFTP connection and read budget, 1000–180000 ms.",
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 180000
+          },
+          "public_certificate": {
+            "description": "Read only one public PEM certificate from a root .crt file up to 4095 bytes over the command channel.",
+            "type": "boolean"
+          },
           "filename": {
             "type": "string",
             "description": "Name of the file on the device, e.g. 'cert.p12' or 'backup.backup'"
@@ -88811,7 +89057,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Update exactly one container by id, name or tag. Supply file or remote_image alone with confirm_image_source=true to change source metadata on a stopped unprivileged container without autostart or automatic restart. File clears remote-image. Remote sets check-certificate=yes and ignore-remote-image-change=yes and can retain the archive path. Use upgrade_container_image with an explicit source for repull. Use new_name to rename a stopped container. On 7.17.2 use envlist and mounts. Renames, restart policy and guarded image changes are unavailable there. Review references in scripts before renaming. Runtime settings require positive fully-stopped evidence. RouterOS accepts logging, comment and start_on_boot on a running container and may restart it when applying the change. Check lifecycle and application health afterwards. Named env/mount lists can affect other consumers.",
+      "description": "Update exactly one container by id, name or tag. Supply file or remote_image alone with confirm_image_source=true to change source metadata on a stopped unprivileged container without autostart or automatic restart. File clears remote-image. Remote sets check-certificate=yes and ignore-remote-image-change=yes and can retain the archive path. Use upgrade_container_image with an explicit source for repull. Use new_name to rename a stopped container. On 7.17.2 use envlist and mounts. Renames, restart policy and guarded image changes are unavailable there. Review references in scripts before renaming. Runtime settings require positive fully-stopped evidence. To release a VETH, set interface to a replacement VETH and verify the update before removing the old one. RouterOS requires a nonempty interface. RouterOS accepts logging, comment and start_on_boot on a running container and may restart it when applying the change. Check lifecycle and application health afterwards. Named env/mount lists can affect other consumers.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -88948,7 +89194,7 @@
             "minLength": 1
           },
           "interface": {
-            "description": "VETH interface(s); verify target syntax and image interface names",
+            "description": "VETH interface(s). To release a VETH, assign a nonempty replacement to the stopped container.",
             "type": "string",
             "minLength": 1
           },
