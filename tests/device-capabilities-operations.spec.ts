@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { z } from "zod";
 import type { ToolContext } from "../src/core/context";
+import { runtimeRowCommands } from "../src/core/routeros-menus";
 import { moduleCatalog } from "../src/tools";
 
 const command = vi.hoisted(() => vi.fn<(text: string, ctx: ToolContext) => Promise<string>>());
@@ -11,6 +12,81 @@ const run = async (name: string, input: Record<string, unknown> = {}) => {
   return tool.handler(z.object(tool.inputSchema ?? {}).parse(input) as never, ctx);
 };
 beforeEach(() => command.mockReset());
+
+async function runtimeHelp(input: Record<string, unknown>) {
+  const reply = await run("describe_routeros_fields", input);
+  if (typeof reply !== "string") throw new TypeError("Expected JSON text");
+  return JSON.parse(reply);
+}
+
+test("runtime suggestions explain the inspected action without offering writes or contacting a router", async () => {
+  for (const [menu, actions, warning] of runtimeRowCommands) {
+    for (const operation of actions) {
+      const result = await runtimeHelp({ menu, operation });
+      expect(result).toMatchObject({
+        path: `${menu}/${operation}`,
+        executable: false,
+        warning,
+        fields: [],
+        inspection: { tool: "read_routeros_table", arguments: { menu } },
+      });
+      expect(result.inspection.arguments.fields.length).toBeGreaterThan(0);
+      expect(result.console.arguments[0]).not.toHaveProperty("advertised");
+      expect(result).not.toHaveProperty("edit");
+      expect(result).not.toHaveProperty("add");
+    }
+  }
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("distinguishes runtime edit and unset selectors and keeps completion within public choices", async () => {
+  const input = { menu: "/routing/isis/neighbor", operation: "unset", live: true };
+  expect(await run("describe_routeros_fields", { ...input, field: "instance" })).toContain(
+    "outside",
+  );
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce(
+      "self  unset  cmd\nchild  numbers  arg\nchild  value-name  arg\nchild  hidden  arg",
+    )
+    .mockResolvedValueOnce(
+      JSON.stringify(
+        ["state", "hidden", "instance"].map((completion) => ({ type: "completion", completion })),
+      ),
+    );
+  const result = await runtimeHelp(input);
+  expect(result.console).toEqual({
+    arguments: [
+      { name: "numbers", advertised: true },
+      { name: "value-name", advertised: true },
+    ],
+    value_names: [{ name: "state", advertised: true }],
+  });
+  expect(command.mock.calls[0]?.[0]).toContain("request=child path=routing,isis,neighbor,unset");
+  expect(command.mock.calls[1]?.[0]).toContain(
+    'request=completion input="/routing isis neighbor unset value-name="',
+  );
+  const edit = await runtimeHelp({ ...input, operation: "edit", field: "number", live: false });
+  expect(edit.console.arguments).toEqual([{ name: "number" }]);
+  expect(command).toHaveBeenCalledTimes(2);
+});
+
+test("does not claim live support from a different self row or a failed completion", async () => {
+  const input = { menu: "/ip/pool/used", operation: "edit", field: "owner", live: true };
+  command
+    .mockResolvedValueOnce("self  edit-other  cmd\nchild  value-name  arg")
+    .mockResolvedValueOnce("self  edit  cmd\nchild  value-name  arg")
+    .mockRejectedValueOnce(new Error("unavailable"));
+  for (const calls of [1, 3]) {
+    const result = await runtimeHelp(input);
+    expect(result.console).toEqual({
+      arguments: [],
+      value_names: [{ name: "owner" }],
+      unverified: true,
+    });
+    expect(command).toHaveBeenCalledTimes(calls);
+  }
+});
 
 test("inspects commands as comma-separated paths, without executing the operation", async () => {
   command.mockResolvedValueOnce("type=child name=address node-type=arg");

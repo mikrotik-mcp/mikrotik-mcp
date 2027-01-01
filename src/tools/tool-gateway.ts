@@ -50,7 +50,7 @@ import type { SemanticDoc } from "../core/tool-semantic";
 import { shellCommandHint } from "../core/routeros";
 import { tryResolveDeviceName } from "../core/runtime";
 import {
-  tableSummaryFields,
+  runtimeInspectionFields,
   runtimeRowCommands,
   inventoryFields,
   settingsFields,
@@ -428,11 +428,7 @@ function describeParams(
 // Do not promote lexical neighbours to executors or echo supplied parameters.
 const inspectionOnly = new Map<string, [string, string, string]>();
 for (const [menu, actions, note] of runtimeRowCommands) {
-  // OSPF interface is missing on 7.17.2 and area, timeout and dynamic are absent on v6.
-  const fields =
-    menu === "/routing/ospf/neighbor"
-      ? ["state", "address", "router-id", "instance", "priority"]
-      : tableSummaryFields[menu].split(",");
+  const fields = runtimeInspectionFields(menu);
   for (const action of [
     "add",
     "edit",

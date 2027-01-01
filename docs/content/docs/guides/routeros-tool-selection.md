@@ -2048,6 +2048,10 @@ The console can offer commands that fail on live rows. For example, CHR 7.26rc4 
 
 When inspecting one of these menus or commands, check the text warning or `structuredContent.note` alongside the original rows. A warning describes the tested operations and releases. It does not imply that every action on the menu fails. For example, `find_tools` directs `/system/script/job/set` to the public job fields for inspection. Only `/system/script/job/remove` selects `stop_script_job` for that pair of queries. On Netinstall, copying an actual RouterBOOT entry remains unverified.
 
+Use `describe_routeros_fields` with `menu="/ip/pool/used"`, `operation="edit"` and `field="owner"` to check a console suggestion. The result has `executable=false` and an empty `fields` list. Check `console.arguments` for selectors and `console.value_names` for the property choices of `edit` and `unset`. The optional `inspection` object gives the tool and arguments for a separate public read.
+
+With `live=true`, `advertised` reports console completion only. If the command or its choices cannot be verified, `console.unverified` is true and the affected names omit `advertised`. For example, 7.25.3 and 7.26rc4 advertised `/user/active/add` with `copy-from`. CHR 7.17.2 did not confirm that command.
+
 ### Other inspection tools
 
 For traffic diagnostics, read existing stream statistics. For compliance reviews, `list_calea_rules` reads firewall and bridge rule state and counters. These inspection tools do not generate packets or configure interception. The legacy radio counter tool does not save captures or enumerate stations.

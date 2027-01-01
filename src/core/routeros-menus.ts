@@ -2817,6 +2817,14 @@ export const runtimeRowCommands: readonly [
   ],
 ];
 
+/** Offer a working read of a runtime table even when its console advertises an unusable write. */
+export function runtimeInspectionFields(menu: keyof typeof tableSummaryFields) {
+  // The OSPF interface column is missing on 7.17.2. Area, timeout and dynamic are absent on v6.
+  return menu === "/routing/ospf/neighbor"
+    ? ["state", "address", "router-id", "instance", "priority"]
+    : tableSummaryFields[menu].split(",");
+}
+
 // The same path is a settings directory on x86 and a row per sensor on other boards.
 export const x86HealthFields =
   "state,state-after-reboot,core,3.3v,5v,12v,lm87-temp,cpu-temp,board-temp,voltage1,voltage2,voltage3,voltage4,voltage5,voltage6,voltage7,voltage8,voltage9,voltage10,temp1,temp2,temp3,fan1,fan2,fan3";

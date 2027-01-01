@@ -205,6 +205,8 @@ import {
   diagnosticFileActions,
   trafficMonitorFields,
   tableQueryFields,
+  runtimeInspectionFields,
+  runtimeRowCommands,
   settingsGetFields,
   x86HealthFields,
   statusOnlyFlags,
@@ -627,6 +629,77 @@ const guardedRowLabels: Readonly<Record<string, string>> = {
 };
 function cli(menu: string) {
   return `/${menu.slice(1).replaceAll("/", " ")}`;
+}
+/** Describe console suggestions for live rows without turning them into write inputs. */
+async function runtimeRowHelp(
+  a: { menu: string; operation: string; field?: string; live: boolean },
+  ctx: ToolContext,
+) {
+  const match = runtimeRowCommands.find(
+    ([menu, actions]) => menu === a.menu && actions.includes(a.operation),
+  );
+  if (!match) return "Error: Unsupported menu and operation.";
+  const [menu, , warning] = match;
+  const op = a.operation;
+  const path = `${menu}/${op}`;
+  const properties: Record<string, string> = {
+    "/ip/pool/used": "address info owner pool",
+    "/ip/socks/connections": "dst-address rx src-address tx type",
+    "/system/script/job": "comment started type",
+    "/tool/mac-server/sessions": "interface src-address uptime",
+    "/routing/isis/interface": tableQueryFields["/routing/isis/interface"],
+    "/routing/isis/neighbor": "instance interface level-type snpa srcid state",
+    "/routing/isis/lsp": "age body checksum instance level lsp-id sequence",
+  };
+  const names = (properties[menu] ?? "comment").split(/[ ,]/).filter((k) => k !== "dynamic");
+  let args = ["numbers", ...names];
+  let values: string[] = [];
+  if (op === "add")
+    args = menu === "/ip/ipsec/active-peers" ? ["comment", "copy-from"] : ["copy-from"];
+  if (op === "comment") args = ["numbers", "comment"];
+  if (op === "edit" || op === "unset") {
+    args = [op === "edit" ? "number" : "numbers", "value-name"];
+    values = names;
+    if (op === "unset") {
+      if (menu === "/routing/isis/neighbor") values = ["state"];
+      else if (menu === "/routing/isis/lsp") values = ["body"];
+      else values = names.filter((k) => k !== "instance" && k !== "interface");
+    }
+  }
+  if (a.field !== undefined && !args.includes(a.field) && !values.includes(a.field))
+    return "Error: Field is outside this operation's allowlist.";
+  const available = a.live
+    ? await inspectArguments(path, ctx, true).catch(() => undefined)
+    : undefined;
+  const choices =
+    values.length && available?.has("value-name")
+      ? await inspectFieldNames(`${cli(menu)} ${op} value-name=`, ctx, new Set(values)).catch(
+          () => undefined,
+        )
+      : undefined;
+  const describe = (keys: string[], seen?: Set<string>) =>
+    keys
+      .filter((k) => a.field === undefined || a.field === k)
+      .map((name) => ({ name, advertised: seen?.size ? seen.has(name) : undefined }));
+  return JSON.stringify({
+    path,
+    executable: false,
+    warning,
+    fields: [],
+    console: {
+      arguments: describe(args, available),
+      value_names: describe(values, choices),
+      unverified:
+        a.live && (!available?.size || (values.length > 0 && !choices?.size)) ? true : undefined,
+    },
+    inspection:
+      ctx.tools && ctx.tools.shape("read_routeros_table") === undefined
+        ? undefined
+        : {
+            tool: "read_routeros_table",
+            arguments: { menu, fields: runtimeInspectionFields(menu) },
+          },
+  });
 }
 const fanTemp = z.int().min(-273).max(65);
 const thermalFields = {
@@ -9392,7 +9465,7 @@ export const routerConfigTools: ToolModule = [
     title: "Discover permitted RouterOS fields",
     annotations: READ,
     description:
-      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. Use print for public fields or get for value_name choices. Set live=true to check console suggestions without reading any row. Use operation=setup for /app wizard choices mapped to /app/settings. Use telnet on /system or mac-telnet on /tool to inspect interactive client arguments without connecting to a target. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, bandwidth-test, speed-test, ping-speed, push-button, pair, inspect, quick, discover, ping, check-installation, check-for-updates, upload-file, download-file, remove-file, download, install, update, renew, copy, import-ovpn-configuration, export-client-configuration, format, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, flat-snoop, sniffer, sniff, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
+      "Read allowed properties and whether each supports unset for a menu and operation without write privileges. Use print for public fields or get for value_name choices. For runtime rows, executable=false separates console suggestions from writable fields. Use inspection to read the table. Set live=true to check console suggestions without reading any row. Use operation=setup for /app wizard choices mapped to /app/settings. Use telnet on /system or mac-telnet on /tool to inspect interactive client arguments without connecting to a target. For dedicated adds use add.tool, merge add.fixed_arguments and follow each input_key as a dotted path. Use monitor, monitor-traffic, monitor-slaves, cell-monitor, meshpoint-paths, show-capabilities, monitor-peers, check, test, cable-test, firmware-upgrade, align, traceroute, bandwidth-test, speed-test, ping-speed, push-button, pair, inspect, quick, discover, ping, check-installation, check-for-updates, upload-file, download-file, remove-file, download, install, update, renew, copy, import-ovpn-configuration, export-client-configuration, format, sign, create-certificate-request, enable-ssl-certificate, add-acme, add-scep, sign-certificate-request, head, tail, read, discourse, test-as-path-regexp, filter-wizard, rpki-query, rpki-check, profile, reg-info, info, scan, at-chat, esim-id, provision, frequency-scan, spectral-scan, flat-snoop, sniffer, sniff, show-clients, show-logs or show to list public output columns, the matching tool and its selector. Set live=true to check device completion for proplist. Choose edit or unset to list allowed value-name entries. For set and edit, the edit object identifies the dedicated tool when available. If edit.alternative or edit.additional_alternatives lists a field, query that field to get the alternate tool and inputs. Choose set for noninteractive arguments such as disabled. For dedicated tools, input_key maps the property to its replacement argument and selector_key identifies the current row. Optionally compare live argument names via /console inspect and enrich fields using an installed Rosetta reference. A missing version or constraint means unknown, not unrestricted.",
     inputSchema: {
       menu: menuOf({
         ...resetFields,
@@ -9667,7 +9740,7 @@ export const routerConfigTools: ToolModule = [
         spec = setter
           ? dedicatedSetFields(a.menu)
           : (rowSetFields[a.menu] ?? globalSetFields[a.menu]);
-      if (!spec) return "Error: Unsupported menu and operation.";
+      if (!spec) return runtimeRowHelp(a, ctx);
       const { values, switches, unset } = fieldsOf(
         spec,
         a.operation === "add" || a.operation === "reset",
