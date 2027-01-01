@@ -28,7 +28,14 @@ import { monitorOptions } from "./_monitor";
 import { inspectFieldNames } from "./_checked-write";
 import { routerOSDurationNanos } from "../core/routeros-time";
 import { filePrintInput, filePrintOptions } from "../core/file-print";
-import { profileAmount, profilePrice } from "../core/user-manager-fields";
+import { parseRouterOSJson } from "../core/routeros-parse";
+import {
+  counterInterval,
+  isManagerQuantity,
+  managerQuantity,
+  profileAmount,
+  profilePrice,
+} from "../core/user-manager-fields";
 import { tableFilters } from "../core/table-where";
 import {
   addressLiteral,
@@ -599,18 +606,6 @@ async function groupedPage(
   }
 }
 
-// Preserve the decimal token before JSON.parse rounds a RouterOS 64-bit counter.
-function parseInventory(raw: string): unknown {
-  return JSON.parse(raw, (_key: string, value: unknown, context?: { source?: string }) =>
-    typeof value === "number" &&
-    Number.isInteger(value) &&
-    !Number.isSafeInteger(value) &&
-    context?.source
-      ? context.source
-      : value,
-  );
-}
-
 // RouterOS 7.26 time fields without a standard duration suffix. A generic
 // "-time" match would include build, creation and last-link timestamps.
 const durationNames = new Set(
@@ -1096,6 +1091,31 @@ export const inventoryTools: ToolModule = [
           continue;
         }
         if (
+          a.menu === "/user-manager/limitation" &&
+          field === "reset-counters-interval" &&
+          !["~", "in", "contains"].includes(filter.operator ?? "=") &&
+          typeof value === "string"
+        ) {
+          if (!counterInterval.safeParse(value).success)
+            return `Error: ${counterInterval.description}`;
+          if (routerOSDurationNanos(value) === 0n) {
+            filters.push({ ...filter, value: "disabled" });
+            continue;
+          }
+        }
+        // 7.17.2 accepts scaled writes but misses the same value in a where comparison.
+        if (
+          a.menu === "/user-manager/limitation" &&
+          isManagerQuantity(field) &&
+          typeof value === "string" &&
+          !["~", "in", "contains"].includes(filter.operator ?? "=")
+        ) {
+          const units = managerQuantity(value);
+          if (units === undefined) return "Error: Supply whole units for a rate or quota filter.";
+          filters.push({ ...filter, value: units.toString() });
+          continue;
+        }
+        if (
           a.menu === "/user-manager/profile" &&
           field === "price" &&
           !profilePrice.safeParse(value).success
@@ -1150,6 +1170,15 @@ export const inventoryTools: ToolModule = [
       }
       const conditions = filters.map(({ field, value, operator = "=" }) => {
         const key = column(field);
+        // Some User Manager timers are strings on 7.17.2. Compare elapsed time instead of clock spelling.
+        if (
+          a.menu.startsWith("/user-manager/") &&
+          isDurationField(a.menu, field) &&
+          typeof value === "string" &&
+          !["~", "in", "contains"].includes(operator) &&
+          routerOSDurationNanos(value) !== null
+        )
+          return `([:totime $"${field}"]${operator}[:totime ${quoted(value)}])`;
         if ((operator === "=" || operator === "!=") && typeof value === "string") {
           if (
             field === "interfaces" &&
@@ -1611,7 +1640,7 @@ export const inventoryTools: ToolModule = [
                   total: raw.split(/\r?\n/, 1)[0],
                   rows: legacyRows(raw.replace(/^\d+(?:\r?\n|$)/, ""), keys),
                 }
-              : parseInventory(raw),
+              : parseRouterOSJson(raw),
           );
         const allowed = new Set(advertisements ? selected : [".id", ...selected]);
         if (fallback && result.reduced) allowed.delete(hardwareField);
@@ -1805,7 +1834,7 @@ export const inventoryTools: ToolModule = [
         return "Error: Settings unavailable. Check router version and privileges.";
       try {
         // RouterOS serializes an empty associative projection as [] on CHR.
-        const decoded: unknown = legacy ? legacyRows(raw, fields)[0] : parseInventory(raw);
+        const decoded: unknown = legacy ? legacyRows(raw, fields)[0] : parseRouterOSJson(raw);
         if (Array.isArray(decoded) && decoded.length === 0) {
           if (
             !a.get_all &&

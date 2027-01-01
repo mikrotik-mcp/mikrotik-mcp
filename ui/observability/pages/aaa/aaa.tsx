@@ -36,6 +36,7 @@ import { RadiusMtproxyAccess } from "../proxies/radius-mtproxy-access";
 import { parseProtocolAccessHash, protocolAccessHash } from "../../routing/navigation";
 import type { AccessProtocol } from "../../routing/navigation";
 import { UmReports } from "./um-reports";
+import { limitationFormFields } from "../../../shared/um-limitations";
 import { clock, limitationRate } from "../../lib/format";
 import { cn } from "@/lib/utils";
 import { generateUserPassword, UserCreatedDialog } from "./aaa-user-credentials";
@@ -1473,8 +1474,8 @@ const UM_LIMITATIONS_CONFIG: EntityConfig = {
   idKey: "name",
   columns: [
     { key: "name", label: "Name" },
-    { key: "rate-limit-rx", label: "Rate ↓ (MB/s)" },
-    { key: "rate-limit-tx", label: "Rate ↑ (MB/s)" },
+    { key: "rate-limit-rx", label: "Rate ↑ (MB/s)" },
+    { key: "rate-limit-tx", label: "Rate ↓ (MB/s)" },
     { key: "transfer-limit", label: "Transfer" },
     { key: "uptime-limit", label: "Uptime" },
   ],
@@ -1486,27 +1487,7 @@ const UM_LIMITATIONS_CONFIG: EntityConfig = {
   add: "Add limitation",
   panel: "Limitations",
   panelDescription: "Rates and caps per limitation.",
-  fields: [
-    { key: "name", label: "Name", required: true },
-    { key: "rate-limit-rx", label: "Download rate", placeholder: "10M" },
-    { key: "rate-limit-tx", label: "Upload rate", placeholder: "10M" },
-    { key: "rate-limit-min-rx", label: "Min download (CIR)", placeholder: "2M" },
-    { key: "rate-limit-min-tx", label: "Min upload (CIR)", placeholder: "2M" },
-    { key: "rate-limit-burst-rx", label: "Burst download", placeholder: "20M" },
-    { key: "rate-limit-burst-tx", label: "Burst upload", placeholder: "20M" },
-    { key: "rate-limit-burst-threshold-rx", label: "Burst thr. ↓" },
-    { key: "rate-limit-burst-threshold-tx", label: "Burst thr. ↑" },
-    { key: "rate-limit-burst-time-rx", label: "Burst time ↓", placeholder: "10s" },
-    { key: "rate-limit-burst-time-tx", label: "Burst time ↑", placeholder: "10s" },
-    { key: "rate-limit-priority", label: "Priority (1-8)", type: "number" },
-    { key: "download-limit", label: "Download cap", placeholder: "5G" },
-    { key: "upload-limit", label: "Upload cap", placeholder: "5G" },
-    { key: "transfer-limit", label: "Total transfer cap", placeholder: "10G" },
-    { key: "uptime-limit", label: "Uptime cap", placeholder: "1d" },
-    { key: "reset-counters-interval", label: "Reset interval" },
-    { key: "reset-counters-start-time", label: "Reset start time" },
-    { key: "comment", label: "Comment" },
-  ],
+  fields: limitationFormFields,
 };
 
 const UM_ROUTERS_CONFIG: EntityConfig = {

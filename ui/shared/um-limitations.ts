@@ -1,0 +1,22 @@
+/** RouterOS RX is subscriber upload. Keep the two AAA editors on the same field names and units. */
+export const limitationFormFields = [
+  { key: "name", label: "Name", required: true },
+  { key: "rate-limit-rx", label: "Upload rate (bit/s)", placeholder: "10M" },
+  { key: "rate-limit-tx", label: "Download rate (bit/s)", placeholder: "10M" },
+  { key: "rate-limit-min-rx", label: "Min upload (CIR)", placeholder: "2M" },
+  { key: "rate-limit-min-tx", label: "Min download (CIR)", placeholder: "2M" },
+  { key: "rate-limit-burst-rx", label: "Burst upload", placeholder: "20M" },
+  { key: "rate-limit-burst-tx", label: "Burst download", placeholder: "20M" },
+  { key: "rate-limit-burst-threshold-rx", label: "Upload burst threshold" },
+  { key: "rate-limit-burst-threshold-tx", label: "Download burst threshold" },
+  { key: "rate-limit-burst-time-rx", label: "Upload burst time", placeholder: "10s" },
+  { key: "rate-limit-burst-time-tx", label: "Download burst time", placeholder: "10s" },
+  { key: "rate-limit-priority", label: "Priority (0 default, 1–8)", type: "number" as const },
+  { key: "download-limit", label: "Download cap", placeholder: "5G" },
+  { key: "upload-limit", label: "Upload cap", placeholder: "5G" },
+  { key: "transfer-limit", label: "Total transfer cap", placeholder: "10G" },
+  { key: "uptime-limit", label: "Uptime cap", placeholder: "1d" },
+  { key: "reset-counters-interval", label: "Reset interval" },
+  { key: "reset-counters-start-time", label: "Reset start time" },
+  { key: "comment", label: "Comment" },
+];

@@ -238,3 +238,38 @@ test("AAA forms share profile and account validation and supply mandatory validi
   await updateAaaEntity(ctx, "um-users", "lab", { "shared-users": "unlimited" });
   expect(command.mock.calls[1]?.[0]).toContain("shared-users=unlimited");
 });
+
+test("limitation forms preserve RouterOS counters and their local reset time", async () => {
+  const slug = "um-limitations";
+  command
+    .mockResolvedValueOnce(
+      " 0 name=plan reset-counters-start-time=2026-03-19 09:05:11 reset-counters-interval=weekly download-limit=9223372036854775807B rate-limit-tx=1500000B",
+    )
+    .mockResolvedValueOnce("*F");
+  const [row] = (await listAaaEntity(ctx, slug)).rows;
+  expect(row).toMatchObject({
+    "reset-counters-start-time": "2026-03-19 09:05:11",
+    "reset-counters-interval": "weekly",
+    "download-limit": "9223372036854775807B",
+  });
+  expect((await updateAaaEntity(ctx, slug, "plan", row!)).ok).toBe(true);
+  const write = command.mock.calls.at(-1)?.[0];
+  expect(write).toContain('reset-counters-start-time="2026-03-19 09:05:11"');
+  expect(write).toContain("download-limit=9223372036854775807B");
+  expect(write).toContain("rate-limit-tx=1500000B");
+});
+test("limitation forms refuse timer aliases, truncated bytes and invalid rates before mutation", async () => {
+  const invalid: Record<string, string>[] = [
+    { "reset-counters-interval": "4294967292s" },
+    { "reset-counters-interval": "7101w3d06:28:15" },
+    { "download-limit": "9223372036854775808B" },
+    { "rate-limit-burst-time-rx": "500ms" },
+    { "rate-limit-rx": "4294967296B" },
+    { "rate-limit-priority": "9" },
+  ];
+  for (const fields of invalid) {
+    expect((await addAaaEntity(ctx, "um-limitations", { name: "plan", ...fields })).ok).toBe(false);
+    expect((await updateAaaEntity(ctx, "um-limitations", "plan", fields)).ok).toBe(false);
+  }
+  expect(command).not.toHaveBeenCalled();
+});

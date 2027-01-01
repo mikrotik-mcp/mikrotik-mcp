@@ -3,12 +3,24 @@ import { scaledValue } from "./routeros-parse";
 import { wholeSecondTimer, routerDateTime } from "./schema";
 import { routerOSDurationNanos } from "./routeros-time";
 
+/** RouterOS appends B in print detail, including for bit rates. A final hex B is a digit. */
+export function managerQuantity(value: string) {
+  return scaledValue(/^0x/i.test(value) ? value : value.replace(/B$/, ""));
+}
+
+export function isManagerQuantity(key: string) {
+  return (
+    /^(?:download|transfer|upload)-limit$/.test(key) ||
+    /^rate-limit-(?:(?:min|burst|burst-threshold)-)?(?:rx|tx)$/.test(key)
+  );
+}
+
 const quantity = (max: bigint) => {
-  const hint = `Use 0..${max} whole units, optionally scaled (1.5M = 1500000).`;
+  const hint = `Use 0..${max} whole units. RouterOS accepts 1.5M and 1.5MB as 1500000. Supply large values as text.`;
   return z
     .union([z.string(), z.int().min(0).max(Number.MAX_SAFE_INTEGER)])
     .refine((v) => {
-      const n = scaledValue(String(v));
+      const n = managerQuantity(String(v));
       return n !== undefined && n <= max;
     }, hint)
     .describe(hint);
@@ -18,8 +30,11 @@ export const managerQuota = quantity(9223372036854775807n);
 export const managerTime = wholeSecondTimer("0s");
 export const counterInterval = z
   .enum(["disabled", "hourly", "daily", "weekly", "monthly"])
-  .or(managerTime)
-  .describe("Use disabled, hourly, daily, weekly, monthly or a duration in whole seconds.");
+  // The top four uint32 values silently select calendar schedules.
+  .or(wholeSecondTimer("0s", 0, 4294967291))
+  .describe(
+    "Use disabled, hourly, daily, weekly, monthly or 0..4294967291 whole seconds. Zero disables resets.",
+  );
 
 const months = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
 /** Compare a local counter schedule without applying the MCP host's time zone. */
@@ -36,6 +51,12 @@ export const counterStart = z
   .refine((v) => routerDateTime.safeParse(counterStartText(v)).success)
   .describe("Use YYYY-MM-DD or mmm/DD/YYYY, optionally followed by HH:MM or HH:MM:SS.");
 export const limitationFields = {
+  "rate-limit-priority": z
+    .preprocess(
+      (v) => (typeof v === "string" && /^\d+$/.test(v) ? Number(v) : v),
+      z.int().min(0).max(8),
+    )
+    .describe("Use 0 for default or priority 1..8."),
   "rate-limit-rx": managerRate,
   "rate-limit-tx": managerRate,
   "rate-limit-min-rx": managerRate,

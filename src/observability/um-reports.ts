@@ -4,7 +4,12 @@ import { createContext } from "../core/context";
 import { executeMikrotikCommand } from "../core/connector";
 import { DeviceConnectionError } from "../core/device-connection-error";
 import { Cmd, commandUnsupported, looksLikeError } from "../core/routeros";
-import { parseKeyValues, parseRouterosDate, parseSize } from "../core/routeros-parse";
+import {
+  parseKeyValues,
+  parseRouterosDate,
+  parseRouterOSJson,
+  parseSize,
+} from "../core/routeros-parse";
 import { getConfig, onConfigChanged, resolveDeviceName } from "../core/runtime";
 import { assertDeviceAccess } from "../core/scoped-access";
 import { loadUmReportCache, saveUmReportCache, umReportCachePath } from "./um-report-cache";
@@ -120,7 +125,7 @@ export interface UmCollectionState {
 /** Reject partial/invalid JSON instead of presenting a timeout as empty accounting. */
 export function parseUmRows(raw: string, source: Source): Row[] {
   if (raw.length > 32 * 1024 * 1024) throw new Error("Report exceeds the 32 MiB read limit.");
-  const parsed: unknown = JSON.parse(raw);
+  const parsed = parseRouterOSJson(raw);
   if (parsed == null || typeof parsed !== "object") throw new Error("Invalid accounting response.");
   const rows = Array.isArray(parsed) ? parsed : [parsed];
   if (rows.length > 100_000) throw new Error("Report exceeds 100,000 records.");
@@ -224,11 +229,15 @@ async function readSource(
           ? "/user-manager print as-value"
           : `/user-manager ${menus[source]} print as-value`;
     // Static query only; filters are applied locally, never interpolated into RouterOS.
-    // Project credentials out on the router before serializing metadata.
+    // Project credentials out before serialization. RouterOS turns durations into epoch dates.
+    const retainTimes =
+      source === "profiles" || source === "limitations" || source === "profileLimits"
+        ? ' :if ([:typeof ($item->$key)]="time") do={ :set ($item->$key) [:tostr ($item->$key)] }'
+        : "";
     const command =
       source === "totals" || source === "settings"
         ? `:put [:serialize to=json value=[${query}] options=json.no-string-conversion]`
-        : `:local result [:toarray ""]; :foreach row in=[${query}] do={ :local item [:toarray ""]; :foreach key in={${UM_REPORT_FIELDS[source].map((key) => `"${key}"`).join(";")}} do={ :if ([:typeof ($row->$key)] != "nil") do={ :set ($item->$key) ($row->$key) } }; :set result ($result, {$item}) }; :put [:serialize to=json value=$result options=json.no-string-conversion]`;
+        : `:local result [:toarray ""]; :foreach row in=[${query}] do={ :local item [:toarray ""]; :foreach key in={${UM_REPORT_FIELDS[source].map((key) => `"${key}"`).join(";")}} do={ :if ([:typeof ($row->$key)] != "nil") do={ :set ($item->$key) ($row->$key);${retainTimes} } }; :set result ($result, {$item}) }; :put [:serialize to=json value=$result options=json.no-string-conversion]`;
     const raw = await run(command);
     receivedBytes = raw.length;
     if (commandUnsupported(raw)) return { available: false, rows: [] };

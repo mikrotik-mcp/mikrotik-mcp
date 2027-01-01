@@ -7,8 +7,7 @@ import { executeMikrotikCommand } from "../core/connector";
 import { routerOSDurationNanos } from "../core/routeros-time";
 import { ripTemplatePassword } from "../core/schema";
 import { z } from "zod";
-import { counterStartText } from "../core/user-manager-fields";
-import { scaledValue } from "../core/routeros-parse";
+import { counterStartText, managerQuantity, isManagerQuantity } from "../core/user-manager-fields";
 import {
   resetCredentials,
   routingResetFields,
@@ -324,11 +323,7 @@ function managerGuard(
           String(values["reset-counters-start-time"]),
         );
       for (const [k, v] of Object.entries(values)) {
-        if (
-          /^(?:download|transfer|upload)-limit$/.test(k) ||
-          (/^rate-limit-.*(?:rx|tx)$/.test(k) && !k.includes("-time-"))
-        )
-          expected[k] = scaledValue(String(v))!.toString();
+        if (isManagerQuantity(k)) expected[k] = managerQuantity(String(v))!.toString();
       }
       for (const side of ["rx", "tx"]) {
         if (

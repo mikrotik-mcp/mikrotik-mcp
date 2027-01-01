@@ -178,7 +178,23 @@ export async function checkExtended(client: Client, q: Query) {
       await call("get_user_manager_user", { name }, /chr-um/);
       await call("update_user_manager_user", { name, comment: "edited" });
       await call("add_user_manager_profile", { name });
-      await call("add_user_manager_limitation", { name });
+      await call("add_user_manager_limitation", {
+        name,
+        rate_limit_rx: "1.5MB",
+        download_limit: "9007199254740993B",
+        reset_counters_interval: "4294967291s",
+        reset_counters_start_time: "2026-03-19 09:05:11",
+      });
+      const cap = await id("/user-manager limitation find where name=chr-um");
+      expect(await q(`:put [/user-manager limitation get ${cap} download-limit]`)).toBe(
+        "9007199254740993",
+      );
+      expect(await q(`:put [/user-manager limitation get ${cap} reset-counters-start-time]`)).toBe(
+        "2026-03-19 09:05:11",
+      );
+      expect(await q(`:put [/user-manager limitation get ${cap} reset-counters-interval]`)).toBe(
+        "7101w3d6h28m11s",
+      );
       await call("add_user_manager_router", {
         name,
         address: "192.0.2.111",

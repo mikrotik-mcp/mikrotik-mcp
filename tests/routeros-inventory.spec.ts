@@ -709,3 +709,44 @@ test("an absent optional BGP attribute returns a projected empty record without 
   expect(data.fields).toEqual(["med"]);
   expect(command.mock.calls[0]?.[0]).toContain("proplist=med,peer");
 });
+
+test("User Manager compares scaled quantities and timers before paging", async () => {
+  command.mockResolvedValue('{"total":0,"rows":[]}');
+  const menu = "/user-manager/limitation";
+  await run({
+    menu,
+    fields: ["name"],
+    filters: [
+      { field: "rate-limit-min-rx", operator: ">=", value: "1.5MB" },
+      { field: "transfer-limit", value: "9007199254740993B" },
+      { field: "download-limit", value: "0xAB" },
+      { field: "reset-counters-interval", value: "4294967291s" },
+      { field: "uptime-limit", operator: "!=", value: "1d" },
+    ],
+  });
+  const read = command.mock.calls[0]?.[0];
+  for (const condition of [
+    'rate-limit-min-rx>="1500000"',
+    'transfer-limit="9007199254740993"',
+    'download-limit="171"',
+    '([:totime $"reset-counters-interval"]=[:totime "4294967291s"])',
+    '([:totime $"uptime-limit"]!=[:totime "1d"])',
+  ])
+    expect(read).toContain(condition);
+  await run({
+    menu,
+    fields: ["name"],
+    filters: [
+      { field: "reset-counters-interval", value: "0s" },
+      { field: "rate-limit-tx", operator: "~", value: "^15" },
+    ],
+  });
+  expect(command.mock.calls[1]?.[0]).toContain('reset-counters-interval="disabled"');
+  expect(command.mock.calls[1]?.[0]).toContain('rate-limit-tx~"^15"');
+  for (const [field, value] of [
+    ["reset-counters-interval", "4294967294s"],
+    ["upload-limit", "0.1B"],
+  ])
+    expect(await run({ menu, fields: ["name"], filters: [{ field, value }] })).toContain("Error:");
+  expect(command).toHaveBeenCalledTimes(2);
+});

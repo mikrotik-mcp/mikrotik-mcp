@@ -14,6 +14,7 @@
  */
 import { App } from "@modelcontextprotocol/ext-apps";
 import { h, button, connectApp, wireHostContext } from "../shared/kit";
+import { limitationFormFields } from "../shared/um-limitations";
 import "./styles.css";
 
 type Row = Record<string, string>;
@@ -130,24 +131,12 @@ const SECTIONS: Section[] = [
     idKey: "name",
     columns: [
       { key: "name", label: "Name" },
-      { key: "rate-limit-rx", label: "Rate ↓" },
-      { key: "rate-limit-tx", label: "Rate ↑" },
+      { key: "rate-limit-rx", label: "Upload (bit/s)" },
+      { key: "rate-limit-tx", label: "Download (bit/s)" },
       { key: "transfer-limit", label: "Transfer" },
       { key: "uptime-limit", label: "Uptime" },
     ],
-    fields: [
-      { key: "name", label: "Name", required: true },
-      { key: "rate-limit-rx", label: "Download rate", placeholder: "10M" },
-      { key: "rate-limit-tx", label: "Upload rate", placeholder: "10M" },
-      { key: "rate-limit-min-rx", label: "Min ↓ (CIR)" },
-      { key: "rate-limit-min-tx", label: "Min ↑ (CIR)" },
-      { key: "rate-limit-burst-rx", label: "Burst ↓" },
-      { key: "rate-limit-burst-tx", label: "Burst ↑" },
-      { key: "rate-limit-priority", label: "Priority", type: "number" },
-      { key: "transfer-limit", label: "Transfer cap", placeholder: "10G" },
-      { key: "uptime-limit", label: "Uptime cap", placeholder: "1d" },
-      { key: "comment", label: "Comment" },
-    ],
+    fields: limitationFormFields,
   },
   {
     slug: "um-routers",

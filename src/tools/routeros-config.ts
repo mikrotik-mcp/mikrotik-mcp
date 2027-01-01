@@ -2291,10 +2291,7 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
   },
   "/user-manager/profile": profileFields,
   "/user-manager/user/group": groupMethods,
-  "/user-manager/limitation": {
-    ...limitationFields,
-    "rate-limit-priority": integer(0, 8).describe("Use 0 for default or priority 1..8."),
-  },
+  "/user-manager/limitation": limitationFields,
   "/user-manager/profile-limitation": {
     "from-time": managerTime,
     "till-time": managerTime,

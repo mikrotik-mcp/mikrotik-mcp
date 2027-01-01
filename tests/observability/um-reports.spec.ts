@@ -275,6 +275,18 @@ describe("User Manager accounting reports", () => {
     expect(parseUmRows('[{"download":0,"status":["start","stop"]}]', "sessions")).toEqual([
       { download: "0", status: "start, stop" },
     ]);
+    expect(
+      parseUmRows(
+        '[{"download-limit":9223372036854775807,"upload-limit":9007199254740993,"transfer-limit":0}]',
+        "limitations",
+      ),
+    ).toEqual([
+      {
+        "download-limit": "9223372036854775807",
+        "upload-limit": "9007199254740993",
+        "transfer-limit": "0",
+      },
+    ]);
     expect(parseUmRows("[]", "sessions")).toEqual([]);
     expect(() => parseUmRows('[{"user":"alice"}', "sessions")).toThrow();
     expect(() => parseUmRows("null", "sessions")).toThrow();
@@ -315,6 +327,10 @@ describe("User Manager accounting reports", () => {
     expect(commands.filter((cmd) => cmd.includes("session print"))).toHaveLength(1);
     expect(commands.some((cmd) => cmd.includes("monitor [find] once as-value"))).toBe(true);
     expect(commands.find((cmd) => cmd.includes("user print"))).not.toContain('"password"');
+    for (const table of ["profile", "limitation", "profile-limitation"])
+      expect(commands.find((cmd) => cmd.includes(`/user-manager ${table} print`))).toContain(
+        "[:tostr ($item->$key)]",
+      );
     const calls = read.mock.calls.length;
     await getUmSnapshot("edge");
     expect(read).toHaveBeenCalledTimes(calls);

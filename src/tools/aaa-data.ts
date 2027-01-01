@@ -15,7 +15,7 @@
 import { z } from "zod";
 import { portNumber, radiusCreationError, radiusFields } from "../core/schema";
 import { exactServiceNames } from "./_service-reset";
-import { profileFields, userFields } from "../core/user-manager-fields";
+import { limitationFields, profileFields, userFields } from "../core/user-manager-fields";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolContext } from "../core/context";
 import { commandUnsupported, isEmpty, looksLikeError, quoteValue, Cmd } from "../core/routeros";
@@ -249,7 +249,9 @@ function checkAaaFields(slug: string, fields: AaaRow): OpResult | undefined {
         ? profileFields
         : slug === "um-users"
           ? userFields
-          : undefined;
+          : slug === "um-limitations"
+            ? limitationFields
+            : undefined;
   if (!limits) return;
   for (const [key, schema] of Object.entries(limits)) {
     const value = fields[key];

@@ -74,8 +74,7 @@ test("formats only rate cells and preserves raw values when editing and saving",
     await act(async () => root.render(h(AaaView)));
     await click(button("Limitations"));
     const headers = [...host.querySelectorAll("th")].map((el) => el.textContent);
-    expect(headers).toContain("Rate ↓ (MB/s)");
-    expect(headers).toContain("Rate ↑ (MB/s)");
+    expect(headers.slice(1, 3)).toEqual(["Rate ↑ (MB/s)", "Rate ↓ (MB/s)"]);
     const rows = [...host.querySelectorAll("tbody tr")];
     const cells = [...rows[0].querySelectorAll("td")];
     expect(cells.map((cell) => cell.textContent).slice(0, 5)).toEqual([
@@ -102,11 +101,16 @@ test("formats only rate cells and preserves raw values when editing and saving",
         (el) => el.textContent === "Edit",
       )!,
     );
-    const label = [...document.querySelectorAll("label")].find((el) =>
-      el.textContent?.startsWith("Download rate"),
-    )!;
-    const input = document.getElementById(label.htmlFor) as HTMLInputElement;
-    expect(input.value).toBe("10000000B");
+    for (const [direction, expected] of [
+      ["Upload", "10000000B"],
+      ["Download", "5000000B"],
+    ]) {
+      const label = [...document.querySelectorAll("label")].find((el) =>
+        el.textContent?.startsWith(`${direction} rate (bit/s)`),
+      )!;
+      const input = document.getElementById(label.htmlFor) as HTMLInputElement;
+      expect(input.value).toBe(expected);
+    }
     await click(button("Save changes"));
     expect(postJson).toHaveBeenCalledWith("/api/aaa/update", {
       device: "home",

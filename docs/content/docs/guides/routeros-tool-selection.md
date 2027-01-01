@@ -1760,6 +1760,12 @@ Use `unlimited` or a positive whole number of seconds up to 4294967295 for `vali
 
 When editing a User Manager account, the dashboard activates a selected service profile immediately. This starts the validity period even for a profile waiting for first login. Leave the profile selector blank to keep pending assignments intact. The dashboard reuses a single matching waiting assignment and checks its ID after activation.
 
+For [User Manager limitations](https://manual.mikrotik.com/docs/cli-reference/user-manager/limitation/), RX is the subscriber's upload and TX is their download. Enter rates in bits per second. The dashboard converts rates to decimal MB/s for display. RouterOS prints a trailing `B` on both rates and byte quotas. For example, `rate_limit_rx="1.5MB"` sets 1,500,000 bit/s, while `download_limit="1.5MB"` sets 1,500,000 bytes. Supply large quotas as decimal strings, up to `"9223372036854775807"`.
+
+Use `reset_counters_start_time` in the router's local time, for example `"2026-03-19 09:05:11"`. For `reset_counters_interval`, choose `disabled`, `hourly`, `daily`, `weekly`, `monthly` or a whole-second duration up to `4294967291s`. Zero disables the reset. On CHR 7.17.2, 7.25.3 and 7.26rc4 the next four values silently select monthly, weekly, daily and hourly resets respectively. Use the named schedules explicitly.
+
+Filter `read_routeros_table` on `/user-manager/limitation` using the same quantity and duration conventions. The tool expands scaled rates and quotas and compares durations before pagination. This also handles RouterOS 7.17.2, where comparing the text `1.5M` directly could miss the stored rate.
+
 To look up a [User Manager assignment](https://manual.mikrotik.com/docs/cli-reference/user-manager/user-profile/), use `read_routeros_table` with `menu="/user-manager/user-profile"`. Select `user`, `profile`, `state` and `end-time`. Equality filters use full names. Use `list_user_manager_user_profiles` with `user_filter` for a partial match. For `assign_user_manager_profile` and `add_user_manager_profile_limitation`, use the exact names of both records. The tools resolve them to IDs on the router and check the new link by ID.
 
 Omit `copy_from` for a new validity period. On CHR 7.17.2, 7.25.3 and 7.26rc4, copying an active assignment to a second account with the same plan retained `running-active` and the original `end-time`. Check the new row before activating it.

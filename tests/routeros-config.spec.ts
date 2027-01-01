@@ -6486,7 +6486,7 @@ const managerRows: [string, Record<string, unknown>][] = [
       name: "cap345",
       "rate-limit-rx": "10M",
       "rate-limit-tx": "5M",
-      "rate-limit-min-rx": "1024k",
+      "rate-limit-min-rx": "1.024MB",
       "rate-limit-min-tx": "500k",
       "rate-limit-burst-rx": "15M",
       "rate-limit-burst-tx": "7M",
@@ -6582,6 +6582,7 @@ test.each(managerRows)(
           saved[k] = String(Number(v.slice(0, -1)) * 10 ** (3 * ("kMG".indexOf(v.slice(-1)) + 1)));
       }
       Object.assign(saved, {
+        "rate-limit-min-rx": "1024000",
         "reset-counters-start-time": "2026-01-01 09:00:00",
         "rate-limit-burst-time-rx": "00:00:07",
         "uptime-limit": "1d00:00:00",
@@ -6646,6 +6647,8 @@ test("User Manager rejects truncated timers, oversized rates, missing identity a
     { "rate-limit-burst-time-rx": "1500ms" },
     { "uptime-limit": "500ms" },
     { "reset-counters-interval": "0.5s" },
+    { "reset-counters-interval": "4294967292s" },
+    { "reset-counters-interval": "7101w3d06:28:15" },
     { "rate-limit-priority": 9 },
     { "download-limit": "0.0001k" },
   ]) {

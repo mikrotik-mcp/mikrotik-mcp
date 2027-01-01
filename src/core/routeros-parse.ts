@@ -44,6 +44,18 @@ export function parseSshSettings(text: string) {
   return settings;
 }
 
+// Preserve the decimal token before JSON.parse rounds a RouterOS 64-bit counter.
+export function parseRouterOSJson(raw: string): unknown {
+  return JSON.parse(raw, (_key: string, value: unknown, context?: { source?: string }) =>
+    typeof value === "number" &&
+    Number.isInteger(value) &&
+    !Number.isSafeInteger(value) &&
+    context?.source
+      ? context.source
+      : value,
+  );
+}
+
 const MONTHS: Record<string, number> = {
   jan: 0,
   feb: 1,
@@ -363,6 +375,17 @@ function parseKvTokens(chunk: string): Record<string, string> {
     }
     end = fieldValueEnd(chunk, field.valueAt);
     let value = chunk.slice(field.valueAt, end);
+    // User Manager prints the local reset clock after an unquoted date.
+    if (
+      key === "reset-counters-start-time" &&
+      /^(?:\d{4}-\d\d-\d\d|[a-z]{3}\/\d{1,2}\/\d{4})$/i.test(value)
+    ) {
+      const clock = /^\s+(\d{2}:\d{2}:\d{2})(?=\s|$)/.exec(chunk.slice(end));
+      if (clock) {
+        value += ` ${clock[1]}`;
+        end += clock[0].length;
+      }
+    }
     if (value.startsWith('"') && value.endsWith('"')) {
       value = value.slice(1, -1).replace(/\\(.)/g, "$1");
     }
