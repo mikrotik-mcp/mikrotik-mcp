@@ -3,8 +3,13 @@ import { bgpOutputFile, bgpFileError, checkBgpOutput } from "./_bgp-output";
 import { resolveSingleRowId, clearRowCredentials } from "./_row-operation";
 import { prepareRename, replacementName } from "./_checked-write";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
-import { getCapabilities } from "../core/capability-cache";
-import { isRouterOS6 } from "../core/routeros-v6";
+import {
+  isRouterOS6,
+  routerOSVersion,
+  isRouterOS7172,
+  missingBgp7172,
+  bgpFamilyField,
+} from "../core/routeros-v6";
 import {
   DANGEROUS,
   WRITE_IDEMPOTENT,
@@ -96,14 +101,67 @@ async function addBgpRow(
   }
 }
 
-async function explicitInstances(device?: string) {
-  let version;
-  try {
-    version = (await getCapabilities(device)).version;
-  } catch {
-    return false;
+/** RouterOS can expand abbreviated names for policy references. Require exact existing names. */
+export async function bgpReferenceError(
+  ctx: ToolContext,
+  values: Record<string, unknown>,
+  template?: string,
+) {
+  const refs = {
+    instance: "/routing bgp instance",
+    templates: "/routing bgp template",
+    "routing-table": "/routing table",
+    vrf: "/ip vrf",
+  };
+  for (const [k, path] of Object.entries(refs)) {
+    const value = values[k];
+    if (value === undefined) continue;
+    if (typeof value !== "string") return `Error: Supply an exact existing name for ${k}.`;
+    const names = k === "templates" ? value.split(",") : [value];
+    if (
+      new Set(names).size !== names.length ||
+      (template !== undefined && k === "templates" && names.includes(template))
+    )
+      return "Error: Do not repeat templates or reference the template itself.";
+    for (const name of names) {
+      const query = new Cmd(`${path} print count-only where`).raw(`name=${quoted(name)}`);
+      const count = name.trim() && (await executeMikrotikCommand(query.build(), ctx)).trim();
+      if (commandUnsupported(count)) return `Error: ${path} is not available on this device.`;
+      if (count !== "1") return `Error: Supply an exact existing name for ${k}.`;
+    }
   }
-  return !!version && (version.major > 7 || (version.major === 7 && version.minor >= 20));
+}
+
+async function bgpSettings(ctx: ToolContext, a: Record<string, unknown>, template = false) {
+  const version = await routerOSVersion(ctx.device);
+  const legacy = version?.major === 6;
+  const modern = version
+    ? version.major > 7 || (version.major === 7 && version.minor >= 20)
+    : a.instance !== undefined;
+  const family = bgpFamilyField(version);
+  if (isRouterOS7172(version)) {
+    const unset = Array.isArray(a.unset) ? a.unset : [];
+    const key = missingBgp7172["/routing/bgp/connection"].find(
+      (field) =>
+        a[field.replaceAll(/[.-]/g, "_")] !== undefined ||
+        unset.some((k) => k.replaceAll("_", "-") === field.replaceAll(".", "-")),
+    );
+    if (key) return `Error: RouterOS 7.17.2 lacks ${key}.`;
+  }
+  if (!legacy) {
+    const problem = await bgpReferenceError(
+      ctx,
+      {
+        instance: a.instance,
+        templates: a.templates,
+        "routing-table": a.routing_table,
+        vrf: a.vrf,
+      },
+      template && typeof a.name === "string" ? a.name : undefined,
+    );
+    if (problem) return problem;
+  }
+  return { legacy, modern, family };
 }
 
 const UNSUPPORTED =
@@ -180,6 +238,10 @@ for (const key of [
 ])
   connectionNames.set(key.replaceAll(/[.-]/g, "_"), key);
 connectionNames.set("address_families", "afi").set("output_filter", "output.filter-chain");
+
+const earlyConnectionNames = new Map(connectionNames)
+  .set("address_families", "address-families")
+  .set("afi", "address-families");
 
 const templateOptions = cliOptions({
   ...policyOptions,
@@ -410,8 +472,11 @@ export const routingBgpTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Adding BGP connection: ${a.name}`);
-      const legacy = await isRouterOS6(ctx);
-      const modern = !legacy && (a.instance !== undefined || (await explicitInstances(ctx.device)));
+      if (a.remote_address === undefined && !a.local_address?.trim())
+        return "Error: Supply remote_address or an exact local interface for unnumbered BGP.";
+      const settings = await bgpSettings(ctx, a);
+      if (typeof settings === "string") return settings;
+      const { legacy, modern, family } = settings;
       if (
         legacy &&
         (a.copy_from !== undefined ||
@@ -456,7 +521,7 @@ export const routingBgpTools: ToolModule = [
         .opt("router-id", a.router_id)
         .opt("cluster-id", a.cluster_id)
         .opt("templates", a.templates)
-        .opt(legacy ? "address-families" : "afi", a.address_families)
+        .opt(family, a.address_families)
         .opt("hold-time", a.hold_time)
         .opt("keepalive-time", a.keepalive_time)
         .bool("multihop", a.multihop)
@@ -564,7 +629,9 @@ export const routingBgpTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Updating BGP connection: ${a.name}`);
-      const legacy = await isRouterOS6(ctx);
+      const settings = await bgpSettings(ctx, a);
+      if (typeof settings === "string") return settings;
+      const { legacy, modern, family } = settings;
       // Even !tcp clears the key on RouterOS 7.25.3 and 7.26rc4.
       if (
         !legacy &&
@@ -587,7 +654,6 @@ export const routingBgpTools: ToolModule = [
           .raw("and disabled=yes and !dynamic");
         return clearRowCredentials(ctx, path, id, ["tcp-md5-key"], find);
       }
-      const modern = !legacy && (a.instance !== undefined || (await explicitInstances(ctx.device)));
       if (
         legacy &&
         (connectionOptions.supplied(a) ||
@@ -642,7 +708,7 @@ export const routingBgpTools: ToolModule = [
         .opt("local.port", a.local_port)
         .opt("router-id", a.router_id)
         .opt("cluster-id", a.cluster_id)
-        .opt(legacy ? "address-families" : "afi", a.address_families)
+        .opt(family, a.address_families)
         .opt("hold-time", a.hold_time)
         .opt("keepalive-time", a.keepalive_time)
         .opt("nexthop-choice", a.nexthop_choice)
@@ -671,7 +737,10 @@ export const routingBgpTools: ToolModule = [
 
       const built = connectionOptions
         .append(cmd, a)
-        .unset(a.unset, legacy ? undefined : connectionNames)
+        .unset(
+          a.unset,
+          legacy ? undefined : family === "afi" ? connectionNames : earlyConnectionNames,
+        )
         .build();
       if (built === base) return "No updates specified.";
       if (rename)
@@ -813,8 +882,10 @@ export const routingBgpTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Adding BGP template: ${a.name}`);
-      if (await isRouterOS6(ctx)) return UNSUPPORTED;
-      const modern = await explicitInstances(ctx.device);
+      const settings = await bgpSettings(ctx, a, true);
+      if (typeof settings === "string") return settings;
+      const { legacy, modern, family } = settings;
+      if (legacy) return UNSUPPORTED;
       if (modern && (a.router_id !== undefined || a.cluster_id !== undefined))
         return "Error: Configure router ID and cluster ID on the BGP instance.";
       const builder = new Cmd("/routing bgp template add")
@@ -822,7 +893,7 @@ export const routingBgpTools: ToolModule = [
         .opt("as", a.as)
         .opt("router-id", a.router_id)
         .opt("cluster-id", a.cluster_id)
-        .opt("afi", a.address_families)
+        .opt(family, a.address_families)
         .opt("hold-time", a.hold_time)
         .opt("keepalive-time", a.keepalive_time)
         .bool("multihop", a.multihop)
@@ -878,20 +949,26 @@ export const routingBgpTools: ToolModule = [
       "(established/idle/active/…), remote AS, uptime, and received/advertised prefix counts. This is the live " +
       "operational view, not configuration; to view or change peer configuration use `list_bgp_connections`. " +
       "Pass `established_only=true` to filter to established (fully up) sessions only. For prefixes being sent to a peer use " +
-      "`list_bgp_advertisements`. Returns all matching session entries. Requires RouterOS v7 with the routing package.",
+      "`list_bgp_advertisements`. On RouterOS v7 use show_ids=true to select a session for manage_bgp_session. RouterOS v6 lists peer status.",
     inputSchema: {
       established_only: z.boolean().default(false).describe("Show only established sessions"),
+      show_ids: z.boolean().optional().describe("Include stable session IDs on RouterOS v7"),
     },
     async handler(a, ctx) {
       ctx.info("Listing BGP sessions");
-      const filters: string[] = [];
-      if (a.established_only) filters.push("established=yes");
-      const result = await executeMikrotikCommand(
-        `${(await isRouterOS6(ctx)) ? "/routing bgp peer print status" : "/routing bgp session print detail"}${whereClause(filters)}`,
-        ctx,
-      );
+      const legacy = await isRouterOS6(ctx);
+      if (legacy && a.show_ids) return "Error: BGP session IDs require RouterOS v7.";
+      const cmd = new Cmd(
+        legacy ? "/routing bgp peer print status" : "/routing bgp session print detail",
+      )
+        .raw(a.show_ids ? "show-ids" : undefined)
+        .raw(a.established_only ? "where established=yes" : undefined);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
-      return isEmpty(result) ? "No BGP sessions found." : `BGP SESSIONS:\n\n${result}`;
+      if (looksLikeError(result)) return `Failed to list BGP sessions: ${redactSecrets(result)}`;
+      return isEmpty(result)
+        ? "No BGP sessions found."
+        : `BGP SESSIONS:\n\n${redactSecrets(result)}`;
     },
   }),
 
@@ -968,7 +1045,10 @@ export const routingBgpTools: ToolModule = [
       const cmd = new Cmd(`/routing bgp session ${action}`)
         .set("numbers", a.id)
         .opt("flag", a.flag)
-        .opt("afi", a.afi)
+        .opt(
+          a.afi && isRouterOS7172(await routerOSVersion(ctx.device)) ? "address-family" : "afi",
+          a.afi,
+        )
         .opt("save-to", a.save_to);
       const result = await executeMikrotikCommand(cmd.build(), ctx, { maxMs: 30000 });
       if (looksLikeError(result)) return "Error: RouterOS rejected the BGP session operation.";

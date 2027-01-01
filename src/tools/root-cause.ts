@@ -102,26 +102,19 @@ async function collectOspfNeighbors(ctx: ToolContext): Promise<RoutingNeighbor[]
 
 /** Collect BGP peers. */
 async function collectBgpPeers(ctx: ToolContext): Promise<RoutingNeighbor[]> {
-  const raw = await safe("/routing bgp session print detail", ctx);
-  if (!raw || isEmpty(raw)) {
-    // Try older v6 syntax
-    const raw2 = await safe("/routing bgp peer print detail", ctx);
-    if (!raw2 || isEmpty(raw2)) return [];
-    return parseRecords(raw2)
-      .rows.map((r) => ({
-        id: r.name ?? "",
-        address: r["remote-address"] ?? "",
-        state: r.state ?? "",
-        interface: r.interface ?? "",
-        uptime: r.uptime,
-      }))
-      .filter((p) => p.id || p.address);
-  }
+  let raw = await safe("/routing bgp session print detail", ctx);
+  if (!raw || isEmpty(raw)) raw = await safe("/routing bgp peer print status", ctx);
+  if (!raw || isEmpty(raw)) return [];
   return parseRecords(raw)
     .rows.map((r) => ({
       id: r.name ?? r["remote.address"] ?? "",
       address: r["remote.address"] ?? r["remote-address"] ?? "",
-      state: r.state ?? r.established ?? "",
+      // CHR v7 reports an established session with the E flag in detail output.
+      state:
+        r.state ||
+        (r.flags?.includes("E") || /^(yes|true|established)$/i.test(r.established ?? "")
+          ? "established"
+          : "unknown"),
       interface: r.interface ?? "",
       uptime: r.uptime,
     }))

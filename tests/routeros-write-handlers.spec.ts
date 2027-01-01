@@ -1,5 +1,6 @@
 import { utils } from "ssh2";
 import { inspectPublicKey } from "../src/ssh/public-key";
+import { missingBgp7172 } from "../src/core/routeros-v6";
 import { primeCapabilities } from "../src/core/capability-cache";
 import { unknownCapabilities } from "../src/core/capability";
 import { parseVersion } from "../src/core/firmware-lifecycle";
@@ -522,7 +523,11 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
       args.iaid = 0;
     }
     if (tool.name === "add_ipv6_dhcp_relay") delete args.delay_time;
-    if (tool.name.endsWith("_bgp_connection")) delete args.instance; // 7.17 has no explicit instance
+    if (tool.name.endsWith("_bgp_connection") || tool.name === "add_bgp_template") {
+      for (const key of missingBgp7172["/routing/bgp/connection"])
+        delete args[key.replaceAll(/[.-]/g, "_")];
+      args.templates = "default";
+    }
     if (tool.name.endsWith("_ipv6_raw_rule")) {
       args.action = "jump";
       args.jump_target = "guest";

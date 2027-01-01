@@ -1930,14 +1930,18 @@ test.each([
   "%s refuses to inherit save-to and verifies a copy without exposing secrets",
   async (name, fields) => {
     const args = { ...fields, copy_from: "*A" };
+    const connection = name === "add_bgp_connection";
+    if (connection) command.mockResolvedValueOnce("1");
     command.mockResolvedValueOnce("false");
     expect(await run(name, args)).toContain("save-to");
-    expect(command).toHaveBeenCalledOnce();
+    expect(command).toHaveBeenCalledTimes(connection ? 2 : 1);
+    if (connection) command.mockResolvedValueOnce("1");
     command.mockResolvedValueOnce("true").mockResolvedValueOnce("1").mockResolvedValueOnce("*F");
     expect(await run(name, args)).toContain("verified *F");
-    const write = command.mock.calls[3]?.[0];
+    const write = command.mock.calls.find(([line]) => line.includes("copy-from="))?.[0];
     expect(write).toContain("copy-from=*A]");
     expect(write).not.toContain("disabled=");
+    if (connection) command.mockResolvedValueOnce("1");
     command
       .mockResolvedValueOnce("true")
       .mockResolvedValueOnce("1")
@@ -14437,4 +14441,96 @@ test("7.17.2 edits a stopped container without reading or injecting a missing re
   command.mockReset().mockResolvedValueOnce("1\n*A").mockResolvedValueOnce("not-confirmed-stopped");
   await expect(run("update_container", args)).rejects.toThrow("not confirmed fully stopped");
   expect(command).toHaveBeenCalledTimes(2);
+});
+
+test("7.17.2 uses address-families consistently and rejects newer BGP columns before I/O", async () => {
+  version.minor = 17;
+  version.patch = 2;
+  const peer = { name: "peer", address_families: "ip,ipv6" };
+  const connection = "/routing/bgp/connection";
+  for (const [menu, field] of [
+    [connection, "instance"],
+    ["/routing/bgp/template", "output.add-path"],
+    ["/routing/bgp/session", "remote.role"],
+  ]) {
+    expect(await run("read_routeros_table", { menu, fields: [field] })).toContain("lacks");
+  }
+  expect(await run("update_bgp_connection", { name: "peer", input_filter_nlri: "list" })).toContain(
+    "lacks",
+  );
+  expect(
+    await run("add_bgp_connection", { ...peer, remote_address: "192.0.2.1", instance: "test" }),
+  ).toContain("lacks");
+  expect(command).not.toHaveBeenCalled();
+  await run("add_bgp_connection", { ...peer, remote_address: "192.0.2.1", local_role: "ebgp" });
+  await run("add_bgp_template", peer);
+  await run("update_bgp_connection", peer);
+  await run("update_bgp_connection", { name: "peer", unset: ["address_families"] });
+  await run("read_routeros_table", { menu: connection, id: "*1", value_name: "afi" });
+  const issued = command.mock.calls.map(([text]) => text);
+  expect(issued.filter((text) => text.includes("address-families=ip,ipv6"))).toHaveLength(3);
+  expect(issued.join("\n")).toContain("!address-families");
+  expect(issued.join("\n")).toContain("value-name=address-families");
+});
+
+test.each(["refresh", "resend"])(
+  "7.17.2 uses singular address-family for BGP %s",
+  async (action) => {
+    version.minor = 17;
+    version.patch = 2;
+    await run("manage_bgp_session", {
+      id: "*A",
+      action,
+      afi: "ip",
+      confirm_target: `${action} *A ip`,
+    });
+    expect(command.mock.calls.at(-1)?.[0]).toBe(
+      `/routing bgp session ${action} numbers=*A address-family=ip`,
+    );
+  },
+);
+
+test("7.17.2 verifies the native BGP connection reset argument and readback without an instance", async () => {
+  version.minor = 17;
+  version.patch = 2;
+  const properties = {
+    name: "peer",
+    disabled: true,
+    "local.role": "ebgp",
+    "remote.address": "192.0.2.2",
+    afi: "ip",
+  };
+  const input = { menu: "/routing/bgp/connection", id: "*A", properties };
+  let written = false;
+  command.mockImplementation(async (text) => {
+    if (text.includes("/console inspect"))
+      return [
+        "self reset cmd",
+        ...[
+          "numbers",
+          "name",
+          "disabled",
+          "address-families",
+          "local.role",
+          "remote.address",
+          "tcp-md5-key",
+        ].map((k) => `child ${k} arg`),
+      ].join("\n");
+    if (text.includes(" get number="))
+      return JSON.stringify({
+        ".id": "*A",
+        ...properties,
+        afi: undefined,
+        "address-families": [written ? "ip" : "ipv6"],
+      });
+    if (text.includes(" reset numbers=")) written = true;
+    return "";
+  });
+  const plan = JSON.parse(z.string().parse(await run("reset_routeros_properties", input)));
+  expect(plan.command).toContain("address-families=ip");
+  expect(written).toBe(false);
+  expect(
+    await run("reset_routeros_properties", { ...input, confirm_target: plan.confirm_target }),
+  ).toContain("verified");
+  expect(written).toBe(true);
 });

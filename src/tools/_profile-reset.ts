@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { ToolContext } from "../core/context";
 import { referenceCondition, ripKeyChainError } from "./_row-operation";
+import { routerOSVersion, bgpFamilyField } from "../core/routeros-v6";
 import { Cmd, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { routerOSDurationNanos } from "../core/routeros-time";
@@ -532,6 +533,8 @@ export async function profileReset(
   }
   const credentials = resetCredentials[menu] ?? {};
   const expected: Values = { ...values };
+  const family =
+    bgp && values.afi !== undefined ? bgpFamilyField(await routerOSVersion(ctx.device)) : "afi";
   if (routing && expected.passive !== undefined)
     expected.passive = expected.passive === true || expected.passive === "yes";
   const preview = new Cmd(cmd.build());
@@ -674,6 +677,7 @@ export async function profileReset(
     },
     verified(after: string) {
       const row = JSON.parse(after);
+      if (family !== "afi") row.afi = row[family];
       if (
         menu === "/routing/bgp/connection" &&
         values["remote.address"] === undefined &&

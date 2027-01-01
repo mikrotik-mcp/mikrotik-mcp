@@ -1,9 +1,8 @@
+import { routerOSVersion, isRouterOS7172 } from "../core/routeros-v6";
 import { z } from "zod";
 import ipaddr from "ipaddr.js";
 import type { ToolContext } from "../core/context";
-import { Cmd, quoted } from "../core/routeros";
-import { executeMikrotikCommand } from "../core/connector";
-import { routingBgpTools, unnumberedBgpError } from "./routing-bgp";
+import { routingBgpTools, unnumberedBgpError, bgpReferenceError } from "./routing-bgp";
 import { bgpFileError } from "./_bgp-output";
 
 const schemas = new Map(
@@ -21,7 +20,7 @@ export async function bgpResetError(
   const connection = menu.endsWith("/connection");
   if (
     connection &&
-    (!values.instance ||
+    ((!values.instance && !isRouterOS7172(await routerOSVersion(ctx.device))) ||
       !values["local.role"] ||
       (!values["remote.address"] && !values["local.address"]))
   )
@@ -58,25 +57,9 @@ export async function bgpResetError(
     const problem = await unnumberedBgpError(ctx, String(values["local.address"]));
     if (problem) return problem;
   }
-  const refs = {
-    instance: "/routing bgp instance",
-    templates: "/routing bgp template",
-    "routing-table": "/routing table",
-    vrf: "/ip vrf",
-  };
-  for (const [k, path] of Object.entries(refs)) {
-    if (values[k] === undefined) continue;
-    const names = k === "templates" ? String(values[k]).split(",") : [String(values[k])];
-    if (
-      new Set(names).size !== names.length ||
-      (!connection && k === "templates" && names.includes(String(values.name)))
-    )
-      return "Error: Do not repeat templates or reference the template itself.";
-    for (const name of names) {
-      const query = new Cmd(`${path} print count-only where`).raw(`name=${quoted(name)}`);
-      if (!name.trim() || (await executeMikrotikCommand(query.build(), ctx)).trim() !== "1")
-        return `Error: Supply an exact existing name for ${k}.`;
-    }
+  if (connection) {
+    const error = await bgpReferenceError(ctx, values);
+    if (error) return error;
   }
   if (typeof values["save-to"] === "string") return bgpFileError(ctx, values["save-to"]);
 }

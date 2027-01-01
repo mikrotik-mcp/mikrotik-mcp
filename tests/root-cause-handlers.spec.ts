@@ -59,9 +59,24 @@ describe("read-only root-cause tool handlers", () => {
     const result = await handler("diagnose", { target: "8.8.8.8", dimensions: ["routing"] });
     expect(result).toContain("Default route present");
     expect(result).not.toContain("No default route — device cannot reach the internet");
-    expect(command.mock.calls.some(([text]) => text === "/routing bgp peer print detail")).toBe(
+    expect(command.mock.calls.some(([text]) => text === "/routing bgp peer print status")).toBe(
       true,
     );
+  });
+
+  test.each([
+    ["0 E name=lab remote.address=192.0.2.2", false],
+    ["0 name=lab remote.address=192.0.2.2 established=yes", false],
+    ["0 name=lab remote.address=192.0.2.2 established=true", false],
+    ["0 name=lab remote.address=192.0.2.2 established=no", true],
+    ['0 name=lab remote.address=192.0.2.2 state="not established"', true],
+  ] as const)("diagnoses BGP session %s", async (row, down) => {
+    command.mockImplementation(async (text) =>
+      text === "/routing bgp session print detail" ? row : "",
+    );
+    const result = await handler("diagnose", { target: "192.0.2.2", dimensions: ["routing"] });
+    expect(result.includes("not Established")).toBe(down);
+    expect(result.includes("BGP session failure")).toBe(down);
   });
 
   test("empty route output is treated as missing evidence rather than a missing default route", async () => {

@@ -43,14 +43,14 @@ test("routing diagnosis parses OSPF and both BGP output variants", async () => {
     true,
   );
   command.mockImplementation(async (text) =>
-    text === "/routing bgp peer print detail"
+    text === "/routing bgp peer print status"
       ? "0 name=legacy remote-address=192.0.2.4 state=established"
       : "",
   );
   expect(await run("diagnose", { target: "8.8.8.8", dimensions: ["routing"] })).toContain(
     "Routing Table",
   );
-  expect(command.mock.calls.some(([text]) => text === "/routing bgp peer print detail")).toBe(true);
+  expect(command.mock.calls.some(([text]) => text === "/routing bgp peer print status")).toBe(true);
 });
 
 test("network and tunnel collection reads nonempty evidence without device writes", async () => {

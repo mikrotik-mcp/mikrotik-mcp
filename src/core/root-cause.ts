@@ -165,6 +165,10 @@ export interface RouteSnapshot {
   dynamic: boolean;
 }
 
+function bgpPeerDown(p: RoutingNeighbor) {
+  return (p.id || p.address) && p.state.trim().toLowerCase() !== "established";
+}
+
 export interface RoutingNeighbor {
   id: string;
   address: string;
@@ -382,9 +386,7 @@ export function analyzeRootCause(data: DiagnosticData): DiagnosisReport {
   }
 
   // BGP peer issues — skip entries with empty id/address (parse artifacts).
-  const bgpDown = data.bgpPeers.filter(
-    (p) => (p.id || p.address) && !p.state.toLowerCase().includes("established"),
-  );
+  const bgpDown = data.bgpPeers.filter(bgpPeerDown);
   for (const p of bgpDown) {
     evidence.push({
       dimension: "routing",
@@ -963,7 +965,7 @@ function correlateRootCauses(
   }
 
   // ── Pattern: BGP peers down → route loss
-  const bgpDown = data.bgpPeers.filter((p) => !p.state.toLowerCase().includes("established"));
+  const bgpDown = data.bgpPeers.filter(bgpPeerDown);
   if (bgpDown.length > 0) {
     causes.push({
       cause: "BGP session failure",

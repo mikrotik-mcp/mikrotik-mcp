@@ -6959,18 +6959,23 @@ test("add_bgp_connection supports an exact unnumbered interface without inheriti
   command
     .mockReset()
     .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("*F")
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("1");
   expect(await run("add_bgp_connection", args)).toContain("verified *F");
-  expect(command.mock.calls[1]?.[0]).toContain("local.address=ether1");
-  expect(command.mock.calls[1]?.[0]).not.toContain("remote.address=");
-  expect(command.mock.calls[3]?.[0]).toContain('and !remote.address and local.address="ether1"');
-  command.mockReset().mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+  expect(command.mock.calls[2]?.[0]).toContain("local.address=ether1");
+  expect(command.mock.calls[2]?.[0]).not.toContain("remote.address=");
+  expect(command.mock.calls[4]?.[0]).toContain('and !remote.address and local.address="ether1"');
+  command
+    .mockReset()
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0");
   expect(await run("add_bgp_connection", { ...args, copy_from: "*A" })).toContain(
     "without a remote address",
   );
-  expect(command).toHaveBeenCalledTimes(2);
+  expect(command).toHaveBeenCalledTimes(3);
   command.mockReset();
   expect(await run("add_bgp_connection", { ...args, local_address: undefined })).toContain(
     "remote_address",

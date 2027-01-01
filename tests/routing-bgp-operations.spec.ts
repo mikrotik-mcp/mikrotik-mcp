@@ -29,7 +29,7 @@ test.each(["add_bgp_connection", "update_bgp_connection", "add_bgp_template"])(
   async (name) => {
     const params =
       name === "add_bgp_template" ? { name: "edge" } : { ...connection, remote_as: "1.3/64512" };
-    command.mockResolvedValue("");
+    command.mockResolvedValue("1");
     await run(name, {
       ...params,
       as: "1.2",
@@ -39,7 +39,7 @@ test.each(["add_bgp_connection", "update_bgp_connection", "add_bgp_template"])(
       address_families: "ip,ipv6,evpn",
       output_redistribute: "static,ospf",
     });
-    const write = command.mock.calls[0]?.[0];
+    const write = command.mock.calls.find(([line]) => / (add|set) /.test(line))?.[0];
     for (const field of [
       "as=1.2",
       "input.allow-as=10",
@@ -101,20 +101,23 @@ test.each(["add_bgp_template", "add_bgp_connection"])(
       disabled: true,
       save_to: "edge.pcap",
     };
+    const isPeer = name === "add_bgp_connection";
+    if (isPeer) command.mockResolvedValueOnce("1");
     command.mockResolvedValueOnce("1");
     expect(await run(name, input)).toContain("unused");
-    expect(command).toHaveBeenCalledOnce();
-    const check = command.mock.calls[0]![0];
+    expect(command).toHaveBeenCalledTimes(isPeer ? 2 : 1);
+    const check = command.mock.calls.at(-1)![0];
     expect(check).toContain('/file find where name="edge.pcap"');
     for (const menu of ["connection", "template"])
       expect(check).toContain(`/routing bgp ${menu} find where save-to="edge.pcap"`);
+    if (isPeer) command.mockResolvedValueOnce("1");
     command
       .mockResolvedValueOnce("0")
       .mockResolvedValueOnce("*F")
       .mockResolvedValueOnce("1")
       .mockResolvedValueOnce("1");
     expect(await run(name, input)).toContain("verified *F");
-    expect(command.mock.calls[2]![0]).toContain("save-to=edge.pcap");
+    expect(command.mock.calls.at(-3)![0]).toContain("save-to=edge.pcap");
     expect(command.mock.calls.at(-1)![0]).toContain('where .id=*F and save-to="edge.pcap"');
   },
 );
@@ -210,4 +213,29 @@ test("BGP export refuses conflicting flags and existing files", async () => {
   command.mockResolvedValueOnce("1").mockResolvedValueOnce("1");
   expect(await run("manage_bgp_session", input)).toMatch(/^Error/);
   expect(command).toHaveBeenCalledTimes(2);
+});
+
+test("BGP references must match exactly before RouterOS can expand a prefix", async () => {
+  command.mockResolvedValue("0");
+  expect(await run("add_bgp_connection", connection)).toContain("exact existing name for instance");
+  expect(await run("update_bgp_connection", { name: "test", templates: "defaul" })).toContain(
+    "exact existing name for templates",
+  );
+  expect(await run("add_bgp_template", { name: "policy", templates: "policy" })).toContain(
+    "itself",
+  );
+  expect(command.mock.calls.map(([text]) => text)).toEqual([
+    '/routing bgp instance print count-only where name="lab"',
+    '/routing bgp template print count-only where name="defaul"',
+  ]);
+});
+
+test("session IDs are a bare switch before the establishment filter", async () => {
+  command.mockResolvedValue('0 E *A name=peer tcp-md5-key="hidden-test-key"');
+  const result = await run("list_bgp_sessions", { show_ids: true, established_only: true });
+  expect(command.mock.calls[0]?.[0]).toBe(
+    "/routing bgp session print detail show-ids where established=yes",
+  );
+  expect(result).toContain("*A");
+  expect(result).not.toContain("hidden-test-key");
 });

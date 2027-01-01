@@ -101,6 +101,29 @@ export async function printWithRowIds(read: string, ctx: { device?: string }) {
   ).build();
 }
 
+const bgpPolicy7172Missing = [
+  "input.add-path",
+  "input.attr-error-handling",
+  "input.filter-communities",
+  "input.filter-ext-communities",
+  "input.filter-large-communities",
+  "input.filter-nlri",
+  "input.filter-unknown",
+  "output.add-path",
+  "output.network-blackhole",
+];
+
+export const missingBgp7172 = {
+  "/routing/bgp/connection": ["instance", ...bgpPolicy7172Missing],
+  "/routing/bgp/template": bgpPolicy7172Missing,
+  "/routing/bgp/session": ["instance", "input.add-path", "remote.role"],
+};
+
+/** Use the same native field for BGP policy writes, clears and inventory reads. */
+export function bgpFamilyField(version: Awaited<ReturnType<typeof routerOSVersion>>) {
+  return isRouterOS6Or7172(version) ? "address-families" : "afi";
+}
+
 // On 7.17.2 RouterOS lacks these IoT arguments in both reads and writes.
 export const missingIoT7172 = {
   "/iot/bluetooth/advertisers": ["legacy", "phy"],

@@ -260,6 +260,18 @@ async function routing(q: Query, p: Query, call: Call) {
   await expect.poll(() => q(established), wait).toBe("1");
   const id = await q(":put [/routing bgp session find]");
   expect(id).toMatch(/^\*[0-9a-f]+$/i);
+  const sessions = await call(
+    "list_bgp_sessions",
+    { established_only: true, show_ids: true },
+    /BGP SESSIONS/,
+  );
+  expect(sessions).toContain(id);
+  const diagnosis = await call(
+    "diagnose",
+    { target: "192.0.2.2", dimensions: ["routing"] },
+    /Routing Table/,
+  );
+  expect(diagnosis).not.toMatch(/not Established|BGP session failure/);
   await call(
     "manage_bgp_session",
     { id, action: "refresh", afi: "ip", confirm_target: `refresh ${id} ip` },

@@ -6,6 +6,8 @@ import {
   x86Health,
   legacyBridgeInterval,
   netwatchEarlyFields,
+  bgpFamilyField,
+  missingBgp7172,
   missingIoT7172,
   isRouterOS6Or7172,
   missingPoolFields,
@@ -82,6 +84,7 @@ const legacyFields: Partial<Record<Menu, string>> = {
 const unavailable7172: Partial<Record<Menu, readonly string[]>> = {
   "/routing/ospf/neighbor": ["interface"],
   "/routing/ospf/interface": ["disabled", "interface", "auth", "auth-id", "passive"],
+  ...missingBgp7172,
   ...missingIoT7172,
   "/iot/bluetooth/scanners/advertisements": ["legacy", "phy", "phy-secondary"],
   "/iot/lora": [...missingIoT7172["/iot/lora"], "version"],
@@ -892,6 +895,11 @@ export const inventoryTools: ToolModule = [
       // Deprecated names can accept writes but return empty values from get and print.
       const column = (key: string) => {
         if (legacyRoute && key === "routing-table") return "routing-mark";
+        if (
+          key === "afi" &&
+          (a.menu === "/routing/bgp/connection" || a.menu === "/routing/bgp/template")
+        )
+          return bgpFamilyField(version);
         if (legacyLsa && key === "sequence") return "sequence-number";
         if (a.menu === "/routing/ospf/interface" && key === "type" && isRouterOS6Or7172(version))
           return "network-type";

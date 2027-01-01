@@ -938,13 +938,17 @@ Use `query_rpki_prefix` with `group`, `prefix` and `as_value: true` to [list mat
 
 ## BGP connections and templates
 
+Use `list_bgp_sessions` with `established_only=true` to check active peers. On RouterOS v7, add `show_ids=true` and use the starred session ID for `manage_bgp_session`. Check the peer before confirming a refresh or resend. The [session flag E](https://manual.mikrotik.com/docs/cli-reference/routing/bgp/session/) indicates an established peer. RouterOS v6 reports peer status and lacks v7 session IDs.
+
+Supply exact instance and template names. RouterOS can expand a prefix to another name. Use `address_families` for connection and template tools, including connection clears. Use `afi` in inventory, template edits, resets and session operations. CHR 7.17.2 uses `address-families` for configuration and `address-family` for [refresh](https://manual.mikrotik.com/docs/cli-reference/routing/bgp/session/refresh/) and [resend](https://manual.mikrotik.com/docs/cli-reference/routing/bgp/session/resend/). The tools translate these names and use `afi` on 7.25.3 and 7.26rc4.
+
 Use AS-Plain or AS-Dot for `as` and `remote_as`. The string `"1.2"` denotes AS 65538. Use `"1.2/1.3"` for a confederation on the BGP instance or for `remote_as`. CHR 7.26rc4 rejected the slash form on local connection and template overrides. For a local confederation, set the instance AS and omit the override.
 
 Use `input_allow_as` from 0 to 10. Set `hold_time` to `infinity` or 3 to 65535 whole seconds. Set `keepalive_time` from 1 second to 30 minutes in 10 ms increments. RouterOS truncates finer intervals.
 
 For authorized BGP troubleshooting, `save_to` on a connection or template names a new local `.pcap` file. This persistent setting can store sensitive routing information and consume disk space. Check template consumers first. The tool checks existing files and configured destinations, then verifies the setting by row ID. A disabled connection may have no file yet. Clear the setting with `unset: ["save_to"]` on `update_bgp_connection` or `unset: ["save-to"]` on `edit_routeros_item` for `/routing/bgp/template`. Clearing the setting leaves existing files intact.
 
-Use `reset_routeros_properties` for one disabled connection or custom template. Supply the stable row ID, current name and `disabled=true`. Inspect the current configuration first. On a connection, specify the exact instance, local role and remote address. For unnumbered BGP, omit `remote.address` and supply the exact local interface as `local.address`. This removes any previous remote address. To create that connection with `add_bgp_connection`, omit `remote_address` and supply `local_address`. RouterOS v6 requires `remote_address`. Provide a replacement for a stored TCP key using the separate `tcp_md5_key` input on a trusted client. The preview hides the key. Repeat the same inputs with `confirm_target` after reviewing the changes.
+Use `reset_routeros_properties` for one disabled connection or custom template. Supply the stable row ID, current name and `disabled=true`. Inspect the current configuration first. On a connection, specify the local role and remote address. Include the exact instance on 7.20 and later. Omit it on 7.17.2. For unnumbered BGP, omit `remote.address` and supply the exact local interface as `local.address`. This removes any previous remote address. To create that connection with `add_bgp_connection`, omit `remote_address` and supply `local_address`. RouterOS v6 requires `remote_address`. Provide a replacement for a stored TCP key using the separate `tcp_md5_key` input on a trusted client. The preview hides the key. Repeat the same inputs with `confirm_target` after reviewing the changes.
 
 ```json
 {

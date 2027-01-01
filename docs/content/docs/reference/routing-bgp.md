@@ -303,11 +303,12 @@ Permanently deletes a BGP template by name (`/routing bgp template remove [find 
 
 **List BGP Sessions** · Risk: **read**
 
-Lists runtime BGP session state (`/routing bgp session print detail`) — negotiated peering status (established/idle/active/…), remote AS, uptime, and received/advertised prefix counts. This is the live operational view, not configuration; to view or change peer configuration use `list_bgp_connections`. Pass `established_only=true` to filter to established (fully up) sessions only. For prefixes being sent to a peer use `list_bgp_advertisements`. Returns all matching session entries. Requires RouterOS v7 with the routing package.
+Lists runtime BGP session state (`/routing bgp session print detail`) — negotiated peering status (established/idle/active/…), remote AS, uptime, and received/advertised prefix counts. This is the live operational view, not configuration; to view or change peer configuration use `list_bgp_connections`. Pass `established_only=true` to filter to established (fully up) sessions only. For prefixes being sent to a peer use `list_bgp_advertisements`. On RouterOS v7 use show_ids=true to select a session for manage_bgp_session. RouterOS v6 lists peer status.
 
 | Parameter          | Required | Definition                                                          |
 | ------------------ | -------- | ------------------------------------------------------------------- |
 | `established_only` | No       | Show only established sessions `{"default":false,"type":"boolean"}` |
+| `show_ids`         | No       | Include stable session IDs on RouterOS v7 `{"type":"boolean"}`      |
 
 ## list_bgp_advertisements
 

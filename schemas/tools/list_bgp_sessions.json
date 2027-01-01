@@ -7,6 +7,10 @@
       "default": false,
       "description": "Show only established sessions",
       "type": "boolean"
+    },
+    "show_ids": {
+      "description": "Include stable session IDs on RouterOS v7",
+      "type": "boolean"
     }
   }
 }
