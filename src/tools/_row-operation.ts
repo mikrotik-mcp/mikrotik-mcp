@@ -85,6 +85,8 @@ export function referenceCondition(
   field:
     | "interface"
     | "interfaces"
+    | "bridge"
+    | "on-interface"
     | "actual-interface"
     | "vrf"
     | "script"
@@ -199,6 +201,7 @@ export async function resolveSingleRowId(
     | "/ip ipsec profile"
     | "/ip ipsec proposal"
     | "/queue type"
+    | "/interface bridge port"
     | "/routing bgp connection"
     | "/routing rip instance"
     | "/ppp active"
@@ -238,13 +241,17 @@ export async function resolveSingleRowId(
   else if (value !== undefined && (value.trim() || field === "service-name")) {
     if (
       field === "interface" &&
-      (menu === "/ip dhcp-client" || menu === "/ipv6 dhcp-client" || menu === "/ipv6 nd")
+      (menu === "/interface bridge port" ||
+        menu === "/ip dhcp-client" ||
+        menu === "/ipv6 dhcp-client" ||
+        menu === "/ipv6 nd")
     )
       find.raw(interfaceCondition(value));
     else if (field === "address" && (menu === "/ip address" || menu === "/ipv6 address"))
       find.raw(`address=${addressLiteral(value)}`);
     else find.set(field, value);
   } else return undefined;
+  if (menu === "/interface bridge port") find.raw("and !dynamic");
   if (iface) find.raw("and").raw(interfaceCondition(iface));
   const result = await executeMikrotikCommand(`:put [${find.build()}]`, ctx);
   const id = parseItemId(result);

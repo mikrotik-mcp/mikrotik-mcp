@@ -2845,6 +2845,10 @@ For `update_bridge`, `update_vlan_interface` and `update_ip_dhcp_relay`, supply 
 
 ## Set bridge and overlay limits
 
+Use the full bridge and interface names with `add_bridge_port`. A member can also be an interface list. Stable IDs must identify a single target. To detach a static port with `remove_bridge_port`, supply its full member name. For [bonding](https://manual.mikrotik.com/docs/cli-reference/interface/bonding/), list each member once in `slaves`, for example `ether2,ether3`. Use `primary="none"` to clear the preferred member. RouterOS can expand a short name to an unintended interface, so these tools check each reference before writing.
+
+For live forwarding state, use `read_routeros_table` on `/interface/bridge/port` with `fields: ["interface","role","forwarding"]` or select `print_mode="stats"` in `list_bridge_ports`. Ordinary print can omit these values. On 6.49.18 and 7.17.2 omit newer fields such as `rx-bpdu` and bonding `lacp-system-id`. Bridge port `trusted-ipsg` and bonding `lacp-strict` require 7.26.
+
 For [bridge ports](https://manual.mikrotik.com/docs/cli-reference/interface/bridge/port/), `add_bridge_port` accepts `path_cost` and `internal_path_cost` from 1 to 200000000. On a confirmed RouterOS 6 device the range is 0 to 4294967295. Use `horizon="none"` to clear a split-horizon group, including when copying a port. RouterOS reports this as zero. Ports in the same nonzero group cannot forward to one another.
 
 On RouterOS 7, use `edit_routeros_item` with `unset: ["path-cost","internal-path-cost"]` to restore automatic costs. On 6.49.18 supply explicit costs instead. For [MST overrides](https://manual.mikrotik.com/docs/cli-reference/interface/bridge/port/mst-override/), both versions require `identifier` from 1 to 31 and a manual `internal-path-cost` from 1 to 200000000. The override has no `path-cost` field.

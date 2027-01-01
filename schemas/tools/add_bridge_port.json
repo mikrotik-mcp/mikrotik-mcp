@@ -32,11 +32,11 @@
     },
     "bridge": {
       "type": "string",
-      "description": "Bridge to add the port to"
+      "description": "Exact bridge name or stable ID"
     },
     "interface": {
       "type": "string",
-      "description": "Interface to enslave to the bridge"
+      "description": "Exact interface or interface list name, or an unambiguous stable ID"
     },
     "pvid": {
       "description": "Port VLAN ID for untagged ingress",

@@ -101,6 +101,43 @@ export async function printWithRowIds(read: string, ctx: { device?: string }) {
   ).build();
 }
 
+const earlyPortFields = [
+  "rx-bpdu",
+  "rx-tc",
+  "tx-bpdu",
+  "tx-tc",
+  "managed",
+  "actual-path-cost",
+  "declared-vlan-ids",
+  "designated-bridge-id",
+  "designated-port-id",
+  "discard-transitions",
+  "forward-transitions",
+  "internal-root-path-cost",
+  "last-topology-change",
+  "port-id",
+  "registered-vlan-ids",
+  "topology-changes",
+  "trusted-arp",
+  "trusted-dhcpv6",
+  "trusted-ra",
+];
+const earlyBondFields = ["lacp-mode", "lacp-system-id", "lacp-system-priority", "mlag-id"];
+
+/** Unsupported columns reject a whole print. Check the same names before changing a link. */
+export function missingLinkFields(
+  menu: "/interface/bridge/port" | "/interface/bonding",
+  version: Awaited<ReturnType<typeof routerOSVersion>>,
+) {
+  if (!version || version.major > 7 || (version.major === 7 && version.minor >= 26)) return [];
+  const port = menu === "/interface/bridge/port";
+  const fields = port ? ["host-moves", "trusted-ipsg"] : ["esi", "lacp-strict"];
+  if (isRouterOS6Or7172(version)) fields.push(...(port ? earlyPortFields : earlyBondFields));
+  if (version.major === 6)
+    fields.push(...(port ? ["mvrp-applicant-state", "mvrp-registrar-state"] : ["lacp-user-key"]));
+  return fields;
+}
+
 const bgpPolicy7172Missing = [
   "input.add-path",
   "input.attr-error-handling",

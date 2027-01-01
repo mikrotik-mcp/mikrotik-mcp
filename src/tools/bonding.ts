@@ -1,5 +1,6 @@
 /** Link Aggregation / Bonding — `/interface bonding`. */
 import { monitorHelp, monitorOptions, readMonitor, hasMonitorOptions } from "./_monitor";
+import { linkMemberError } from "./_interface-refs";
 import { inheritedInterfaceValue } from "./_checked-write";
 import { routerOSVersion } from "../core/routeros-v6";
 import { routerOSDurationNanos } from "../core/routeros-time";
@@ -13,6 +14,13 @@ import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
 import { interfaceName, wholeMillisecondTimer, unsetProperties } from "../core/schema";
 
+const bondSlaves = z
+  .string()
+  .describe("Comma-separated exact member names or IDs, e.g. 'sfp1,sfp2'");
+const bondPrimary = z
+  .string()
+  .optional()
+  .describe("Exact preferred member name or ID, or none to clear it");
 const BondingMode = z.enum([
   "802.3ad",
   "active-backup",
@@ -148,7 +156,7 @@ export const bondingTools: ToolModule = [
       forced_mac_address: z.mac().optional(),
 
       name: interfaceName("Bonding interface name, e.g. 'bond-uplink'"),
-      slaves: z.string().describe("Comma-separated member interfaces, e.g. 'sfp1,sfp2'"),
+      slaves: bondSlaves,
       mode: BondingMode.optional().describe(
         "Defaults to 802.3ad for new bonds. Copies inherit the source mode.",
       ),
@@ -158,7 +166,7 @@ export const bondingTools: ToolModule = [
         .describe("Transmit hash policy for 802.3ad / balance-xor"),
       lacp_rate: z.enum(["1sec", "30secs"]).optional().describe("LACPDU rate for 802.3ad"),
       link_monitoring: LinkMonitoring.optional().describe("Link monitoring method: mii, arp, none"),
-      primary: z.string().optional().describe("Primary slave interface for active-backup mode"),
+      primary: bondPrimary,
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
@@ -188,6 +196,8 @@ export const bondingTools: ToolModule = [
         )
           return "Error: ESI, lacp_strict and lacp_user_key require 802.3ad.";
       }
+      const reference = await linkMemberError(ctx, "/interface/bonding", a);
+      if (reference) return reference;
       ctx.info(
         `Creating bonding interface: name=${a.name}, slaves=${a.slaves}, mode=${mode ?? "inherited"}`,
       );
@@ -286,14 +296,14 @@ export const bondingTools: ToolModule = [
 
       name: z.string().describe("Current bonding interface name"),
       new_name: interfaceName("Optional new name").optional(),
-      slaves: z.string().optional(),
+      slaves: bondSlaves.optional(),
       mode: BondingMode.optional(),
       transmit_hash_policy: z
         .enum(["layer-2", "layer-2-and-3", "layer-3-and-4", "encap-2-and-3", "encap-3-and-4"])
         .optional(),
       lacp_rate: z.enum(["1sec", "30secs"]).optional(),
       link_monitoring: LinkMonitoring.optional(),
-      primary: z.string().optional(),
+      primary: bondPrimary,
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
       unset: unsetProperties,
@@ -313,6 +323,8 @@ export const bondingTools: ToolModule = [
         name: a.name,
       });
       if (error) return error;
+      const reference = await linkMemberError(ctx, "/interface/bonding", a, a.unset);
+      if (reference) return reference;
       ctx.info(`Updating bonding interface: name=${a.name}`);
       const base = `/interface bonding set [find name=${quoted(a.name)}]`;
       const cmd = new Cmd(base)

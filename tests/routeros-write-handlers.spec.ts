@@ -296,6 +296,9 @@ beforeEach(() => {
     if (text.startsWith(":local wanted ") && text.includes("/interface list print as-value"))
       return '{"*A":"ether1"}';
     if (text.startsWith(":put [/routing igmp-proxy interface find where interface=")) return "*A";
+    if (text.startsWith(":put ([:len [/interface find where ")) return "1";
+    if (text.startsWith(":put [/interface bridge port find where ")) return "*A";
+    if (text.includes("bridge port remove numbers=")) return "removed";
     if (text.startsWith(":put [/system script find where")) return "*C";
     if (text === ":put [/user group find where name=read]") return "*1";
     if (text.startsWith(":put [/") && text.endsWith(" find where name=fixture]")) return "*A";
@@ -523,6 +526,12 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
       args.iaid = 0;
     }
     if (tool.name === "add_ipv6_dhcp_relay") delete args.delay_time;
+    if (tool.name === "add_bridge_port") {
+      delete args.trusted_ipsg;
+      delete args.trusted_arp;
+      delete args.trusted_dhcpv6;
+      delete args.trusted_ra;
+    }
     if (tool.name.endsWith("_bgp_connection") || tool.name === "add_bgp_template") {
       for (const key of missingBgp7172["/routing/bgp/connection"])
         delete args[key.replaceAll(/[.-]/g, "_")];

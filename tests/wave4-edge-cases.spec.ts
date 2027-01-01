@@ -328,7 +328,8 @@ describe("Worst-case: RouterOS error strings surface as explicit failures", () =
       command.mockReset();
       const checkInstance = name === "add_isis_interface_template";
       const relay = name === "add_ip_dhcp_relay";
-      if (relay) command.mockResolvedValueOnce("1");
+      const checkMember = relay || name === "create_bonding_interface";
+      if (checkMember) command.mockResolvedValueOnce("1");
       if (checkInstance)
         command.mockResolvedValueOnce("1").mockResolvedValueOnce('{"*2":"ether1"}');
       command.mockResolvedValueOnce("failure: already have interface with such name");
@@ -344,7 +345,7 @@ describe("Worst-case: RouterOS error strings surface as explicit failures", () =
       )
         expect(out).not.toContain("already have");
       else expect(out).toContain("already have");
-      expect(command).toHaveBeenCalledTimes(checkInstance ? 3 : relay ? 2 : 1); // No follow-up print on failure
+      expect(command).toHaveBeenCalledTimes(checkInstance ? 3 : checkMember ? 2 : 1); // No follow-up print on failure
     }
   });
 

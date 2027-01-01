@@ -169,7 +169,11 @@ describe("PPPoE tools", () => {
 
 describe("Bonding & VRRP tools", () => {
   test("bonding CRUD and monitor", async () => {
-    command.mockResolvedValueOnce("").mockResolvedValueOnce('name="bond1" mode=802.3ad');
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce('name="bond1" mode=802.3ad');
     expect(
       await getTool(bondingTools, "create_bonding_interface").handler(
         { name: "bond1", slaves: "ether1,ether2", mode: "802.3ad", disabled: false } as never,

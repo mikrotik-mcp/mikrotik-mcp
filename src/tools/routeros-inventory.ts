@@ -8,6 +8,7 @@ import {
   netwatchEarlyFields,
   bgpFamilyField,
   missingBgp7172,
+  missingLinkFields,
   missingIoT7172,
   isRouterOS6Or7172,
   missingPoolFields,
@@ -128,7 +129,6 @@ const since726: Partial<Record<Menu, readonly string[]>> = {
   "/ipv6/pool": ["address-lists"],
   "/tool/netwatch": ["resolve-time", "thr-fail-count", "thr-resolve-time"],
   "/user-manager/user/group": ["allowed-auth-methods", "offered-eap-methods"],
-  "/interface/bonding": ["esi", "lacp-strict"],
   "/interface/bridge": ["dhcp-snooping-option82-policy", "dhcp-snooping-vlan-ids"],
   "/interface/dot1x/client": ["check-certificate"],
   "/interface/wifi": ["datapath.batman-adv"],
@@ -139,7 +139,6 @@ const since726: Partial<Record<Menu, readonly string[]>> = {
   "/interface/wifi/datapath": ["batman-adv"],
   "/interface/wifi/network": ["datapath.batman-adv"],
   "/ip/ipsec/mode-config": ["address6", "address6-pool"],
-  "/interface/bridge/port": ["host-moves", "trusted-ipsg"],
   "/routing/route": ["rpki-aspa"],
   "/interface/ethernet": ["equipment-id", "hw-version", "omcc-version", "sw-version", "vendor-id"],
   "/interface/ethernet/switch/port": ["egress-rate", "ingress-rate"],
@@ -851,6 +850,8 @@ export const inventoryTools: ToolModule = [
       const route = a.menu === "/ip/route" || a.menu === "/ipv6/route";
       const previous = legacyFields[a.menu];
       const container = containerFields7172[a.menu];
+      const link =
+        a.menu === "/interface/bridge/port" || a.menu === "/interface/bonding" ? a.menu : undefined;
       const newer = since726[a.menu];
       const early = unavailable7172[a.menu];
       const addressTable = [
@@ -870,6 +871,7 @@ export const inventoryTools: ToolModule = [
         container ||
         early ||
         addressTable ||
+        link ||
         pool ||
         a.menu === "/ip/pool/used" ||
         a.menu === "/ipv6/pool/used" ||
@@ -938,15 +940,17 @@ export const inventoryTools: ToolModule = [
       const older = version && (version.major < 7 || (version.major === 7 && version.minor < 26));
       const legacyColumns = previous && older ? previous : undefined;
       const nativeContainer = container && isRouterOS7172(version) ? container : undefined;
-      const excluded: readonly string[] | undefined = addressTable
-        ? missingAddressFields(a.menu, version)
-        : pool && isRouterOS6Or7172(version)
-          ? pool
-          : early && isRouterOS7172(version)
-            ? early
-            : version?.major === 6
-              ? unavailableOspf6[a.menu]
-              : undefined;
+      const excluded: readonly string[] | undefined = link
+        ? missingLinkFields(link, version)
+        : addressTable
+          ? missingAddressFields(a.menu, version)
+          : pool && isRouterOS6Or7172(version)
+            ? pool
+            : early && isRouterOS7172(version)
+              ? early
+              : version?.major === 6
+                ? unavailableOspf6[a.menu]
+                : undefined;
       const unsupported = excluded?.find((key) => a.fields?.includes(key) || a.value_name === key);
       if (
         a.menu === "/ipv6/nd" &&
@@ -955,7 +959,7 @@ export const inventoryTools: ToolModule = [
       )
         return "Error: This RouterOS version accepts only yes or no for advertise-dns.";
       if (unsupported)
-        return `Error: RouterOS ${version?.major === 6 ? "6" : "7.17.2"} lacks ${unsupported} on ${a.menu}.`;
+        return `Error: RouterOS ${version?.major === 6 ? "6" : isRouterOS7172(version) ? "7.17.2" : "before 7.26"} lacks ${unsupported} on ${a.menu}.`;
       const supported = (field: string) =>
         (!older || !newer?.includes(field)) && !excluded?.includes(field);
       const available = (nativeContainer ?? legacyColumns ?? tableQueryFields[a.menu])
@@ -1229,12 +1233,14 @@ export const inventoryTools: ToolModule = [
           (operator === "=" || operator === "!=") &&
           value &&
           !validId("/interface", value) &&
-          ((field === "interface" &&
-            (a.menu === "/ipv6/nd" ||
-              a.menu === "/ipv6/nd/proxy" ||
-              a.menu === "/ipv6/nd/prefix" ||
-              a.menu === "/ip/dhcp-server/alert" ||
-              /^\/ip(?:v6)?\/dhcp-(client|server|relay)$/.test(a.menu))) ||
+          ((a.menu.startsWith("/interface/bridge/") &&
+            (field === "bridge" || field === "interface" || field === "on-interface")) ||
+            (field === "interface" &&
+              (a.menu === "/ipv6/nd" ||
+                a.menu === "/ipv6/nd/proxy" ||
+                a.menu === "/ipv6/nd/prefix" ||
+                a.menu === "/ip/dhcp-server/alert" ||
+                /^\/ip(?:v6)?\/dhcp-(client|server|relay)$/.test(a.menu))) ||
             (a.menu === "/ipv6/nd/prefix" && field === "6to4-interface") ||
             (a.menu === "/ipv6/neighbor" && (field === "interface" || field === "vrf")) ||
             ((a.menu === "/ip/address" || a.menu === "/ipv6/address") &&
@@ -1301,9 +1307,13 @@ export const inventoryTools: ToolModule = [
       const ipCalea = a.menu === "/ip/firewall/calea";
       if (ipCalea && (a.group_by || nativeOrder))
         return "Error: IP CALEA supports page sorting only. Omit group_by and table ordering.";
+      // Bridge roles, forwarding state and counters disappear from ordinary print as-value.
       const needsStats =
-        a.menu === "/ip/ipsec/active-peers" &&
-        [...columns, ...order.map((o) => o.field)].some((k) => /^(tx|rx)-(bytes|packets)$/.test(k));
+        (a.menu === "/interface/bridge/port" && !a.count_only && !a.group_by) ||
+        (a.menu === "/ip/ipsec/active-peers" &&
+          [...columns, ...order.map((o) => o.field)].some((k) =>
+            /^(tx|rx)-(bytes|packets)$/.test(k),
+          ));
       const certScope = a.menu === "/certificate" ? a.entry_type : undefined;
       const scope = fileOptions || certScope;
       const view = scope
@@ -1507,6 +1517,7 @@ export const inventoryTools: ToolModule = [
       // v6 print as-value drops route flags, OSPF references, login details, HTTP direction and SOCKS type.
       const readById =
         a.get_all ||
+        !!link ||
         route ||
         a.menu === "/user/active" ||
         a.menu === "/ip/proxy/connections" ||

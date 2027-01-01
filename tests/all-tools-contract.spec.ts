@@ -548,11 +548,17 @@ update_zerotier_instance update_zerotier_interface wake_on_lan
     .split(/\s+/),
 )("%s reports a rejected command and stops before read-back", async (name) => {
   // An async device-mode write ends with a job count in the same command.
-  const countProbe = (cmd: string) => cmd.includes("count-only") && !cmd.includes(":execute");
+  const countProbe = (cmd: string) =>
+    cmd.startsWith(":put ([:len [/interface find where ") ||
+    (cmd.includes("count-only") && !cmd.includes(":execute"));
   command.mockImplementation(async (cmd: string) =>
     countProbe(cmd) ? "1" : cmd.startsWith(":foreach i in=[/") ? "*1\n*2" : "failure: denied",
   );
-  if (name === "update_zerotier_instance" || name === "renew_dhcp_client")
+  if (
+    name === "update_zerotier_instance" ||
+    name === "renew_dhcp_client" ||
+    name === "remove_bridge_port"
+  )
     command.mockResolvedValueOnce("*F");
   expect(await reply(name)).toMatch(/^(Failed|Error:)/);
   if (name === "renew_dhcp_client") {
@@ -560,6 +566,11 @@ update_zerotier_instance update_zerotier_interface wake_on_lan
       ":put [/ip dhcp-client find where .id=*F]",
       "/ip dhcp-client renew numbers=*F",
     ]);
+    return;
+  }
+  if (name === "remove_bridge_port") {
+    expect(command.mock.calls).toHaveLength(2);
+    expect(command.mock.calls[1]?.[0]).toContain("bridge port remove numbers=*F");
     return;
   }
   if (name === "update_zerotier_instance") {
@@ -642,6 +653,10 @@ update_script update_wireguard_peer
     ].includes(name)
   ) {
     expect(command.mock.calls[0][0]).toContain("find where name=");
+    return;
+  }
+  if (name === "remove_bridge_port") {
+    expect(command.mock.calls[0][0]).toContain("bridge port find where");
     return;
   }
   if (name === "remove_ipv6_nd") {
@@ -773,6 +788,7 @@ create_ipsec_proposal create_sstp_client create_vlan_interface
     .split(/\s+/),
 )("%s reports an unconfirmed change on an empty reply", async (name) => {
   command.mockResolvedValue("");
+  if (name === "add_bridge_port") command.mockResolvedValueOnce("1").mockResolvedValueOnce("1");
   if (name === "add_ip_address" || name === "add_ipv6_address")
     command.mockResolvedValueOnce("").mockResolvedValueOnce("1");
   if (

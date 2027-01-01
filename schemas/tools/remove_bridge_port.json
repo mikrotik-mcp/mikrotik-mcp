@@ -5,7 +5,7 @@
   "properties": {
     "interface": {
       "type": "string",
-      "description": "Interface to remove from the bridge"
+      "description": "Exact interface or interface list name of a static bridge port"
     }
   },
   "required": ["interface"]

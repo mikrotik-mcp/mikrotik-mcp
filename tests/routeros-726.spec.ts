@@ -132,13 +132,99 @@ test.each(["create_bonding_interface", "update_bonding_interface"])(
       "lacp-system-priority=1",
       "mtu=65536",
     ])
-      expect(command.mock.calls[0]?.[0]).toContain(setting);
+      expect(command.mock.calls[1]?.[0]).toContain(setting);
     version.minor = 25;
     command.mockClear();
     await run(tool, { ...base, mlag_id: 4294967295 });
-    expect(command.mock.calls[0]?.[0]).toContain("mlag-id=4294967295");
+    expect(command.mock.calls[1]?.[0]).toContain("mlag-id=4294967295");
   },
 );
+test("Bridge reads include live status and compare the full bridge name", async () => {
+  const menu = "/interface/bridge/port";
+  await run("read_routeros_table", {
+    menu,
+    fields: ["interface", "forwarding", "role"],
+    filters: [{ field: "bridge", value: "br545" }],
+  });
+  expect(command.mock.calls[0]?.[0]).toContain("print as-value stats");
+  expect(command.mock.calls[0]?.[0]).toContain('([:tostr $"bridge"]="br545")');
+});
+test("Older bridge legends do not count as matches", async () => {
+  const header = "Flags: X - disabled, I - inactive\r\n  # INTERFACE BRIDGE";
+  command.mockResolvedValueOnce(header).mockResolvedValueOnce(`${header}\r\n  0 ether2 br1`);
+  expect(await run("list_bridge_ports", {})).toContain("No bridge ports");
+  expect(await run("list_bridge_ports", {})).toContain("ether2");
+});
+test("Bridge ports verify the bridge and member before add and edit", async () => {
+  const menu = "/interface/bridge/port",
+    args = { bridge: "br", interface: "ether" };
+  command
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("0");
+  expect(await run("add_bridge_port", args)).toContain("exact existing name or ID for bridge");
+  expect(await run("add_bridge_port", args)).toContain("exact existing name or ID for interface");
+  expect(
+    await run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      properties: { bridge: "br" },
+    }),
+  ).toContain("exact");
+  expect(command).toHaveBeenCalledTimes(4);
+  expect(
+    command.mock.calls.every(
+      ([cmd]) => cmd.includes("count-only") || cmd.includes("interface list find"),
+    ),
+  ).toBe(true);
+});
+test("Bridge port removal pins one static member and rechecks its identity", async () => {
+  const args = { interface: "ether2" };
+  command
+    .mockResolvedValueOnce("*A;*B")
+    .mockResolvedValueOnce("*A")
+    .mockResolvedValueOnce("skipped")
+    .mockResolvedValueOnce("*B")
+    .mockResolvedValueOnce("removed");
+  expect(await run("remove_bridge_port", args)).toContain("ambiguous");
+  expect(command).toHaveBeenCalledOnce();
+  expect(await run("remove_bridge_port", args)).toContain("unconfirmed");
+  expect(command.mock.calls[2]?.[0]).toContain(
+    '.id=*A and !dynamic and ([:tostr $"interface"]="ether2")',
+  );
+  expect(await run("remove_bridge_port", args)).toContain("removed successfully");
+  expect(command.mock.calls[4]?.[0]).toContain("remove numbers=*B");
+});
+test("Bonding validates every slave and the primary before a write", async () => {
+  const name = "lab",
+    tool = "create_bonding_interface";
+  expect(await run(tool, { name, slaves: "ether1,ether1" })).toContain("only once");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("0").mockResolvedValueOnce("0");
+  expect(await run(tool, { name, slaves: "ether1,eth" })).toContain("exact");
+  expect(await run("update_bonding_interface", { name, primary: "eth" })).toContain("exact");
+  expect(command.mock.calls.map(([cmd]) => cmd)).toEqual(
+    ["ether1", "eth", "eth"].map((n) => `/interface print count-only where name="${n}"`),
+  );
+});
+test("RouterOS 7.17.2 rejects later link fields before reading or writing", async () => {
+  version.minor = 17;
+  version.patch = 2;
+  for (const [menu, key] of [
+    ["/interface/bridge/port", "rx-bpdu"],
+    ["/interface/bonding", "lacp-system-id"],
+  ]) {
+    expect(await run("read_routeros_table", { menu, fields: [key] })).toContain(`lacks ${key}`);
+  }
+  expect(
+    await run("add_bridge_port", { bridge: "br", interface: "ether2", trusted_arp: true }),
+  ).toContain("lacks trusted-arp");
+  expect(
+    await run("update_bonding_interface", { name: "bond", lacp_system_priority: 10 }),
+  ).toContain("lacks lacp-system-priority");
+  expect(command).not.toHaveBeenCalled();
+});
 test("Bond edits and copies preserve the active monitor and clear inactive ARP targets explicitly", async () => {
   const tool = "update_bonding_interface",
     name = "bond";
@@ -180,9 +266,13 @@ test("Bond copies require a free MLAG ID or explicit zero when the source has on
   expect(command.mock.calls[0]?.[0]).toContain(".id=*B and !mlag-id");
   expect(await run(tool, { ...base, mlag_id: 10 })).toContain("unused mlag_id");
   expect(command.mock.calls[1]?.[0]).toContain("where mlag-id=10");
-  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1");
   expect(await run(tool, { ...base, mlag_id: 0 })).toContain("verified *F");
-  expect(command.mock.calls[3]?.[0]).toContain("mlag-id=0");
+  expect(command.mock.calls[4]?.[0]).toContain("mlag-id=0");
 });
 test("VRRP interval checks use the new, current or copied protocol version", async () => {
   const name = "branch",
@@ -1892,8 +1982,15 @@ test.each([
   const parent =
     name === "add_ospf_interface_template"
       ? ["/routing ospf area print count-only where name=lab"]
-      : [];
-  if (parent.length) command.mockResolvedValueOnce("1");
+      : name === "add_bridge_port"
+        ? [
+            '/interface bridge print count-only where name="bridge1"',
+            ':put ([:len [/interface find where name="ether2"]] + [:len [/interface list find where name="ether2"]])',
+          ]
+        : [];
+  parent.forEach(() => {
+    command.mockResolvedValueOnce("1");
+  });
   command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
   expect(await run(name, input)).toContain("missing");
   expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
@@ -1902,7 +1999,9 @@ test.each([
     `${path} print count-only where .id=*B`,
   ]);
   command.mockReset();
-  if (parent.length) command.mockResolvedValueOnce("1");
+  parent.forEach(() => {
+    command.mockResolvedValueOnce("1");
+  });
   command
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("1")
@@ -2197,15 +2296,15 @@ test("Fantasy copies bind the source to the preview and always start disabled", 
 test("7.25.3 does not treat a moved bridge port *0 as row zero or append an ordered number range", async () => {
   Object.assign(version, { minor: 25, patch: 3 });
   try {
-    command.mockResolvedValueOnce("*2\n*0");
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("1").mockResolvedValueOnce("*2\n*0");
     expect(
       await run("add_bridge_port", { bridge: "b", interface: "ether3", place_before: "*0" }),
     ).toContain("No row added");
     expect(
       await run("add_routing_filter_num_list", { list: "lab", range: "14", place_before: "*A" }),
     ).toContain("ignores place-before");
-    expect(command).toHaveBeenCalledOnce();
-    expect(command.mock.calls[0]?.[0]).toContain("find");
+    expect(command).toHaveBeenCalledTimes(3);
+    expect(command.mock.calls[2]?.[0]).toContain("find");
   } finally {
     Reflect.deleteProperty(version, "patch");
   }
@@ -3588,7 +3687,8 @@ test.each([
   ["create_lte_apn_profile", { name: "apn", apn: "example.test" }, "use-peer-dns"],
   ["add_bridge_vlan", { bridge: "br", vlan_ids: "200,202-204" }, "tagged"],
 ] as const)("%s copies without default overrides", async (tool, input, key) => {
-  if (tool === "create_bonding_interface") command.mockResolvedValueOnce("1"); // Source has no MLAG ID.
+  if (tool === "create_bonding_interface")
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("1"); // Free MLAG ID and exact slave.
   command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
   expect(await run(tool, { ...input, copy_from: "*A" })).toContain("verified *F");
   const write = command.mock.calls.find(([cmd]) => cmd.includes(" add "))?.[0];
@@ -9680,11 +9780,11 @@ test("bridge costs keep the RouterOS 6 range only on ordinary ports", async () =
     ).toContain("Error:");
     expect(command).not.toHaveBeenCalled();
     await run("add_bridge_port", { ...add, path_cost: 0, internal_path_cost: 4294967295 });
-    expect(command.mock.calls[0]?.[0]).toContain(
+    expect(command.mock.calls[2]?.[0]).toContain(
       "path-cost=0 internal-path-cost=4294967295 horizon=none",
     );
     expect(await run("edit_routeros_item", { ...row, properties })).toContain("Edit accepted");
-    expect(command.mock.calls[3]?.[0]).toContain("path-cost=0 internal-path-cost=4294967295");
+    expect(command.mock.calls[5]?.[0]).toContain("path-cost=0 internal-path-cost=4294967295");
   } finally {
     version.major = 7;
   }

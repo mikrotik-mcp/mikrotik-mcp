@@ -92,7 +92,7 @@
     },
     "slaves": {
       "type": "string",
-      "description": "Comma-separated member interfaces, e.g. 'sfp1,sfp2'"
+      "description": "Comma-separated exact member names or IDs, e.g. 'sfp1,sfp2'"
     },
     "mode": {
       "description": "Defaults to 802.3ad for new bonds. Copies inherit the source mode.",
@@ -123,7 +123,7 @@
       "enum": ["mii", "arp", "none"]
     },
     "primary": {
-      "description": "Primary slave interface for active-backup mode",
+      "description": "Exact preferred member name or ID, or none to clear it",
       "type": "string"
     },
     "comment": {

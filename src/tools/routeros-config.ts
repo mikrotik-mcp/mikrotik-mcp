@@ -190,6 +190,7 @@ import {
 import { exactIsisInstance } from "./routing-isis";
 import {
   resolveInterfaceRefs,
+  linkMemberError,
   routingInterfaces,
   resolveRoutingInterfaces,
 } from "./_interface-refs";
@@ -4076,6 +4077,10 @@ async function applyFields(
       typeof changes.name === "string" ? changes.name : undefined,
     );
     if (issue) return issue;
+  }
+  if (menu === "/interface/bridge/port" || menu === "/interface/bonding") {
+    const problem = await linkMemberError(ctx, menu, changes, unset);
+    if (problem) return problem;
   }
   const missing = missingOn7172[menu]?.find((k) => Object.hasOwn(changes, k) || unset.includes(k));
   if (missing && isRouterOS7172(await routerOSVersion(ctx.device)))

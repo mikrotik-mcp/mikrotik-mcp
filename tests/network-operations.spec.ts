@@ -576,7 +576,7 @@ test.each([
     "list_bridge_ports",
     "bridge port",
     { bridge_filter: "lab", pvid_filter: 41 },
-    'bridge="lab" pvid=41',
+    '([:tostr $"bridge"]="lab") pvid=41',
   ],
   [
     "list_bridge_hosts",
@@ -595,7 +595,7 @@ test.each([
     "list_bridge_mdb",
     "bridge mdb",
     { on_interface_filter: "edge", exact_group: "239.1.2.3" },
-    'on-interface="edge" group="239.1.2.3"',
+    '([:tostr $"on-interface"]="edge") group="239.1.2.3"',
   ],
 ] as const)(
   "%s retains the complete selection in each layout",

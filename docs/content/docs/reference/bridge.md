@@ -209,8 +209,8 @@ Enslaves an interface as a member port of a bridge (`/interface bridge port add`
 | `trusted_ra`              | No       | `{"type":"boolean"}`                                                                                                                                                               |
 | `mvrp_applicant_state`    | No       | `{"type":"string","enum":["normal-participant","non-participant"]}`                                                                                                                |
 | `mvrp_registrar_state`    | No       | `{"type":"string","enum":["normal","fixed"]}`                                                                                                                                      |
-| `bridge`                  | Yes      | Bridge to add the port to `{"type":"string"}`                                                                                                                                      |
-| `interface`               | Yes      | Interface to enslave to the bridge `{"type":"string"}`                                                                                                                             |
+| `bridge`                  | Yes      | Exact bridge name or stable ID `{"type":"string"}`                                                                                                                                 |
+| `interface`               | Yes      | Exact interface or interface list name, or an unambiguous stable ID `{"type":"string"}`                                                                                            |
 | `pvid`                    | No       | Port VLAN ID for untagged ingress `{"type":"integer","minimum":1,"maximum":4094}`                                                                                                  |
 | `comment`                 | No       | `{"type":"string"}`                                                                                                                                                                |
 | `hw`                      | No       | Use hardware offload for this port `{"type":"boolean"}`                                                                                                                            |
@@ -259,9 +259,9 @@ Lists bridge port memberships (`/interface bridge port print`). Use to see which
 
 Detaches a member interface from its bridge (`/interface bridge port remove`). Verifies the port exists first and returns an error if not found. Releases the interface back to standalone mode without deleting the bridge itself. To delete the entire bridge (and release all ports) use `remove_bridge`. Identified by the member `interface` name.
 
-| Parameter   | Required | Definition                                              |
-| ----------- | -------- | ------------------------------------------------------- |
-| `interface` | Yes      | Interface to remove from the bridge `{"type":"string"}` |
+| Parameter   | Required | Definition                                                                         |
+| ----------- | -------- | ---------------------------------------------------------------------------------- |
+| `interface` | Yes      | Exact interface or interface list name of a static bridge port `{"type":"string"}` |
 
 ## list_bridge_hosts
 

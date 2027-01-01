@@ -1,5 +1,5 @@
 import { inspectFieldNames } from "./_checked-write";
-import { interfaceCondition, addressLiteral } from "./_row-operation";
+import { interfaceCondition, addressLiteral, referenceCondition } from "./_row-operation";
 import { z } from "zod";
 import { vlanId, dhcpClientWireStatus } from "../core/schema";
 import { containerColumns } from "./_container-safety";
@@ -74,9 +74,10 @@ export function bridgeMemberFilters(
   a: Omit<z.infer<z.ZodObject<typeof bridgeForwardingInput>>, "print_mode">,
 ) {
   const filters: string[] = [];
-  if (a.bridge_filter) filters.push(`bridge=${quoted(a.bridge_filter)}`);
-  if (a.interface_filter) filters.push(`interface=${quoted(a.interface_filter)}`);
-  if (a.on_interface_filter) filters.push(`on-interface=${quoted(a.on_interface_filter)}`);
+  if (a.bridge_filter) filters.push(referenceCondition("bridge", a.bridge_filter));
+  if (a.interface_filter) filters.push(interfaceCondition(a.interface_filter));
+  if (a.on_interface_filter)
+    filters.push(referenceCondition("on-interface", a.on_interface_filter));
   if (a.vid_filter !== undefined) filters.push(`vid=${quoteValue(a.vid_filter)}`);
   if (a.dynamic_only) filters.push("dynamic=yes");
   if (a.disabled_only) filters.push("disabled=yes");
@@ -430,9 +431,15 @@ export async function printInventory(
   const output = await executeMikrotikCommand(read, ctx);
   const label = inventoryLabels[menu];
   if (hasConsoleError(output)) return `Error: Failed to list ${label}.`;
-  if (mdb && isEmpty(output)) return "No bridge multicast database entries found.";
+  // CHR 6 and 7.17 can leave a legend and a column heading after the last row is filtered out.
+  const legendOnly =
+    menu.startsWith("/interface bridge ") &&
+    /^Flags:[^\r\n]*(?:\r?\n\s*#[^\r\n]*)?$/i.test(output.trim());
+  if (mdb && (legendOnly || isEmpty(output))) return "No bridge multicast database entries found.";
   return (
-    menu === "/ip route" || menu === "/ipv6 route" ? emptyRoutePrint(output) : isEmpty(output)
+    menu === "/ip route" || menu === "/ipv6 route"
+      ? emptyRoutePrint(output)
+      : legendOnly || isEmpty(output)
   )
     ? `No ${label} found matching the criteria.`
     : `${label.toUpperCase()}:\n\n${redactSecrets(output)}`;

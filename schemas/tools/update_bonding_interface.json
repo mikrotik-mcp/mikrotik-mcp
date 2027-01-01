@@ -90,7 +90,8 @@
       "description": "Optional new name"
     },
     "slaves": {
-      "type": "string"
+      "type": "string",
+      "description": "Comma-separated exact member names or IDs, e.g. 'sfp1,sfp2'"
     },
     "mode": {
       "type": "string",
@@ -117,6 +118,7 @@
       "enum": ["mii", "arp", "none"]
     },
     "primary": {
+      "description": "Exact preferred member name or ID, or none to clear it",
       "type": "string"
     },
     "comment": {

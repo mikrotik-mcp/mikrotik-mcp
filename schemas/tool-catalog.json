@@ -19818,7 +19818,7 @@
           },
           "slaves": {
             "type": "string",
-            "description": "Comma-separated member interfaces, e.g. 'sfp1,sfp2'"
+            "description": "Comma-separated exact member names or IDs, e.g. 'sfp1,sfp2'"
           },
           "mode": {
             "description": "Defaults to 802.3ad for new bonds. Copies inherit the source mode.",
@@ -19849,7 +19849,7 @@
             "enum": ["mii", "arp", "none"]
           },
           "primary": {
-            "description": "Primary slave interface for active-backup mode",
+            "description": "Exact preferred member name or ID, or none to clear it",
             "type": "string"
           },
           "comment": {
@@ -20043,7 +20043,8 @@
             "description": "Optional new name"
           },
           "slaves": {
-            "type": "string"
+            "type": "string",
+            "description": "Comma-separated exact member names or IDs, e.g. 'sfp1,sfp2'"
           },
           "mode": {
             "type": "string",
@@ -20070,6 +20071,7 @@
             "enum": ["mii", "arp", "none"]
           },
           "primary": {
+            "description": "Exact preferred member name or ID, or none to clear it",
             "type": "string"
           },
           "comment": {
@@ -22270,11 +22272,11 @@
           },
           "bridge": {
             "type": "string",
-            "description": "Bridge to add the port to"
+            "description": "Exact bridge name or stable ID"
           },
           "interface": {
             "type": "string",
-            "description": "Interface to enslave to the bridge"
+            "description": "Exact interface or interface list name, or an unambiguous stable ID"
           },
           "pvid": {
             "description": "Port VLAN ID for untagged ingress",
@@ -22484,7 +22486,7 @@
         "properties": {
           "interface": {
             "type": "string",
-            "description": "Interface to remove from the bridge"
+            "description": "Exact interface or interface list name of a static bridge port"
           }
         },
         "required": ["interface"]

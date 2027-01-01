@@ -14,6 +14,8 @@ import {
 } from "../core/routeros-v6";
 import { routerOSDurationNanos } from "../core/routeros-time";
 import { interfaceTimers } from "./_interface-options";
+import { linkMemberError } from "./_interface-refs";
+import { resolveSingleRowId, interfaceCondition, rowId } from "./_row-operation";
 import { cliOptions } from "./_cli-options";
 import { writeInterface } from "./_checked-write";
 import { z } from "zod";
@@ -601,8 +603,10 @@ export const bridgeTools: ToolModule = [
       mvrp_applicant_state: mvrpApplicantState.optional(),
       mvrp_registrar_state: mvrpRegistrarState.optional(),
 
-      bridge: z.string().describe("Bridge to add the port to"),
-      interface: z.string().describe("Interface to enslave to the bridge"),
+      bridge: z.string().describe("Exact bridge name or stable ID"),
+      interface: z
+        .string()
+        .describe("Exact interface or interface list name, or an unambiguous stable ID"),
       pvid: z
         .number()
         .int()
@@ -665,6 +669,8 @@ export const bridgeTools: ToolModule = [
     async handler(a, ctx) {
       const problem = await bridgePortCostError(ctx, a.path_cost, a.internal_path_cost);
       if (problem) return problem;
+      const reference = await linkMemberError(ctx, "/interface/bridge/port", a);
+      if (reference) return reference;
       ctx.info(`Adding bridge port: bridge=${a.bridge}, interface=${a.interface}`);
       const cmd = new Cmd("/interface bridge port add")
         .set("bridge", a.bridge)
@@ -699,14 +705,16 @@ export const bridgeTools: ToolModule = [
         .bool("unknown-unicast-flood", a.unknown_unicast_flood)
         .bool("unknown-multicast-flood", a.unknown_multicast_flood)
         .bool("broadcast-flood", a.broadcast_flood);
-      if (a.place_before || a.copy_from)
+      if (a.place_before || a.copy_from || rowId.safeParse(a.interface).success)
         return addVerifiedRow("/interface bridge port", cmd, ctx, a);
 
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to add bridge port: ${result}`;
 
       const details = await executeMikrotikCommand(
-        `/interface bridge port print detail where interface=${quoted(a.interface)}`,
+        new Cmd("/interface bridge port print detail where")
+          .raw(interfaceCondition(a.interface))
+          .build(),
         ctx,
       );
       return details.trim()
@@ -756,21 +764,28 @@ export const bridgeTools: ToolModule = [
       "To delete the entire bridge (and release all ports) use `remove_bridge`. " +
       "Identified by the member `interface` name.",
     inputSchema: {
-      interface: z.string().describe("Interface to remove from the bridge"),
+      interface: z
+        .string()
+        .describe("Exact interface or interface list name of a static bridge port"),
     },
     async handler(a, ctx) {
       ctx.info(`Removing bridge port: interface=${a.interface}`);
-      const count = await executeMikrotikCommand(
-        `/interface bridge port print count-only where interface=${quoted(a.interface)}`,
-        ctx,
+      const path = "/interface bridge port";
+      const id = await resolveSingleRowId(path, "interface", a.interface, undefined, ctx);
+      if (!id)
+        return "Error: Static bridge port not found or ambiguous. Use the complete interface name.";
+      const find = new Cmd(`${path} find where`)
+        .set(".id", id)
+        .raw("and !dynamic and")
+        .raw(interfaceCondition(a.interface));
+      const remove = new Cmd(`${path} remove`).set("numbers", id);
+      const cmd = new Cmd(
+        `:if ([:len [${find.build()}]]=1) do={ ${remove.build()}; :put "removed" } else={ :put "skipped" }`,
       );
-      if (count.trim() === "0") return `Bridge port for interface '${a.interface}' not found.`;
-
-      const result = await executeMikrotikCommand(
-        `/interface bridge port remove [find interface=${quoted(a.interface)}]`,
-        ctx,
-      );
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to remove bridge port: ${result}`;
+      if (result.trim() !== "removed")
+        return "Error: Bridge port removal unconfirmed. Refresh the table.";
       return `Bridge port for interface '${a.interface}' removed successfully.`;
     },
   }),
