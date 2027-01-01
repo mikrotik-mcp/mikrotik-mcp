@@ -3674,6 +3674,121 @@ test("RIP timers are bounded whole seconds on create and update", async () => {
   );
 });
 
+test.each(["ospf", "rip"])(
+  "%s templates check exact selectors and verify the saved order",
+  async (protocol) => {
+    const parent = protocol === "ospf" ? { area: "core" } : { instance: "core" };
+    const add = (interfaces: string) =>
+      run(`add_${protocol}_interface_template`, { ...parent, interfaces });
+    await expect(add("ether1,,group")).rejects.toThrow();
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce('{"*1":"ether1"}');
+    expect(await add("ether")).toContain("exact");
+    expect(command).toHaveBeenCalledTimes(2);
+    for (const [interfaces, result] of [
+      [["ether1", "group"], "verified *a"],
+      [["group", "ether1"], "unconfirmed"],
+    ] as const) {
+      command
+        .mockResolvedValueOnce("1")
+        .mockResolvedValueOnce('{"*2":"group","*1":"ether1"}')
+        .mockResolvedValueOnce("*a")
+        .mockResolvedValueOnce("1")
+        .mockResolvedValueOnce(JSON.stringify([{ ".id": "*A", ...parent, interfaces }]));
+      expect(await add("ether1, *2")).toContain(result);
+      expect(command.mock.calls.at(-3)?.[0].replaceAll('"', "")).toContain("interfaces=*1,*2");
+    }
+    const menu = `/routing/${protocol}/interface-template`;
+    command.mockResolvedValueOnce('{"*1":"ether1"}');
+    expect(
+      await run("edit_routeros_item", {
+        menu,
+        id: "*A",
+        confirm_target: `${menu} *A`,
+        properties: { interfaces: "eth" },
+      }),
+    ).toContain("exact");
+    command.mockResolvedValueOnce("");
+    await run("read_routeros_table", {
+      menu,
+      ids_only: true,
+      filters: [{ field: "interfaces", operator: "!=", value: "ether1, group" }],
+    });
+    expect(command.mock.calls.at(-1)?.[0]).toContain('([:tostr $"interfaces"]!="ether1;group")');
+  },
+);
+
+test("RIP accepts source selectors alone and distinguishes inherited from cleared interfaces", async () => {
+  const add = (args: Record<string, unknown>) =>
+    run("add_rip_interface_template", { instance: "lab", ...args });
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F");
+  expect(await add({ source_addresses: "192.0.2.1" })).toContain("verified");
+  expect(command.mock.calls[1]?.[0]).toContain("source-addresses=192.0.2.1");
+  expect(command.mock.calls[1]?.[0]).not.toContain("interfaces=");
+  for (const clear of [false, true]) {
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("*B")
+      .mockResolvedValueOnce("1");
+    if (clear) command.mockResolvedValueOnce('[{".id":"*B","instance":"lab","interfaces":[]}]');
+    const start = command.mock.calls.length;
+    expect(await add({ copy_from: "*1", interfaces: clear ? "" : undefined })).toContain(
+      "verified",
+    );
+    expect(command.mock.calls[start + 2]?.[0].includes('interfaces=""')).toBe(clear);
+  }
+});
+
+test("RIP rejects abbreviated instance names on template and static neighbor writes", async () => {
+  command.mockResolvedValue("0");
+  expect(await run("add_rip_interface_template", { instance: "la" })).toContain(
+    "exact RIP instance",
+  );
+  expect(await run("add_rip_static_neighbor", { instance: "la", address: "192.0.2.3" })).toContain(
+    "exact RIP instance",
+  );
+  for (const menu of ["/routing/rip/interface-template", "/routing/rip/static-neighbor"]) {
+    expect(
+      await run("edit_routeros_item", {
+        menu,
+        id: "*1",
+        confirm_target: `${menu} *1`,
+        properties: { instance: "la" },
+      }),
+    ).toContain("exact RIP instance");
+  }
+  expect(command.mock.calls.some(([cmd]) => / (add|set) /.test(cmd))).toBe(false);
+});
+
+test("RIP uses ipv4 for writes and filters on 7.17.2", async () => {
+  version.minor = 17;
+  version.patch = 2;
+  await run("add_rip_instance", { name: "lab", afi: "ip" });
+  expect(command.mock.calls[0]?.[0]).toContain("afi=ipv4");
+  await run("read_routeros_table", {
+    menu: "/routing/rip/instance",
+    ids_only: true,
+    filters: [{ field: "afi", value: "ip" }],
+  });
+  expect(command.mock.calls.at(-1)?.[0]).toContain("ipv4");
+});
+
+test("RouterOS 6 RIP requires one exact interface or all", async () => {
+  version.major = 6;
+  try {
+    const add = (interfaces?: string) =>
+      run("add_rip_interface_template", { instance: "default", interfaces });
+    expect(await add()).toContain("requires one");
+    expect(await add("ether1,ether2")).toContain("requires one");
+    command.mockResolvedValueOnce("0").mockResolvedValueOnce("*F");
+    expect(await add("eth")).toContain("exact");
+    expect(await add("all")).toContain("verified");
+    expect(command.mock.calls[1]?.[0]).toContain("/routing rip interface add interface=all");
+  } finally {
+    version.major = 7;
+  }
+});
+
 test("RIP template passwords are limited in bytes and never echoed", async () => {
   const menu = "/routing/rip/interface-template";
   const edit = { menu, id: "*A", confirm_target: `${menu} *A`, secret: "fixture" };
@@ -3689,9 +3804,12 @@ test("RIP template passwords are limited in bytes and never echoed", async () =>
     });
   await expect(add("ب".repeat(9))).rejects.toThrow();
   expect(command).not.toHaveBeenCalled();
-  command.mockRejectedValueOnce(new Error("ب".repeat(8)));
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce('{"*1":"ether1"}')
+    .mockRejectedValueOnce(new Error("ب".repeat(8)));
   expect(await add("ب".repeat(8))).toContain("unconfirmed");
-  expect(command.mock.calls[0]?.[0]).toContain("password=");
+  expect(command.mock.calls[2]?.[0]).toContain("password=");
 });
 test("RoMON port rotation disallows empty entries", async () => {
   const menu = "/tool/romon/port";
@@ -3898,14 +4016,20 @@ test.each([
 });
 
 test("RIP copies can explicitly clear a passive template mode", async () => {
-  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce('{"*1":"ether1"}')
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce('[{".id":"*F","instance":"lab","interfaces":["ether1"]}]');
   await run("add_rip_interface_template", {
     instance: "lab",
     interfaces: "ether1",
     copy_from: "*1",
     passive: false,
   });
-  expect(command.mock.calls[1]?.[0]).toContain("!mode copy-from=*1]");
+  expect(command.mock.calls[3]?.[0]).toContain("!mode copy-from=*1]");
 });
 
 const registry = {
@@ -7962,7 +8086,7 @@ test.each([
 ] as const)(
   "%s emits RouterOS properties with the documented spelling",
   async (name, input, expected) => {
-    if (name === "add_isis_interface_template")
+    if (name === "add_isis_interface_template" || name === "add_ospf_interface_template")
       command.mockResolvedValueOnce("1").mockResolvedValueOnce('{"*2":"ether1"}');
     await run(name, input);
     const sent = command.mock.calls.map(([cmd]) => cmd).join("\n");

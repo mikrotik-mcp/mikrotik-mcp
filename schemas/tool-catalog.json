@@ -48490,8 +48490,9 @@
             "description": "OSPF area name to attach matched interfaces to"
           },
           "interfaces": {
-            "description": "Interface or interface-list name",
-            "type": "string"
+            "type": "string",
+            "pattern": "^(?:\\s*[^,\\s][^,]*(?:,\\s*[^,\\s][^,]*)*)?$",
+            "description": "Comma-separated exact interface names, interface list names or stable IDs. An empty string selects no interfaces."
           },
           "networks": {
             "description": "Network prefix(es) to enable OSPF on, e.g. \"10.0.0.0/24\"",
@@ -48982,7 +48983,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Bind interfaces to a RIP instance (`/routing rip interface-template add`) so they participate in RIP route advertisement. The `instance` must already exist — create it first with add_rip_instance. `passive=true` suppresses outbound RIP updates while still receiving; `key_chain` names a /routing rip keys chain for MD5 authentication. For static unicast neighbors on non-broadcast links use add_rip_static_neighbor instead. Returns the new template's .id. Requires RouterOS v7 with the routing package.",
+      "description": "Bind interfaces to a RIP instance (`/routing rip interface-template add`) so they participate in RIP route advertisement. The `instance` must already exist — create it first with add_rip_instance. `passive=true` suppresses outbound RIP updates while still receiving; `key_chain` names a /routing rip keys chain for MD5 authentication. For static unicast neighbors on non-broadcast links use add_rip_static_neighbor instead. Returns the new template's .id. On RouterOS 6 use the default instance and one interface or all.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -48993,6 +48994,7 @@
             "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "source_addresses": {
+            "description": "Comma-separated source addresses. RouterOS 7 allows this selector without interfaces.",
             "type": "string",
             "minLength": 1
           },
@@ -49015,8 +49017,9 @@
             "description": "RIP instance name"
           },
           "interfaces": {
+            "description": "Comma-separated exact interface names, list names or stable IDs. Omit to inherit on copy. An empty string clears the list. RouterOS 6 requires one interface or all.",
             "type": "string",
-            "description": "Interface or interface-list name"
+            "pattern": "^(?:\\s*[^,\\s][^,]*(?:,\\s*[^,\\s][^,]*)*)?$"
           },
           "mode": {
             "type": "string",
@@ -49044,7 +49047,7 @@
             "type": "boolean"
           }
         },
-        "required": ["instance", "interfaces"]
+        "required": ["instance"]
       }
     },
     {

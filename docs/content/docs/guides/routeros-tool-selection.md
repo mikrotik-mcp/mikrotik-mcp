@@ -965,6 +965,14 @@ Use `reset_routeros_properties` for one disabled connection or custom template. 
 
 Reset can clear remote AS restrictions, template references and route filters. On CHR 7.26rc4, comments, `connect`, `listen` and TTL overrides could persist. An empty comment clears the previous one. Verification covers requested local fields. Check inherited policy and every dependent connection before enabling a peer or template. For a partial change use `update_bgp_connection` or `edit_routeros_item` on a template.
 
+## OSPF and RIP interface templates
+
+For [OSPF](https://manual.mikrotik.com/docs/cli-reference/routing/ospf/interface-template/) use the complete area name. For [RIP](https://manual.mikrotik.com/docs/cli-reference/routing/rip/interface-template/) use the complete instance name, including when selecting an instance for a static neighbor. RouterOS can expand a prefix to an unintended match.
+
+On RouterOS 7, pass `interfaces` as a comma-separated sequence of exact interface names, interface list names or stable IDs. Both add tools resolve the IDs and check the saved names in order. With `copy_from`, omit `interfaces` to inherit the source selection or send `interfaces=""` to clear it. To filter the table by `interfaces`, use the complete sequence of saved names in the same order.
+
+For RIP, `source_addresses="192.0.2.1,192.0.2.2"` works without `interfaces` on RouterOS 7. Use `afi="ip"` for IPv4. On 7.17.2 the tools translate this to `ipv4` for instance writes and equality filters. On RouterOS 6, use `instance="default"` with one interface or `all`.
+
 ## OSPF and IS-IS neighbors
 
 Supply the complete instance or area name. On CHR 7.25.3 and 7.26rc4, RouterOS matched abbreviated names in [OSPF neighbor](https://manual.mikrotik.com/docs/cli-reference/routing/ospf/neighbor/) and [IS-IS neighbor](https://manual.mikrotik.com/docs/cli-reference/routing/isis/neighbor/) filters. The tools compare the full text. Before creating or copying an OSPF area, range or interface template, check the parent name with `list_ospf_instances` or `list_ospf_areas`.

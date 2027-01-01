@@ -30,6 +30,11 @@ export function isRouterOS7172(v: Awaited<ReturnType<typeof routerOSVersion>>) {
   return v?.major === 7 && v.minor === 17 && v.patch === 2;
 }
 
+/** RouterOS 7.17.2 spells the IPv4 RIP address family ipv4. */
+export async function ripAfi(ctx: { device?: string }, afi: string) {
+  return afi === "ip" && isRouterOS7172(await routerOSVersion(ctx.device)) ? "ipv4" : afi;
+}
+
 /** Limit compatibility overrides to the older dialects verified on CHR. */
 export function isRouterOS6Or7172(version: Awaited<ReturnType<typeof routerOSVersion>>) {
   return version?.major === 6 || isRouterOS7172(version);

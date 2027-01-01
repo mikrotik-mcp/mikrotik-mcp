@@ -2369,6 +2369,7 @@ test("RIP accepts the passive alias and rejects conflicting or unavailable setti
     nssa_translator: "yes",
   });
   expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce('{"*1":"ether1"}');
   await run("add_rip_interface_template", { ...template, passive: true, use_bfd: false });
   expect(issued()).toContain("mode=passive");
   expect(issued()).not.toContain("passive=yes");

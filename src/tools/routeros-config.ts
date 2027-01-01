@@ -187,9 +187,12 @@ import {
   globalSetFields,
   lteHardwareFields,
 } from "../core/routeros-config-fields";
-import { exactIsisInstance, isisInterfaces, resolveIsisInterfaces } from "./routing-isis";
-import { ospfReferenceError } from "./routing-ospf";
-import { resolveInterfaceRefs } from "./_interface-refs";
+import { exactIsisInstance } from "./routing-isis";
+import {
+  resolveInterfaceRefs,
+  routingInterfaces,
+  resolveRoutingInterfaces,
+} from "./_interface-refs";
 import { readStaticRoute, staticRouteReset } from "./_static-route";
 import { addressInterval, numeric } from "../core/address-interval";
 import {
@@ -377,6 +380,7 @@ import {
   pppQueueError,
   tlsVersionError,
   isRouterOS7172,
+  ripAfi,
   netwatchEarlyFields,
   missingIoT7172,
   isRouterOS6Or7172,
@@ -427,6 +431,7 @@ import {
   clearRowCredentials,
   interfaceCondition,
   interfaceNameError,
+  routingReferenceError,
 } from "./_row-operation";
 import { instanceAddressFilter } from "./operations/manage-zerotier-membership";
 import { addSelectors, addVerifiedRow, executeRuleCreate, placement } from "./_create-rule";
@@ -2315,7 +2320,7 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
       .enum(["ip", "ipv6", "ip,ipv6", "ipv6,ip"])
       .describe("Use ip, ipv6 or both, separated by a comma."),
   },
-  "/routing/rip/interface-template": { cost: uint32Field },
+  "/routing/rip/interface-template": { cost: uint32Field, interfaces: routingInterfaces },
   "/routing/rip/keys": { "valid-from": routerDateTime, "valid-till": routerDateTime },
   "/routing/bfd/configuration": {
     ...timeProperties({ "min-rx": bfdInterval, "min-tx": bfdInterval }),
@@ -2361,7 +2366,7 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
   "/mpls/ldp/interface": timeProperties(ldpTimers),
   "/routing/rpki": { ...rpkiIntervals, address: serviceAddress },
   "/routing/ospf/interface": ospfLinkFields,
-  "/routing/ospf/interface-template": ospfLinkFields,
+  "/routing/ospf/interface-template": { ...ospfLinkFields, interfaces: routingInterfaces },
   "/routing/ospf/static-neighbor": { "instance-id": byteField },
   [isisInstance]: {
     ...isisNumbers(isisInstance, /^(?:areas-max$|l[12]\.lsp-)/),
@@ -2369,7 +2374,10 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
     "l1.redistribute": isisRedistribute,
     "l2.redistribute": isisRedistribute,
   },
-  [isisTemplate]: { ...isisNumbers(isisTemplate, /^(?:ptp|bcast)\./), interfaces: isisInterfaces },
+  [isisTemplate]: {
+    ...isisNumbers(isisTemplate, /^(?:ptp|bcast)\./),
+    interfaces: routingInterfaces,
+  },
   [serverProfile]: {
     "login-by": z
       .string()
@@ -4227,7 +4235,19 @@ async function applyFields(
       if (choices && !choices.includes(String(scalar)))
         return `Error: Expected ${choices.join(" or ")} for ${key}.`;
       if (menu === isisTemplate && key === "interfaces") continue;
-      if (menu === "/routing/rpki" && Object.hasOwn(rpkiIntervals, key)) {
+      if (
+        key === "interfaces" &&
+        row &&
+        (menu === "/routing/rip/interface-template" || menu === "/routing/ospf/interface-template")
+      ) {
+        const resolved =
+          typeof scalar === "string" && (await resolveRoutingInterfaces(ctx, scalar));
+        if (!resolved) return "Error: Supply exact interface or list names or stable IDs.";
+        cmd.set(key, resolved.ids);
+        changes[key] = resolved.names;
+      } else if (menu === "/routing/rip/instance" && key === "afi") {
+        cmd.set(key, await ripAfi(ctx, String(scalar)));
+      } else if (menu === "/routing/rpki" && Object.hasOwn(rpkiIntervals, key)) {
         cmd.set(key, rpkiSeconds(scalar)!);
       } else if (menu === "/ip/pool" && key === "next-pool") {
         const next = await resolveNextPool(ctx, String(scalar));
@@ -4303,7 +4323,14 @@ async function applyFields(
   }
   // Only interface and template resets already compare the saved area in their identity guard.
   if (menu.startsWith("/routing/ospf/") && (row || spec !== routingResetFields[menu])) {
-    const error = await ospfReferenceError(ctx, changes);
+    const error = await routingReferenceError(ctx, "OSPF", changes);
+    if (error) return error;
+  }
+  if (
+    (menu === "/routing/rip/interface-template" && row) ||
+    menu === "/routing/rip/static-neighbor"
+  ) {
+    const error = await routingReferenceError(ctx, "RIP", changes);
     if (error) return error;
   }
   if (menu === isisTemplate) {
@@ -4316,7 +4343,7 @@ async function applyFields(
     if (typeof changes.instance === "string" && !(await exactIsisInstance(ctx, changes.instance)))
       return "Error: Supply the exact IS-IS instance name.";
     if (typeof changes.interfaces === "string") {
-      const resolved = await resolveIsisInterfaces(ctx, changes.interfaces);
+      const resolved = await resolveRoutingInterfaces(ctx, changes.interfaces);
       if (!resolved) return "Error: Supply exact IS-IS interface or list names or stable IDs.";
       cmd.set("interfaces", resolved.ids);
       changes.interfaces = resolved.names;

@@ -36,3 +36,54 @@ export async function resolveInterfaceRefs(ctx: ToolContext, value: string) {
     return undefined;
   }
 }
+
+export const routingInterfaces = z
+  .string()
+  .regex(/^(?:\s*[^,\s][^,]*(?:,\s*[^,\s][^,]*)*)?$/)
+  .refine((value) => !value.includes("\0"))
+  .describe(
+    "Comma-separated exact interface names, interface list names or stable IDs. An empty string selects no interfaces.",
+  );
+
+/** Keep the requested order and prevent RouterOS from expanding abbreviated interface names. */
+export function resolveRoutingInterfaces(ctx: ToolContext, value: string) {
+  if (value === "") return { ids: "", names: "" };
+  return resolveInterfaceRefs(
+    ctx,
+    value
+      .split(",")
+      .map((s) => s.trim())
+      .join(","),
+  );
+}
+
+/** Confirm the saved parent and ordered interface names without reading authentication fields. */
+export async function verifyRoutingTemplate(
+  ctx: ToolContext,
+  path: string,
+  id: string,
+  key: "area" | "instance",
+  parent: string,
+  names: string,
+) {
+  const read = new Cmd(`${path} print as-value proplist=${key},interfaces where`)
+    .set(".id", id)
+    .jsonResult(true);
+  try {
+    const rows = JSON.parse(await executeMikrotikCommand(read, ctx));
+    if (
+      Array.isArray(rows) &&
+      rows.length === 1 &&
+      // CHR 7.17.2 returns lowercase hex from add and uppercase from print.
+      typeof rows[0]?.[".id"] === "string" &&
+      rows[0][".id"].toUpperCase() === id.toUpperCase() &&
+      rows[0][key] === parent &&
+      Array.isArray(rows[0].interfaces) &&
+      rows[0].interfaces.join(",") === names
+    )
+      return;
+  } catch {
+    // A failed read does not mean the add failed.
+  }
+  return `Error: Routing template ${id} added but membership is unconfirmed. Inspect before retrying.`;
+}

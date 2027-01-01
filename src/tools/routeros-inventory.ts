@@ -12,6 +12,7 @@ import {
   missingAddressFields,
   modbusTimingFields,
   isRouterOS7172,
+  ripAfi,
   isRouterOS6,
   legacyProjection,
   legacyRows,
@@ -1062,6 +1063,15 @@ export const inventoryTools: ToolModule = [
           return "Error: Use simple flag values for boolean fields and AND for AH or ESP.";
         const { field, value } = filter;
         if (
+          a.menu === "/routing/rip/instance" &&
+          field === "afi" &&
+          value === "ip" &&
+          filter.operator !== "~"
+        ) {
+          filters.push({ ...filter, value: await ripAfi(ctx, value) });
+          continue;
+        }
+        if (
           a.menu === "/user-manager/profile" &&
           field === "price" &&
           !profilePrice.safeParse(value).success
@@ -1119,10 +1129,28 @@ export const inventoryTools: ToolModule = [
         if (
           (operator === "=" || operator === "!=") &&
           typeof value === "string" &&
+          field === "interfaces" &&
+          (a.menu === "/routing/ospf/interface-template" ||
+            a.menu === "/routing/rip/interface-template" ||
+            a.menu === "/routing/isis/interface-template")
+        )
+          return referenceCondition(
+            field,
+            value
+              .split(",")
+              .map((name) => name.trim())
+              .join(";"),
+            operator,
+          );
+        if (
+          (operator === "=" || operator === "!=") &&
+          typeof value === "string" &&
           (((a.menu === "/user" || a.menu === "/user-manager/user") && field === "group") ||
             (a.menu === "/user/active" && (field === "group" || field === "via")) ||
             (a.menu === "/ip/proxy/connections" && field === "state") ||
             (a.menu === "/ip/socks/connections" && field === "type") ||
+            (a.menu.startsWith("/routing/rip/") &&
+              (field === "instance" || field === "interface" || field === "mode")) ||
             (a.menu.startsWith("/routing/ospf/") &&
               (field === "instance" ||
                 field === "area" ||

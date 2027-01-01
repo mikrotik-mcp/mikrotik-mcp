@@ -292,6 +292,8 @@ beforeEach(() => {
         .join("\n");
     if (text.startsWith("/console inspect ") && text.includes("ipv6,pool,"))
       return "child address-lists arg";
+    if (text.startsWith(":local wanted ") && text.includes("/interface list print as-value"))
+      return '{"*A":"ether1"}';
     if (text.startsWith(":put [/routing igmp-proxy interface find where interface=")) return "*A";
     if (text.startsWith(":put [/system script find where")) return "*C";
     if (text === ":put [/user group find where name=read]") return "*1";
@@ -473,7 +475,11 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
     if (tool.name === "create_l2tp_client") args.allow_fast_path = false;
     if (tool.name === "add_bfd_configuration") delete args.match_all; // The fixture supplies selectors.
     if (tool.name === "add_ospf_area") args.type = "nssa";
-    if (tool.name === "add_rip_interface_template") delete args.passive;
+    if (tool.name === "add_rip_interface_template") {
+      args.interfaces = "ether1";
+      delete args.passive;
+      delete args.key_chain;
+    }
     if (tool.name === "add_logging_rule" || tool.name === "update_logging_rule")
       args.regex_negated = false; // 7.17.2 has no inverse message filter.
     if (tool.name === "add_logging_action") {

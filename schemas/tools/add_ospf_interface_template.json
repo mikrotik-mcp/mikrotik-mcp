@@ -15,8 +15,9 @@
       "description": "OSPF area name to attach matched interfaces to"
     },
     "interfaces": {
-      "description": "Interface or interface-list name",
-      "type": "string"
+      "type": "string",
+      "pattern": "^(?:\\s*[^,\\s][^,]*(?:,\\s*[^,\\s][^,]*)*)?$",
+      "description": "Comma-separated exact interface names, interface list names or stable IDs. An empty string selects no interfaces."
     },
     "networks": {
       "description": "Network prefix(es) to enable OSPF on, e.g. \"10.0.0.0/24\"",

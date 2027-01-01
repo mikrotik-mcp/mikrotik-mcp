@@ -1,7 +1,11 @@
 /** IS-IS routing and Routing Engine Stats — `/routing isis` & `/routing stats`. */
 import { cliOptions } from "./_cli-options";
 import { referenceCondition } from "./_row-operation";
-import { resolveInterfaceRefs } from "./_interface-refs";
+import {
+  routingInterfaces,
+  resolveRoutingInterfaces,
+  verifyRoutingTemplate,
+} from "./_interface-refs";
 import { z } from "zod";
 import { isisPrintModes } from "../core/routeros-menus";
 import { addVerifiedRow, addSelectors } from "./_create-rule";
@@ -57,26 +61,6 @@ export async function exactIsisInstance(ctx: ToolContext, name: string) {
   const check = new Cmd("/routing isis instance print count-only where").set("name", name);
   return (await executeMikrotikCommand(check.build(), ctx)).trim() === "1";
 }
-export const isisInterfaces = z
-  .string()
-  .regex(/^(?:\s*[^,\s][^,]*(?:,\s*[^,\s][^,]*)*)?$/)
-  .refine((value) => !value.includes("\0"))
-  .describe(
-    "Comma-separated exact interface names, interface list names or stable IDs. An empty string selects no interfaces.",
-  );
-
-/** Keep the requested order and prevent RouterOS from expanding abbreviated interface names. */
-export function resolveIsisInterfaces(ctx: ToolContext, value: string) {
-  if (value === "") return { ids: "", names: "" };
-  return resolveInterfaceRefs(
-    ctx,
-    value
-      .split(",")
-      .map((s) => s.trim())
-      .join(","),
-  );
-}
-
 const ptpOptions = cliOptions({
   "ptp.hello-multiplier": uint32,
   "ptp.l1.csnp-interval": uint32,
@@ -304,7 +288,7 @@ export const routingIsisTools: ToolModule = [
       "Adds an interface template to an IS-IS instance (`/routing isis interface-template add`).",
     inputSchema: {
       instance: label.describe("IS-IS instance name"),
-      interfaces: isisInterfaces,
+      interfaces: routingInterfaces,
       levels: isisLevels,
       passive: z.boolean().optional(),
       ptp: z.boolean().optional(),
@@ -374,7 +358,7 @@ export const routingIsisTools: ToolModule = [
       }
       if (!(await exactIsisInstance(ctx, a.instance)))
         return "Error: Supply the exact IS-IS instance name.";
-      const resolved = await resolveIsisInterfaces(ctx, a.interfaces);
+      const resolved = await resolveRoutingInterfaces(ctx, a.interfaces);
       if (!resolved) return "Error: Supply exact IS-IS interface or list names or stable IDs.";
       const path = "/routing isis interface-template";
       const builder = new Cmd(`${path} add`)
@@ -396,26 +380,9 @@ export const routingIsisTools: ToolModule = [
         .opt("comment", a.comment)
         .bool("disabled", a.disabled);
       const cmd = options.append(builder, a);
-      return addVerifiedRow(path, cmd, ctx, a, async (id) => {
-        const read = new Cmd(`${path} print as-value proplist=instance,interfaces where`)
-          .set(".id", id)
-          .jsonResult(true);
-        try {
-          const rows = JSON.parse(await executeMikrotikCommand(read, ctx));
-          if (
-            Array.isArray(rows) &&
-            rows.length === 1 &&
-            rows[0]?.[".id"] === id &&
-            rows[0].instance === a.instance &&
-            Array.isArray(rows[0].interfaces) &&
-            rows[0].interfaces.join(",") === resolved.names
-          )
-            return;
-        } catch {
-          // A failed read does not mean the add failed.
-        }
-        return `Error: IS-IS template ${id} added but membership is unconfirmed. Inspect before retrying.`;
-      });
+      return addVerifiedRow(path, cmd, ctx, a, (id) =>
+        verifyRoutingTemplate(ctx, path, id, "instance", a.instance, resolved.names),
+      );
     },
   }),
 

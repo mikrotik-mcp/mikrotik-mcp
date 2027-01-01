@@ -6778,6 +6778,8 @@ test.each(routingResets)(
     const plan = JSON.parse(z.string().parse(await run(resetTool, input)));
     expect(plan.command).toMatch(/disabled=yes .*and !dynamic/);
     if (menu.startsWith("/routing/ospf/")) expect(plan.command).toContain('[:tostr $"area"]');
+    if (menu === "/routing/rip/interface-template")
+      expect(plan.command).toContain('[:tostr $"instance"]');
     if (row["vlink-transit-area"]) expect(plan.command).toContain('[:tostr $"vlink-transit-area"]');
     const reset = plan.command.split(" reset numbers=*A ")[1]!.split(" } else=")[0]!;
     for (const [name, value] of Object.entries(properties)) {

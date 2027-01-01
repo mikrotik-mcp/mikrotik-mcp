@@ -1411,10 +1411,19 @@ test.each([
 ] as const)("OSPF %s displays, creates and removes verified IDs", async (name, path, id, args) => {
   await run(`list_ospf_${name}s`, {});
   expect(command.mock.calls[0][0]).toContain("print detail show-ids");
-  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
-  expect(await run(`add_ospf_${name}`, args)).toContain("*F added successfully");
+  const template = name === "interface_template";
+  command.mockResolvedValueOnce("1");
+  if (template) command.mockResolvedValueOnce('{"*2":"ether2"}');
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  if (template)
+    command.mockResolvedValueOnce('[{".id":"*F","area":"core","interfaces":["ether2"]}]');
+  expect(await run(`add_ospf_${name}`, args)).toContain(
+    template ? "Created and verified *F" : "*F added successfully",
+  );
   expect(command.mock.calls[1][0]).toBe("/routing ospf area print count-only where name=core");
-  expect(command.mock.calls[3][0]).toBe(`/routing ospf ${path} print count-only where .id=*F`);
+  expect(command.mock.calls[template ? 4 : 3][0]).toBe(
+    `/routing ospf ${path} print count-only where .id=*F`,
+  );
   const remove = `remove_ospf_${name}`;
   await expect(run(remove, { [id]: "0" })).rejects.toThrow();
   command.mockResolvedValueOnce("0");

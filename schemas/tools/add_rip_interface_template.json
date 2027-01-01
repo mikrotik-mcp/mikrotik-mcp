@@ -9,6 +9,7 @@
       "pattern": "^\\*[0-9a-fA-F]+$"
     },
     "source_addresses": {
+      "description": "Comma-separated source addresses. RouterOS 7 allows this selector without interfaces.",
       "type": "string",
       "minLength": 1
     },
@@ -31,8 +32,9 @@
       "description": "RIP instance name"
     },
     "interfaces": {
+      "description": "Comma-separated exact interface names, list names or stable IDs. Omit to inherit on copy. An empty string clears the list. RouterOS 6 requires one interface or all.",
       "type": "string",
-      "description": "Interface or interface-list name"
+      "pattern": "^(?:\\s*[^,\\s][^,]*(?:,\\s*[^,\\s][^,]*)*)?$"
     },
     "mode": {
       "type": "string",
@@ -60,5 +62,5 @@
       "type": "boolean"
     }
   },
-  "required": ["instance", "interfaces"]
+  "required": ["instance"]
 }

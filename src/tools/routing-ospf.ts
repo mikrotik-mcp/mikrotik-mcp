@@ -6,7 +6,12 @@ import {
   routerOSVersion,
   isRouterOS725OrLater,
 } from "../core/routeros-v6";
-import { rowId, referenceCondition } from "./_row-operation";
+import {
+  routingInterfaces,
+  resolveRoutingInterfaces,
+  verifyRoutingTemplate,
+} from "./_interface-refs";
+import { rowId, referenceCondition, routingReferenceError } from "./_row-operation";
 import type { ToolContext } from "../core/context";
 import { originateDefault, unsetProperties, ospfLinkTimer, routerUint32 } from "../core/schema";
 import { z } from "zod";
@@ -35,23 +40,6 @@ function emptyOspfTable(result: string) {
     (!/[\r\n]/.test(line) &&
       (line.startsWith("Flags:") || /\bAREA\b.*\bTYPE\b.*\bORIGINATOR\b/.test(line)))
   );
-}
-
-/** Prevent RouterOS from attaching a link or area to a parent selected by abbreviation. */
-export async function ospfReferenceError(ctx: ToolContext, values: Record<string, unknown>) {
-  for (const field of ["instance", "area", "vlink-transit-area"] as const) {
-    const name = values[field];
-    if (name === undefined) continue;
-    const parent = field === "instance" ? "instance" : "area";
-    if (typeof name === "string" && name.trim()) {
-      const check = new Cmd(`/routing ospf ${parent} print count-only where`).set("name", name);
-      const count = (await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim();
-      if (commandUnsupported(count)) return `Error: ${UNSUPPORTED}`;
-      if (!/^\d+$/.test(count)) return `Error: Could not verify the OSPF ${parent} name.`;
-      if (count === "1") continue;
-    }
-    return `Error: Supply the exact OSPF ${parent} name for ${field}.`;
-  }
 }
 
 async function changeOspfRow(path: string, cmd: Cmd, ctx: ToolContext, removeId?: string) {
@@ -320,7 +308,7 @@ export const routingOspfTools: ToolModule = [
     async handler(a, ctx) {
       if (a.nssa_translator !== undefined && a.type !== "nssa")
         return "Error: nssa_translator requires type=nssa.";
-      const error = await ospfReferenceError(ctx, { instance: a.instance });
+      const error = await routingReferenceError(ctx, "OSPF", { instance: a.instance });
       if (error) return error;
       ctx.info(`Adding OSPF area: ${a.name}`);
       const cmd = new Cmd("/routing ospf area add")
@@ -406,7 +394,7 @@ export const routingOspfTools: ToolModule = [
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
-      const error = await ospfReferenceError(ctx, { area: a.area });
+      const error = await routingReferenceError(ctx, "OSPF", { area: a.area });
       if (error) return error;
       ctx.info(`Adding OSPF area range ${a.prefix} to ${a.area}`);
       const cmd = new Cmd("/routing ospf area range add")
@@ -486,7 +474,7 @@ export const routingOspfTools: ToolModule = [
         .optional(),
 
       area: z.string().describe("OSPF area name to attach matched interfaces to"),
-      interfaces: z.string().optional().describe("Interface or interface-list name"),
+      interfaces: routingInterfaces.optional(),
       networks: z
         .string()
         .optional()
@@ -555,16 +543,19 @@ export const routingOspfTools: ToolModule = [
         (await isRouterOS725OrLater(ctx))
       )
         return "Error: This RouterOS version does not support virtual links in OSPF interface templates.";
-      const error = await ospfReferenceError(ctx, {
+      const error = await routingReferenceError(ctx, "OSPF", {
         area: a.area,
         "vlink-transit-area": a.vlink_transit_area,
       });
       if (error) return error;
+      const resolved =
+        a.interfaces === undefined ? undefined : await resolveRoutingInterfaces(ctx, a.interfaces);
+      if (a.interfaces !== undefined && !resolved)
+        return "Error: Supply exact OSPF interface or list names or stable IDs.";
       ctx.info(`Adding OSPF interface template for area ${a.area}`);
       const cmd = new Cmd("/routing ospf interface-template add")
         .set("area", a.area)
         .bool("use-bfd", a.use_bfd)
-        .opt("interfaces", a.interfaces)
         .opt("networks", a.networks)
         .opt("cost", a.cost)
         .opt("priority", a.priority)
@@ -581,11 +572,21 @@ export const routingOspfTools: ToolModule = [
         .opt("auth-id", a.auth_id)
         .opt("auth-key", a.auth_key)
         .opt("comment", a.comment);
+      if (resolved) cmd.set("interfaces", resolved.ids);
       cmd.switch("passive", a.passive);
       cmd.bool("disabled", a.disabled);
-      if (a.copy_from || a.place_before || a.auth_key !== undefined) {
+      if (resolved || a.copy_from || a.place_before || a.auth_key !== undefined) {
         try {
-          return await addVerifiedRow("/routing ospf interface-template", cmd, ctx, a);
+          const path = "/routing ospf interface-template";
+          return await addVerifiedRow(
+            path,
+            cmd,
+            ctx,
+            a,
+            resolved
+              ? (id) => verifyRoutingTemplate(ctx, path, id, "area", a.area, resolved.names)
+              : undefined,
+          );
         } catch {
           return "Error: Could not verify the OSPF template. Inspect the table before retrying.";
         }

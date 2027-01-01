@@ -3,7 +3,14 @@ import { z } from "zod";
 import ipaddr from "ipaddr.js";
 import { ldpKeyVersionError, printWithRowIds } from "../core/routeros-v6";
 import { unsetProperties } from "../core/schema";
-import { Cmd, looksLikeError, parseItemId, quoted, readBackUnavailable } from "../core/routeros";
+import {
+  Cmd,
+  commandUnsupported,
+  looksLikeError,
+  parseItemId,
+  quoted,
+  readBackUnavailable,
+} from "../core/routeros";
 import { DANGEROUS, defineTool } from "../core/registry";
 import { executeMikrotikCommand } from "../core/connector";
 
@@ -77,6 +84,7 @@ export function interfaceCondition(
 export function referenceCondition(
   field:
     | "interface"
+    | "interfaces"
     | "actual-interface"
     | "vrf"
     | "script"
@@ -89,6 +97,7 @@ export function referenceCondition(
     | "vlink-transit-area"
     | "network-type"
     | "level-type"
+    | "mode"
     | "level"
     | "state"
     | "type"
@@ -114,6 +123,29 @@ export function poolCondition(
   if (!legacy) return `${field}${operator}${quoted(value)}`;
   const get = new Cmd(`${menu} get`).set("number", value).set("value-name", "name");
   return `(${key}${operator}[${get.build()}])`;
+}
+
+/** Prevent RouterOS from attaching a link or area to a parent selected by abbreviation. */
+export async function routingReferenceError(
+  ctx: ToolContext,
+  protocol: "OSPF" | "RIP",
+  values: Record<string, unknown>,
+) {
+  for (const field of ["instance", "area", "vlink-transit-area"] as const) {
+    const name = values[field];
+    if (name === undefined) continue;
+    const parent = field === "instance" ? "instance" : "area";
+    if (typeof name === "string" && name.trim()) {
+      const check = new Cmd(
+        `/routing ${protocol.toLowerCase()} ${parent} print count-only where`,
+      ).set("name", name);
+      const count = (await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim();
+      if (commandUnsupported(count)) return `Error: ${protocol} is not available on this device.`;
+      if (!/^\d+$/.test(count)) return `Error: Could not verify the ${protocol} ${parent} name.`;
+      if (count === "1") continue;
+    }
+    return `Error: Supply the exact ${protocol} ${parent} name for ${field}.`;
+  }
 }
 
 export async function interfaceNameError(ctx: ToolContext, name: string) {
