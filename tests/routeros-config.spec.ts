@@ -46,7 +46,13 @@ beforeEach(() => {
 });
 
 const ipsecRows = ["/ip/ipsec/mode-config", "/ip/ipsec/policy/group"];
-const mplsRules = ["/mpls/mangle", "/mpls/ldp/accept-filter", "/mpls/ldp/advertise-filter"];
+const mplsRules = [
+  "/mpls/interface",
+  "/mpls/ldp/interface",
+  "/mpls/mangle",
+  "/mpls/ldp/accept-filter",
+  "/mpls/ldp/advertise-filter",
+];
 const mappingRows = ["/ip/nat-pmp/interfaces", "/ip/upnp/interfaces"];
 const vtepMenu = "/interface/vxlan/vteps";
 const vtepParent =
@@ -8837,7 +8843,7 @@ test.each([
   ["/ip/dns", "cache-size: 2048KiB", "cache-used: 34KiB", "cache-used: 42KiB"],
   [
     "/mpls/settings",
-    "propagate-ttl: yes",
+    "propagate-ttl: yes\ndynamic-label-range: 16-1048575\nallow-fast-path: yes",
     "mpls-fast-path-packets: 42",
     "mpls-fast-path-packets: 50",
   ],

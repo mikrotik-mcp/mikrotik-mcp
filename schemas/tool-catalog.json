@@ -34081,7 +34081,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Lists MPLS-enabled interfaces and their MPLS MTU (`/mpls interface print detail`).",
+      "description": "List MPLS interfaces with stable row IDs and MPLS MTUs.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -34116,13 +34116,23 @@
           },
           "interface": {
             "type": "string",
-            "description": "Interface name or 'all'"
+            "minLength": 1,
+            "description": "Exact interface or interface list name or ID. RouterOS 6 also accepts all."
           },
           "mpls_mtu": {
             "description": "MPLS MTU in bytes, 512..65535 including labels. Defaults to 1508 or inherits the copied row.",
-            "type": "integer",
-            "minimum": 512,
-            "maximum": 65535
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 512,
+                "maximum": 65535
+              },
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            ]
           },
           "comment": {
             "type": "string"
@@ -34143,16 +34153,21 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Removes an MPLS interface entry (`/mpls interface remove [find interface=...]`).",
+      "description": "Remove one non-built-in MPLS interface by stable row id or unique exact interface name. List rows first when there are duplicates.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "interface": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
           }
-        },
-        "required": ["interface"]
+        }
       }
     },
     {
@@ -34164,7 +34179,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Inspects MPLS LDP configuration and live neighbor state (`/mpls ldp print detail`, `/mpls ldp interface print`, `/mpls ldp neighbor print`).",
+      "description": "Inspects MPLS LDP configuration and live neighbor state (`/mpls ldp print detail`, `/mpls ldp interface print detail show-ids`, `/mpls ldp neighbor print`).",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -34274,7 +34289,7 @@
           },
           "transport_addresses": {
             "type": "string",
-            "minLength": 1
+            "description": "Supply comma-separated IPv4 or IPv6 addresses. RouterOS 6 accepts a single IPv4 address."
           },
           "afi": {
             "type": "string",
@@ -34282,7 +34297,8 @@
           },
           "interface": {
             "type": "string",
-            "description": "Interface name"
+            "minLength": 1,
+            "description": "Exact interface or list name or ID. RouterOS 6 needs an interface."
           },
           "accept_dynamic_neighbors": {
             "type": "boolean"
@@ -34356,28 +34372,21 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Updates global MPLS settings (`/mpls settings set`).",
+      "description": "Update MPLS settings and verify the saved values. Reserve static labels outside the dynamic range.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "dynamic_label_range": {
-            "description": "e.g. '16-1048575'",
-            "type": "string"
+            "type": "string",
+            "pattern": "^(?:0x[\\da-fA-F]{1,5}|\\d{1,7})-(?:0x[\\da-fA-F]{1,5}|\\d{1,7})$",
+            "description": "Use a range of at least 1024 labels within 16..1048575, e.g. 1024-8191."
           },
           "propagate_ttl": {
             "type": "boolean"
           },
           "allow_fast_path": {
             "type": "boolean"
-          },
-          "unset": {
-            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
-            "type": "array",
-            "items": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9_-]*$"
-            }
           }
         }
       }

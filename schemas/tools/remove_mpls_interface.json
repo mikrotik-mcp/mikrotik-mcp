@@ -4,8 +4,13 @@
   "type": "object",
   "properties": {
     "interface": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$",
+      "description": "Stable .id from a fresh listing"
     }
-  },
-  "required": ["interface"]
+  }
 }

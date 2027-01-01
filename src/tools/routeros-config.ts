@@ -313,6 +313,13 @@ import {
   ldpAddress,
   mappingLabel,
   isMplsRule,
+  isMplsInterface,
+  LdpFamilies,
+  ldpTransports,
+  mplsInterfaceRef,
+  legacyMplsError,
+  dynamicLabelRange,
+  mplsRange,
   verifyMpls,
   nextHopError,
 } from "./mpls";
@@ -2814,7 +2821,12 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
     "alternative-subnets": igmpSubnets,
     threshold: byteField,
   },
-  "/mpls/ldp/interface": timeProperties(ldpTimers),
+  "/mpls/ldp/interface": {
+    ...timeProperties(ldpTimers),
+    afi: LdpFamilies.describe("Use ip, ipv6 or both."),
+    "transport-addresses": ldpTransports,
+  },
+  "/mpls/settings": { "dynamic-label-range": dynamicLabelRange },
   "/routing/rpki": { ...rpkiIntervals, address: serviceAddress },
   "/routing/ospf/interface": ospfLinkFields,
   "/routing/ospf/interface-template": {
@@ -4661,7 +4673,12 @@ async function applyFields(
   const missing = missingOn7172[menu]?.find((k) => Object.hasOwn(changes, k) || unset.includes(k));
   if (missing && isRouterOS7172(await routerOSVersion(ctx.device)))
     return `Error: RouterOS 7.17.2 lacks ${missing} on ${menu}.`;
-  if (isMplsRule(menu) && (await isRouterOS6(ctx))) {
+  const legacyMpls = isMplsInterface(menu) && (await isRouterOS6(ctx));
+  if (legacyMpls) {
+    const error = legacyMplsError(changes, unset);
+    if (error) return error;
+  }
+  if (isMplsRule(menu) && !isMplsInterface(menu) && (await isRouterOS6(ctx))) {
     if (menu === "/mpls/mangle") return "Error: RouterOS 6 has no /mpls/mangle.";
     if (unset.length || changes.vrf !== undefined)
       return "Error: RouterOS 6 LDP filters have no vrf or unset.";
@@ -4894,6 +4911,24 @@ async function applyFields(
       if (typeof scalar === "boolean") return `Error: Expected a string or number for ${key}.`;
       if (choices && !choices.includes(String(scalar)))
         return `Error: Expected ${choices.join(" or ")} for ${key}.`;
+      if (menu === "/mpls/settings" && key === "dynamic-label-range") {
+        const range = await mplsRange(ctx, String(scalar));
+        if (range.startsWith("Error:")) return range;
+        cmd.set(key, range);
+        changes[key] = range;
+        continue;
+      }
+      if (isMplsInterface(menu) && key === "interface") {
+        const ref = typeof scalar === "string" && (await mplsInterfaceRef(ctx, menu, scalar));
+        if (!ref) return "Error: Supply an exact interface or interface list name or ID.";
+        cmd.set(key, ref.id);
+        changes[key] = ref.name;
+        continue;
+      }
+      if (legacyMpls && key === "transport-addresses") {
+        cmd.set("transport-address", scalar);
+        continue;
+      }
       if (mappingDirection(menu) && key === "nexthop") {
         if (typeof scalar !== "string") return "Error: Supply a next hop.";
         const problem = await nextHopError(ctx, scalar);
@@ -6739,6 +6774,11 @@ export const routerConfigTools: ToolModule = [
       const dnsReset = dnsResets[menu];
       const linkReset = linkResets[menu];
       const spec = resetFields[menu]!;
+      if (properties && menu === "/mpls/settings") {
+        const version = await routerOSVersion(ctx.device);
+        if (version?.major === 6 || isRouterOS7172(version))
+          return "Error: This RouterOS build has no global MPLS reset. Use update_mpls_settings.";
+      }
       if (properties && (mappingDirection(menu) || isMplsRule(menu)) && (await isRouterOS6(ctx)))
         return "Error: RouterOS 6 has no reset for this MPLS table. Use individual edits.";
       if (properties && isTeMenu(menu) && (await isRouterOS6(ctx)))
@@ -8026,6 +8066,23 @@ export const routerConfigTools: ToolModule = [
         if (reply.trim() === "skipped" && dhcpAllocationRules[menu])
           return "Error: Static DHCP row changed. Reset skipped.";
         const after = reply.trim() ? undefined : await snapshot();
+        if (after && menu === "/mpls/settings") {
+          const current = parseKeyValues(after);
+          const expected = {
+            "dynamic-label-range": "16-1048575",
+            "allow-fast-path": true,
+            "propagate-ttl": true,
+            ...properties,
+          };
+          if (
+            Object.entries(expected).some(
+              ([key, value]) =>
+                current[key] !== (typeof value === "boolean" ? yesno(value) : String(value)),
+            )
+          )
+            return "Error: MPLS settings reset unconfirmed. Verify the effective range and flags before retrying.";
+          return "Reset accepted. MPLS label range and forwarding settings verified.";
+        }
         if (after && id && (mappingDirection(menu) || isMplsRule(menu))) {
           const omitted = fieldsOf((rowSetFields[menu] ?? dedicatedEditFields[menu])!).unset.filter(
             (key) => !Object.hasOwn(properties, key),

@@ -149,6 +149,8 @@ const unavailable7172: Partial<Record<Menu, readonly string[]>> = {
 };
 
 const unavailable6: Partial<Record<Menu, readonly string[]>> = {
+  "/mpls/interface": ["input"],
+  "/mpls/ldp/interface": ["afi"],
   "/mpls/ldp/local-mapping": ["vrf"],
   "/mpls/ldp/remote-mapping": ["vrf"],
   "/mpls/ldp/accept-filter": ["vrf"],
@@ -302,6 +304,7 @@ async function usePrintedRow(a: ValueInput, ctx: ToolContext) {
 
 /** Use the same native table for individual values and paged inventory reads. */
 async function inventoryPath(menu: string, ctx: ToolContext) {
+  if (menu === "/mpls/settings" && (await isRouterOS6(ctx))) return "/mpls";
   if (isTeMenu(menu)) return tePath(menu, await isRouterOS6(ctx));
   const direction = mappingDirection(menu);
   if (direction) return mappingPaths[direction][(await isRouterOS6(ctx)) ? 1 : 0];
@@ -972,6 +975,7 @@ export const inventoryTools: ToolModule = [
         from ||
         route ||
         previous ||
+        a.menu === "/mpls/interface" ||
         a.menu.startsWith("/mpls/ldp/") ||
         a.menu === "/mpls/mangle" ||
         vteps ||
@@ -1038,6 +1042,9 @@ export const inventoryTools: ToolModule = [
         if (a.menu === "/routing/ospf/interface" && key === "type" && isRouterOS6Or7172(version))
           return "network-type";
         if (version?.major === 6) {
+          if (a.menu === "/mpls/interface" && key === "builtin") return "default";
+          if (a.menu === "/mpls/ldp/interface" && key === "transport-addresses")
+            return "transport-address";
           if (a.menu === "/routing/ospf/area/range" && key === "prefix") return "range";
           if (a.menu === "/routing/ospf/neighbor" && key === "dr") return "dr-address";
           if (a.menu === "/routing/ospf/neighbor" && key === "bdr") return "backup-dr-address";
@@ -1902,6 +1909,8 @@ export const inventoryTools: ToolModule = [
         a.get_all ||
         !!link ||
         isTeMenu(a.menu) ||
+        a.menu === "/mpls/interface" ||
+        a.menu === "/mpls/ldp/interface" ||
         !!mappingDirection(a.menu) ||
         a.menu === "/mpls/ldp/accept-filter" ||
         a.menu === "/mpls/ldp/advertise-filter" ||
@@ -2088,7 +2097,7 @@ export const inventoryTools: ToolModule = [
       const { menu, fields: requested } = a;
       if (menu === "/system/health" && (await x86Health(ctx.device)) === false)
         return "Error: This device uses a sensor table. Use read_routeros_table with fields name, type and value.";
-      const path = `/${menu.slice(1).replaceAll("/", " ")}`;
+      const path = await inventoryPath(menu, ctx);
       if (a.get_all) {
         if (
           a.value_name ||

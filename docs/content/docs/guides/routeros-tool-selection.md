@@ -2770,6 +2770,19 @@ Coordinate authentication changes with the peer. Use a disabled static row and r
 
 The router checks that the local field is absent. Verify the effective authentication settings before enabling a row.
 
+## Configure MPLS interfaces and label allocation
+
+Use `list_mpls_interfaces` or `list_mpls_ldp` for current row IDs. Supply an exact interface name or ID when adding an [MPLS interface](https://manual.mikrotik.com/docs/cli-reference/mpls/interface/) or an LDP interface. RouterOS 7 also accepts interface lists. Use `edit_routeros_item` for partial changes.
+
+- `add_mpls_interface` accepts an MTU of 512 through 65535 bytes including labels. For example, `1.5k` saves 1500. A new row uses 1508 unless supplied, while a copy inherits its source MTU.
+- `remove_mpls_interface` accepts either `id` or a unique exact `interface`. Multiple entries can use the same interface. Use the row ID when names repeat. The tool excludes built-in entries and verifies that the selected row disappeared.
+- On RouterOS 7 a bare reset of either interface table kept the interface, disabled state and comment, and cleared optional overrides. Repeat any MTU, input flag, timers, address families, neighbor policy and transports you need. Check the effective forwarding and neighbor state separately.
+- On RouterOS 6.49.18 omit `input`, `afi` and `place_before`. Use individual edits. Interface reset and unset are unavailable.
+
+Use `update_mpls_settings` for the [global settings](https://manual.mikrotik.com/docs/cli-reference/mpls/settings/). Set `dynamic_label_range` to an inclusive range within 16..1048575, for example `1024-8191`. The smallest pools accepted by CHR had 1049 labels on 7.17.2, 1025 on 7.25.3 and 1024 on 6.49.18 and 7.26rc4. Keep static numeric labels outside the pool.
+
+Set `propagate_ttl` and `allow_fast_path` explicitly. RouterOS rejected unset for all three settings. On 7.25.3 and 7.26rc4 a bare `/mpls/settings` reset restored the full 16-1048575 range and enabled both flags. On 6.49.18 and 7.17.2 use targeted settings updates instead.
+
 ## Manage static LDP mappings and filters
 
 Use `get_mpls_forwarding_table` with `include_bindings=true` to find stable IDs. Use `manage_ldp_mapping` with `direction="local"` or `"remote"` and `confirm=true`. The tool checks static ownership before editing or removing a binding and reads back the fields you change. Check actual forwarding separately.
@@ -2783,7 +2796,7 @@ Use `get_mpls_forwarding_table` with `include_bindings=true` to find stable IDs.
 
 ## Reset OSPF, RIP or LDP entries
 
-For [LDP interfaces](https://manual.mikrotik.com/docs/cli-reference/mpls/ldp/interface/), use whole seconds from 0 to 4294967295. Use `hello_interval` and `hold_time` on creation and `hello-interval` and `hold-time` in the generic edit and reset tools. A fractional value can be silently truncated on the router.
+For [LDP interfaces](https://manual.mikrotik.com/docs/cli-reference/mpls/ldp/interface/), use whole seconds from 0 to 4294967295 on RouterOS 7. RouterOS 6 starts at 1 second and accepts only one IPv4 address in `transport_addresses`. RouterOS 7 accepts comma-separated IPv4 and IPv6 addresses. Use `hello_interval` and `hold_time` on creation and `hello-interval` and `hold-time` in the generic edit and reset tools. A fractional value can be silently truncated on the router.
 
 Use `reset_routeros_properties` on a disabled static entry. Read the row first and repeat the identity and selectors. Omitted settings can return to defaults. RouterOS can retain a previous comment or key validity boundary. To preview a [targeted LDP neighbor](https://manual.mikrotik.com/docs/cli-reference/mpls/ldp/neighbor/) without authentication, substitute the actual row ID and transport address.
 

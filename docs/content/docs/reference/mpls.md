@@ -22,7 +22,7 @@ description: "MPLS interfaces, LDP instances/neighbors, forwarding table, label 
 
 **List MPLS Interfaces** · Risk: **read**
 
-Lists MPLS-enabled interfaces and their MPLS MTU (`/mpls interface print detail`).
+List MPLS interfaces with stable row IDs and MPLS MTUs.
 
 No tool-specific parameters.
 
@@ -32,31 +32,32 @@ No tool-specific parameters.
 
 Enables MPLS on an interface (`/mpls interface add`) with a specified MPLS MTU.
 
-| Parameter      | Required | Definition                                                                                                                                                           |
-| -------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `copy_from`    | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
-| `place_before` | No       | Insert before this stable .id and check the resulting order. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                       |
-| `input`        | No       | `{"type":"boolean"}`                                                                                                                                                 |
-| `interface`    | Yes      | Interface name or 'all' `{"type":"string"}`                                                                                                                          |
-| `mpls_mtu`     | No       | MPLS MTU in bytes, 512..65535 including labels. Defaults to 1508 or inherits the copied row. `{"type":"integer","minimum":512,"maximum":65535}`                      |
-| `comment`      | No       | `{"type":"string"}`                                                                                                                                                  |
-| `disabled`     | No       | `{"type":"boolean"}`                                                                                                                                                 |
+| Parameter      | Required | Definition                                                                                                                                                                                                 |
+| -------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `copy_from`    | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                       |
+| `place_before` | No       | Insert before this stable .id and check the resulting order. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                             |
+| `input`        | No       | `{"type":"boolean"}`                                                                                                                                                                                       |
+| `interface`    | Yes      | Exact interface or interface list name or ID. RouterOS 6 also accepts all. `{"type":"string","minLength":1}`                                                                                               |
+| `mpls_mtu`     | No       | MPLS MTU in bytes, 512..65535 including labels. Defaults to 1508 or inherits the copied row. `{"anyOf":[{"type":"integer","minimum":512,"maximum":65535},{"type":"string","minLength":1,"maxLength":64}]}` |
+| `comment`      | No       | `{"type":"string"}`                                                                                                                                                                                        |
+| `disabled`     | No       | `{"type":"boolean"}`                                                                                                                                                                                       |
 
 ## remove_mpls_interface
 
 **Remove MPLS Interface** · Risk: **destructive**
 
-Removes an MPLS interface entry (`/mpls interface remove [find interface=...]`).
+Remove one non-built-in MPLS interface by stable row id or unique exact interface name. List rows first when there are duplicates.
 
-| Parameter   | Required | Definition          |
-| ----------- | -------- | ------------------- |
-| `interface` | Yes      | `{"type":"string"}` |
+| Parameter   | Required | Definition                                                                        |
+| ----------- | -------- | --------------------------------------------------------------------------------- |
+| `interface` | No       | `{"type":"string","minLength":1}`                                                 |
+| `id`        | No       | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
 
 ## list_mpls_ldp
 
 **List MPLS LDP Instances, Interfaces & Neighbors** · Risk: **read**
 
-Inspects MPLS LDP configuration and live neighbor state (`/mpls ldp print detail`, `/mpls ldp interface print`, `/mpls ldp neighbor print`).
+Inspects MPLS LDP configuration and live neighbor state (`/mpls ldp print detail`, `/mpls ldp interface print detail show-ids`, `/mpls ldp neighbor print`).
 
 | Parameter           | Required | Definition                          |
 | ------------------- | -------- | ----------------------------------- |
@@ -95,9 +96,9 @@ Adds an interface to LDP discovery (`/mpls ldp interface add`).
 | Parameter                  | Required | Definition                                                                                                                                                           |
 | -------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `copy_from`                | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
-| `transport_addresses`      | No       | `{"type":"string","minLength":1}`                                                                                                                                    |
+| `transport_addresses`      | No       | Supply comma-separated IPv4 or IPv6 addresses. RouterOS 6 accepts a single IPv4 address. `{"type":"string"}`                                                         |
 | `afi`                      | No       | `{"type":"string","enum":["ip","ipv6","ip,ipv6","ipv6,ip"]}`                                                                                                         |
-| `interface`                | Yes      | Interface name `{"type":"string"}`                                                                                                                                   |
+| `interface`                | Yes      | Exact interface or list name or ID. RouterOS 6 needs an interface. `{"type":"string","minLength":1}`                                                                 |
 | `accept_dynamic_neighbors` | No       | `{"type":"boolean"}`                                                                                                                                                 |
 | `hello_interval`           | No       | Use 5s or a RouterOS duration in whole seconds (0..4294967295). `{"type":"string"}`                                                                                  |
 | `hold_time`                | No       | Use 15s or a RouterOS duration in whole seconds (0..4294967295). `{"type":"string"}`                                                                                 |
@@ -127,14 +128,13 @@ No tool-specific parameters.
 
 **Update MPLS Settings** · Risk: **write-idempotent**
 
-Updates global MPLS settings (`/mpls settings set`).
+Update MPLS settings and verify the saved values. Reserve static labels outside the dynamic range.
 
-| Parameter             | Required | Definition                                                                                                                                                                                                                                                   |
-| --------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `dynamic_label_range` | No       | e.g. '16-1048575' `{"type":"string"}`                                                                                                                                                                                                                        |
-| `propagate_ttl`       | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
-| `allow_fast_path`     | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
-| `unset`               | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
+| Parameter             | Required | Definition                                                                                                                                                                  |
+| --------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dynamic_label_range` | No       | Use a range of at least 1024 labels within 16..1048575, e.g. 1024-8191. `{"type":"string","pattern":"^(?:0x[\\da-fA-F]{1,5}\|\\d{1,7})-(?:0x[\\da-fA-F]{1,5}\|\\d{1,7})$"}` |
+| `propagate_ttl`       | No       | `{"type":"boolean"}`                                                                                                                                                        |
+| `allow_fast_path`     | No       | `{"type":"boolean"}`                                                                                                                                                        |
 
 ## manage_ldp_mapping
 

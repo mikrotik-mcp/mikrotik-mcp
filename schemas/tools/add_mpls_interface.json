@@ -18,13 +18,23 @@
     },
     "interface": {
       "type": "string",
-      "description": "Interface name or 'all'"
+      "minLength": 1,
+      "description": "Exact interface or interface list name or ID. RouterOS 6 also accepts all."
     },
     "mpls_mtu": {
       "description": "MPLS MTU in bytes, 512..65535 including labels. Defaults to 1508 or inherits the copied row.",
-      "type": "integer",
-      "minimum": 512,
-      "maximum": 65535
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 512,
+          "maximum": 65535
+        },
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      ]
     },
     "comment": {
       "type": "string"

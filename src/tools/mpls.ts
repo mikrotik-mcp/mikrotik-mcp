@@ -2,7 +2,8 @@
 import type { TeMenu } from "../core/routeros-v6";
 import type { ToolContext } from "../core/context";
 import ipaddr from "ipaddr.js";
-import { scaledValue } from "../core/routeros-parse";
+import { resolveInterfaceRefs } from "./_interface-refs";
+import { scaledValue, parseKeyValues } from "../core/routeros-parse";
 import { routerOSDurationNanos } from "../core/routeros-time";
 import {
   rowOperation,
@@ -13,6 +14,8 @@ import {
 } from "./_row-operation";
 import {
   isRouterOS6,
+  isRouterOS7172,
+  routerOSVersion,
   ldpKeyVersionError,
   mappingDirection,
   mappingPaths,
@@ -25,17 +28,10 @@ import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
-import {
-  hostOrNetwork,
-  scaledInteger,
-  peerAddress,
-  ldpTimers,
-  mplsMtu,
-  unsetProperties,
-} from "../core/schema";
+import { Cmd, isEmpty, looksLikeError, quoted, whereClause, yesno } from "../core/routeros";
+import { hostOrNetwork, scaledInteger, peerAddress, ldpTimers, mplsMtu } from "../core/schema";
 
-const LdpFamilies = z.enum(["ip", "ipv6", "ip,ipv6", "ipv6,ip"]);
+export const LdpFamilies = z.enum(["ip", "ipv6", "ip,ipv6", "ipv6,ip"]);
 
 const ldpKey = z
   .string()
@@ -242,13 +238,129 @@ export const mappingLabel = z
 export const ldpAddress = z
   .union([z.ipv4(), z.ipv6(), z.cidrv4(), z.cidrv6()])
   .describe("Supply an IPv4 or IPv6 host or prefix.");
+/** Validate a dynamic label pool separately from a static LDP label. */
+export const dynamicLabelRange = z
+  .string()
+  .regex(/^(?:0x[\da-fA-F]{1,5}|\d{1,7})-(?:0x[\da-fA-F]{1,5}|\d{1,7})$/)
+  .refine((value) => {
+    const [start, end] = value.split("-").map(Number);
+    return start! >= 16 && end! <= 1048575 && end! - start! >= 1023;
+  })
+  .describe("Use a range of at least 1024 labels within 16..1048575, e.g. 1024-8191.");
+
+/** Older builds reject even some pools that meet the documented minimum. */
+export async function mplsRange(ctx: ToolContext, value: string) {
+  const [start, end] = value.split("-").map(Number);
+  const version = await routerOSVersion(ctx.device);
+  const min = isRouterOS7172(version)
+    ? 1049
+    : version?.major === 7 && version.minor === 25 && version.patch === 3
+      ? 1025
+      : 1024;
+  if (end! - start! + 1 < min) return `Error: Use at least ${min} labels on this RouterOS version.`;
+  return `${start}-${end}`;
+}
+
+export const ldpTransports = z
+  .string()
+  .refine(
+    (value) =>
+      !value ||
+      value
+        .split(",")
+        .every((ip) => z.ipv4().safeParse(ip).success || z.ipv6().safeParse(ip).success),
+  )
+  .describe(
+    "Supply comma-separated IPv4 or IPv6 addresses. RouterOS 6 accepts a single IPv4 address.",
+  );
+export function isMplsInterface(menu: string): menu is "/mpls/interface" | "/mpls/ldp/interface" {
+  return menu === "/mpls/interface" || menu === "/mpls/ldp/interface";
+}
+
+/** Bind MPLS to one exact interface or list and keep the saved name for readback. */
+export async function mplsInterfaceRef(ctx: ToolContext, menu: string, value: string) {
+  if (!value.trim() || value.includes(",")) return;
+  if (!(await isRouterOS6(ctx))) {
+    const ref = await resolveInterfaceRefs(ctx, value);
+    return ref && { id: ref.ids, name: ref.names };
+  }
+  if (menu === "/mpls/interface" && value === "all") return { id: value, name: value };
+  const byId = rowId.safeParse(value).success;
+  const id = await resolveSingleRowId(
+    "/interface",
+    "name",
+    byId ? undefined : value,
+    byId ? value : undefined,
+    ctx,
+  );
+  if (!id) return;
+  const name = byId
+    ? (
+        await executeMikrotikCommand(
+          new Cmd(":put [/interface get").set("number", id).raw("value-name=name]").build(),
+          ctx,
+        )
+      ).trim()
+    : value;
+  if (name && !looksLikeError(name)) return { id, name };
+}
+
+/** RouterOS 6 has no optional overrides and names its single LDP transport in the singular. */
+export function legacyMplsError(changes: MplsProperties, unset: string[] = []) {
+  if (unset.length || changes.input !== undefined || changes.afi !== undefined)
+    return "Error: RouterOS 6 MPLS interfaces lack input, afi and unset.";
+  if (
+    changes["transport-addresses"] !== undefined &&
+    !z.ipv4().safeParse(changes["transport-addresses"]).success
+  )
+    return "Error: Supply one IPv4 transport address on RouterOS 6.";
+  if (
+    ["hello-interval", "hold-time"].some(
+      (k) => changes[k] !== undefined && routerOSDurationNanos(String(changes[k])) === 0n,
+    )
+  )
+    return "Error: Use at least one whole second on RouterOS 6.";
+}
+
 const mplsRulePaths = {
+  "/mpls/interface": "/mpls interface",
+  "/mpls/ldp/interface": "/mpls ldp interface",
   "/mpls/ldp/accept-filter": "/mpls ldp accept-filter",
   "/mpls/ldp/advertise-filter": "/mpls ldp advertise-filter",
   "/mpls/mangle": "/mpls mangle",
 } as const;
 export function isMplsRule(menu: string): menu is keyof typeof mplsRulePaths {
   return Object.hasOwn(mplsRulePaths, menu);
+}
+
+/** Create a single interface override and confirm the values on the returned row. */
+async function addMplsRow(
+  ctx: ToolContext,
+  menu: "/mpls/interface" | "/mpls/ldp/interface",
+  a: { interface: string; copy_from?: string; place_before?: string },
+  fields: Record<string, string | number | boolean | undefined>,
+) {
+  const legacy = await isRouterOS6(ctx);
+  const changes: MplsProperties = {};
+  for (const [key, value] of Object.entries(fields)) if (value !== undefined) changes[key] = value;
+  if (legacy) {
+    if (a.place_before)
+      return "Error: RouterOS 6.49.18 rejects place-before for MPLS interfaces. No row created.";
+    const error = legacyMplsError(changes);
+    if (error) return error;
+  }
+  const ref = await mplsInterfaceRef(ctx, menu, a.interface);
+  if (!ref) return "Error: Supply an exact interface or interface list name or ID.";
+  const path = mplsRulePaths[menu];
+  const cmd = new Cmd(`${path} add`).set("interface", ref.id);
+  for (const [key, value] of Object.entries(changes)) {
+    if (typeof value === "boolean") cmd.bool(key, value);
+    else cmd.set(legacy && key === "transport-addresses" ? "transport-address" : key, value);
+  }
+  const result = await addVerifiedRow(path, cmd, ctx, a, (id) =>
+    verifyMpls(ctx, menu, id, { interface: ref.name, ...changes }),
+  );
+  return result.startsWith("Created") ? `${result} Bound to ${ref.name}.` : result;
 }
 
 /** Resolve named next hops before RouterOS can interpret an abbreviated interface name. */
@@ -264,9 +376,16 @@ export async function nextHopError(ctx: ToolContext, value: string) {
     return "Supply an IP address, an exact interface name or address%interface for nexthop.";
 }
 
-function mplsValue(key: string, value: string) {
-  if (key === "label") return String(scaledValue(value) ?? value);
-  if (key === "exp" || key === "chain")
+function mplsValue(key: string, value: string): string {
+  if (key === "label" || key === "mpls-mtu") return String(scaledValue(value) ?? value);
+  if (key === "hello-interval" || key === "hold-time")
+    return String(routerOSDurationNanos(value) ?? value);
+  if (key === "transport-addresses")
+    return value
+      .split(/[,;]/)
+      .map((ip) => mplsValue("nexthop", ip))
+      .join(";");
+  if (key === "exp" || key === "chain" || key === "afi")
     return [...new Set(value.split(/[,;]/).map((v) => v.trim()))].sort().join(",");
   if (["dst-address", "nexthop", "neighbor", "prefix"].includes(key) && value.includes(":")) {
     const host = value.split(/[/%]/)[0]!;
@@ -300,7 +419,11 @@ export async function verifyMpls(
     ...Object.keys(changes).filter((k) => !["comment", "copy-from", "place-before"].includes(k)),
     ...unset,
   ];
-  const saved = await readRowValues(ctx, path, find, keys);
+  const nativeKeys =
+    legacy && menu === "/mpls/ldp/interface"
+      ? keys.map((k) => (k === "transport-addresses" ? "transport-address" : k))
+      : keys;
+  const saved = await readRowValues(ctx, path, find, nativeKeys);
   if (saved && direction && rowId.safeParse(changes.vrf).success) {
     const index = keys.indexOf("vrf");
     const id = await resolveSingleRowId("/ip vrf", "name", saved[index], undefined, ctx);
@@ -324,11 +447,13 @@ export const mplsTools: ToolModule = [
     name: "list_mpls_interfaces",
     title: "List MPLS Interfaces",
     annotations: READ,
-    description:
-      "Lists MPLS-enabled interfaces and their MPLS MTU (`/mpls interface print detail`).",
+    description: "List MPLS interfaces with stable row IDs and MPLS MTUs.",
     async handler(_a, ctx) {
       ctx.info("Listing MPLS interfaces");
-      const result = await executeMikrotikCommand("/mpls interface print detail", ctx);
+      const result = await executeMikrotikCommand(
+        await printWithRowIds("/mpls interface print detail show-ids", ctx),
+        ctx,
+      );
       return isEmpty(result) ? "No MPLS interfaces configured." : `MPLS INTERFACES:\n\n${result}`;
     },
   }),
@@ -342,7 +467,10 @@ export const mplsTools: ToolModule = [
       ...addSelectors,
       input: z.boolean().optional(),
 
-      interface: z.string().describe("Interface name or 'all'"),
+      interface: z
+        .string()
+        .min(1)
+        .describe("Exact interface or interface list name or ID. RouterOS 6 also accepts all."),
       mpls_mtu: mplsMtu
         .optional()
         .describe(
@@ -352,18 +480,12 @@ export const mplsTools: ToolModule = [
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
-      ctx.info(`Adding MPLS interface: interface=${a.interface}`);
-      const cmd = new Cmd("/mpls interface add")
-        .set("interface", a.interface)
-        .opt("mpls-mtu", a.mpls_mtu ?? (a.copy_from ? undefined : 1508))
-        .bool("input", a.input)
-        .opt("comment", a.comment)
-        .bool("disabled", a.copy_from ? a.disabled : a.disabled || undefined);
-      if (a.place_before || a.copy_from) return addVerifiedRow("/mpls interface", cmd, ctx, a);
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-      if (looksLikeError(result)) return `Failed to add MPLS interface: ${result}`;
-      const details = await executeMikrotikCommand("/mpls interface print detail", ctx);
-      return `MPLS interface added successfully:\n\n${details}`;
+      return addMplsRow(ctx, "/mpls/interface", a, {
+        "mpls-mtu": a.mpls_mtu ?? (a.copy_from ? undefined : 1508),
+        input: a.input,
+        comment: a.comment,
+        disabled: a.disabled,
+      });
     },
   }),
 
@@ -371,21 +493,28 @@ export const mplsTools: ToolModule = [
     name: "remove_mpls_interface",
     title: "Remove MPLS Interface",
     annotations: DESTRUCTIVE,
-    description: "Removes an MPLS interface entry (`/mpls interface remove [find interface=...]`).",
-    inputSchema: { interface: z.string() },
+    description:
+      "Remove one non-built-in MPLS interface by stable row id or unique exact interface name. List rows first when there are duplicates.",
+    inputSchema: { interface: z.string().trim().min(1).optional(), id: rowId.optional() },
     async handler(a, ctx) {
-      ctx.info(`Removing MPLS interface: interface=${a.interface}`);
-      const count = await executeMikrotikCommand(
-        `/mpls interface print count-only where interface=${quoted(a.interface)}`,
-        ctx,
-      );
-      if (count.trim() === "0") return `MPLS interface '${a.interface}' not found.`;
+      if (!!a.id === !!a.interface) return "Error: Supply either id or interface.";
+      const find = new Cmd("/mpls interface find where")
+        .raw((await isRouterOS6(ctx)) ? "!default" : "!builtin")
+        .raw("and");
+      if (a.id) find.set(".id", a.id);
+      else find.raw(referenceCondition("interface", a.interface!));
+      const id = (await executeMikrotikCommand(`:put [${find.build()}]`, ctx)).trim();
+      if (!rowId.safeParse(id).success || (a.id && a.id.toUpperCase() !== id.toUpperCase()))
+        return "Error: MPLS interface not found, built-in or ambiguous. List rows and provide a single editable row ID.";
       const result = await executeMikrotikCommand(
-        `/mpls interface remove [find interface=${quoted(a.interface)}]`,
+        new Cmd("/mpls interface remove").set("numbers", id).build(),
         ctx,
       );
       if (looksLikeError(result)) return `Failed to remove MPLS interface: ${result}`;
-      return `MPLS interface '${a.interface}' removed successfully.`;
+      const verify = new Cmd("/mpls interface print count-only where").set(".id", id);
+      if ((await executeMikrotikCommand(verify.build(), ctx).catch(() => "")).trim() !== "0")
+        return "Error: MPLS interface removal unconfirmed. Inspect the row before retrying.";
+      return `MPLS interface ${id} removed successfully.`;
     },
   }),
 
@@ -396,7 +525,7 @@ export const mplsTools: ToolModule = [
     annotations: READ,
     description:
       "Inspects MPLS LDP configuration and live neighbor state (`/mpls ldp print detail`, " +
-      "`/mpls ldp interface print`, `/mpls ldp neighbor print`).",
+      "`/mpls ldp interface print detail show-ids`, `/mpls ldp neighbor print`).",
     inputSchema: {
       include_neighbors: z.boolean().default(true),
     },
@@ -406,7 +535,10 @@ export const mplsTools: ToolModule = [
         (await isRouterOS6(ctx)) ? "/mpls ldp print" : "/mpls ldp print detail",
         ctx,
       );
-      const ifaces = await executeMikrotikCommand("/mpls ldp interface print detail", ctx);
+      const ifaces = await executeMikrotikCommand(
+        await printWithRowIds("/mpls ldp interface print detail show-ids", ctx),
+        ctx,
+      );
       const parts = [
         `MPLS LDP INSTANCES:\n\n${isEmpty(instances) ? "(none)" : instances}`,
         `MPLS LDP INTERFACES:\n\n${isEmpty(ifaces) ? "(none)" : ifaces}`,
@@ -492,10 +624,13 @@ export const mplsTools: ToolModule = [
     description: "Adds an interface to LDP discovery (`/mpls ldp interface add`).",
     inputSchema: {
       copy_from: addSelectors.copy_from,
-      transport_addresses: z.string().trim().min(1).optional(),
+      transport_addresses: ldpTransports.optional(),
       afi: LdpFamilies.optional(),
 
-      interface: z.string().describe("Interface name"),
+      interface: z
+        .string()
+        .min(1)
+        .describe("Exact interface or list name or ID. RouterOS 6 needs an interface."),
       accept_dynamic_neighbors: z.boolean().optional(),
       hello_interval: ldpTimers["hello-interval"].optional(),
       hold_time: ldpTimers["hold-time"].optional(),
@@ -503,24 +638,15 @@ export const mplsTools: ToolModule = [
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
-      ctx.info(`Adding MPLS LDP interface: interface=${a.interface}`);
-      const cmd = new Cmd("/mpls ldp interface add")
-        .set("interface", a.interface)
-        .bool(
-          "accept-dynamic-neighbors",
-          a.accept_dynamic_neighbors ?? (a.copy_from ? undefined : true),
-        )
-        .opt("hello-interval", a.hello_interval)
-        .opt("hold-time", a.hold_time)
-        .opt("transport-addresses", a.transport_addresses)
-        .opt("afi", a.afi)
-        .opt("comment", a.comment)
-        .bool("disabled", a.disabled);
-      if (a.copy_from) return addVerifiedRow("/mpls ldp interface", cmd, ctx, a);
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-      if (looksLikeError(result)) return `Failed to add MPLS LDP interface: ${result}`;
-      const details = await executeMikrotikCommand("/mpls ldp interface print detail", ctx);
-      return `MPLS LDP interface added successfully:\n\n${details}`;
+      return addMplsRow(ctx, "/mpls/ldp/interface", a, {
+        "accept-dynamic-neighbors": a.accept_dynamic_neighbors ?? (a.copy_from ? undefined : true),
+        "hello-interval": a.hello_interval,
+        "hold-time": a.hold_time,
+        "transport-addresses": a.transport_addresses,
+        afi: a.afi,
+        comment: a.comment,
+        disabled: a.disabled,
+      });
     },
   }),
 
@@ -601,28 +727,42 @@ export const mplsTools: ToolModule = [
     name: "update_mpls_settings",
     title: "Update MPLS Settings",
     annotations: WRITE_IDEMPOTENT,
-    description: "Updates global MPLS settings (`/mpls settings set`).",
+    description:
+      "Update MPLS settings and verify the saved values. Reserve static labels outside the dynamic range.",
     inputSchema: {
-      dynamic_label_range: z.string().optional().describe("e.g. '16-1048575'"),
+      dynamic_label_range: dynamicLabelRange.optional(),
       propagate_ttl: z.boolean().optional(),
       allow_fast_path: z.boolean().optional(),
-      unset: unsetProperties,
     },
     async handler(a, ctx) {
-      ctx.info("Updating /mpls settings");
+      if (
+        a.dynamic_label_range === undefined &&
+        a.propagate_ttl === undefined &&
+        a.allow_fast_path === undefined
+      )
+        return "No updates specified.";
+      const range =
+        a.dynamic_label_range !== undefined
+          ? await mplsRange(ctx, a.dynamic_label_range)
+          : undefined;
+      if (range?.startsWith("Error:")) return range;
       const menu = (await isRouterOS6(ctx)) ? "/mpls" : "/mpls settings";
-      const base = `${menu} set`;
-      const cmd = new Cmd(base)
-        .opt("dynamic-label-range", a.dynamic_label_range)
+      const cmd = new Cmd(`${menu} set`)
+        .opt("dynamic-label-range", range)
         .bool("propagate-ttl", a.propagate_ttl)
-        .bool("allow-fast-path", a.allow_fast_path)
-        .unset(a.unset)
-        .build();
-      if (cmd === base) return "No updates specified.";
-      const result = await executeMikrotikCommand(cmd, ctx);
+        .bool("allow-fast-path", a.allow_fast_path);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to update MPLS settings: ${result}`;
-      const details = await executeMikrotikCommand(`${menu} print`, ctx);
-      return `MPLS settings updated successfully:\n\n${details}`;
+      const details = await executeMikrotikCommand(`${menu} print`, ctx).catch(() => "");
+      const saved = parseKeyValues(details);
+      if (
+        looksLikeError(details) ||
+        (range !== undefined && saved["dynamic-label-range"] !== range) ||
+        (a.propagate_ttl !== undefined && saved["propagate-ttl"] !== yesno(a.propagate_ttl)) ||
+        (a.allow_fast_path !== undefined && saved["allow-fast-path"] !== yesno(a.allow_fast_path))
+      )
+        return "Error: MPLS settings unconfirmed. Inspect the router before retrying.";
+      return `MPLS settings verified:\n\n${details}`;
     },
   }),
   rowOperation({

@@ -335,6 +335,7 @@ function fixture(name: string) {
   const tool = toolsByName.get(name);
   if (!tool) throw new Error(`Unknown tool ${name}`);
   const input = buildValidArgs(tool.inputSchema);
+  if (name === "remove_mpls_interface") input.interface = "ether2";
   if (name === "add_radius_server") input.secret = "fixture-secret";
   if (name === "add_ipv6_address_list_entry") input.address = "2001:db8::1";
   if (/^create_(l2tp|sstp|pptp)_client$/.test(name)) input.password = "fixture-password";
@@ -572,7 +573,8 @@ update_zerotier_instance update_zerotier_interface wake_on_lan
     name === "renew_dhcp_client" ||
     name === "remove_bonding_interface" ||
     name === "update_bonding_interface" ||
-    name === "remove_bridge_port"
+    name === "remove_bridge_port" ||
+    name === "remove_mpls_interface"
   )
     command.mockResolvedValueOnce("*F");
   expect(await reply(name)).toMatch(/^(Failed|Error:)/);
@@ -581,6 +583,11 @@ update_zerotier_instance update_zerotier_interface wake_on_lan
       ":put [/ip dhcp-client find where .id=*F]",
       "/ip dhcp-client renew numbers=*F",
     ]);
+    return;
+  }
+  if (name === "remove_mpls_interface") {
+    expect(command.mock.calls).toHaveLength(2);
+    expect(command.mock.calls[1]?.[0]).toBe("/mpls interface remove numbers=*F");
     return;
   }
   if (name === "remove_bridge_port") {
@@ -678,6 +685,10 @@ update_script update_wireguard_peer
     ].includes(name)
   ) {
     expect(command.mock.calls[0][0]).toContain("find where name=");
+    return;
+  }
+  if (name === "remove_mpls_interface") {
+    expect(command.mock.calls[0][0]).toContain("mpls interface find where !builtin");
     return;
   }
   if (name === "remove_bridge_port") {

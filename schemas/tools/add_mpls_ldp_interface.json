@@ -10,7 +10,7 @@
     },
     "transport_addresses": {
       "type": "string",
-      "minLength": 1
+      "description": "Supply comma-separated IPv4 or IPv6 addresses. RouterOS 6 accepts a single IPv4 address."
     },
     "afi": {
       "type": "string",
@@ -18,7 +18,8 @@
     },
     "interface": {
       "type": "string",
-      "description": "Interface name"
+      "minLength": 1,
+      "description": "Exact interface or list name or ID. RouterOS 6 needs an interface."
     },
     "accept_dynamic_neighbors": {
       "type": "boolean"

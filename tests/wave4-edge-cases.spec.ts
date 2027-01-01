@@ -192,17 +192,19 @@ describe("Worst-case: remove_* on non-existent item aborts before calling remove
       expect(String(out).toLowerCase()).toContain("not found");
       expect(command).toHaveBeenCalledTimes(1);
       expect(command.mock.calls[0]?.[0]).toContain(
-        name === "remove_bonding_interface"
-          ? "bonding find where name=ghost"
-          : name === "remove_ip_dhcp_relay"
-            ? "/ip dhcp-relay find where name=ghost"
-            : name === "remove_pppoe_server"
-              ? "pppoe-server server find where service-name="
-              : name === "remove_back_to_home_user"
-                ? "back-to-home-user find where name=ghost"
-                : name === "remove_special_login"
-                  ? "special-login find where user=ghost"
-                  : "count-only",
+        name === "remove_mpls_interface"
+          ? "mpls interface find where"
+          : name === "remove_bonding_interface"
+            ? "bonding find where name=ghost"
+            : name === "remove_ip_dhcp_relay"
+              ? "/ip dhcp-relay find where name=ghost"
+              : name === "remove_pppoe_server"
+                ? "pppoe-server server find where service-name="
+                : name === "remove_back_to_home_user"
+                  ? "back-to-home-user find where name=ghost"
+                  : name === "remove_special_login"
+                    ? "special-login find where user=ghost"
+                    : "count-only",
       );
     },
   );
@@ -332,6 +334,8 @@ describe("Worst-case: RouterOS error strings surface as explicit failures", () =
       const relay = name === "add_ip_dhcp_relay";
       const checkMember =
         relay || name === "create_bonding_interface" || name === "create_vrrp_interface";
+      const mpls = name === "add_mpls_interface" || name === "add_mpls_ldp_interface";
+      if (mpls) command.mockResolvedValueOnce('{"*1":"ether1"}');
       const bond = name === "create_bonding_interface";
       if (checkMember) command.mockResolvedValueOnce(bond ? "*1" : "1");
       if (checkInstance)
@@ -339,7 +343,7 @@ describe("Worst-case: RouterOS error strings surface as explicit failures", () =
       command.mockResolvedValueOnce("failure: already have interface with such name");
       const out = await getTool(mod, name).handler(args as never, ctx);
       expect(out, `${name} must report failure`).toContain(
-        name === "add_special_login" || checkInstance || bond
+        name === "add_special_login" || checkInstance || bond || mpls
           ? "RouterOS rejected creation"
           : "Failed to",
       );
@@ -347,12 +351,13 @@ describe("Worst-case: RouterOS error strings surface as explicit failures", () =
         name === "add_back_to_home_user" ||
         name === "add_special_login" ||
         checkInstance ||
+        mpls ||
         bond ||
         relay
       )
         expect(out).not.toContain("already have");
       else expect(out).toContain("already have");
-      expect(command).toHaveBeenCalledTimes(checkInstance ? 3 : checkMember ? 2 : 1); // No follow-up print on failure
+      expect(command).toHaveBeenCalledTimes(checkInstance ? 3 : checkMember || mpls ? 2 : 1); // No follow-up print on failure
     }
   });
 

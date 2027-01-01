@@ -577,7 +577,11 @@ describe("Priority 2: LTE, MPLS, IS-IS, IPv6 Tunnels, Extra Diagnostics", () => 
       "1508",
     );
 
-    command.mockResolvedValueOnce("").mockResolvedValueOnce("interface=ether1");
+    command
+      .mockResolvedValueOnce('{"*1":"ether1"}')
+      .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("found\nv=ether1\nv=1508\nv=false");
     expect(
       await getTool(mplsTools, "add_mpls_interface").handler(
         { interface: "ether1", mpls_mtu: 1508, disabled: false } as never,
@@ -585,7 +589,7 @@ describe("Priority 2: LTE, MPLS, IS-IS, IPv6 Tunnels, Extra Diagnostics", () => 
       ),
     ).toContain("ether1");
 
-    command.mockResolvedValueOnce("1").mockResolvedValueOnce("");
+    command.mockResolvedValueOnce("*F").mockResolvedValueOnce("").mockResolvedValueOnce("0");
     expect(
       await getTool(mplsTools, "remove_mpls_interface").handler(
         { interface: "ether1" } as never,
@@ -609,7 +613,11 @@ describe("Priority 2: LTE, MPLS, IS-IS, IPv6 Tunnels, Extra Diagnostics", () => 
       ),
     ).toContain("10.0.0.1");
 
-    command.mockResolvedValueOnce("").mockResolvedValueOnce("interface=ether1");
+    command
+      .mockResolvedValueOnce('{"*1":"ether1"}')
+      .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("found\nv=ether1\nv=true\nv=false");
     expect(
       await getTool(mplsTools, "add_mpls_ldp_interface").handler(
         { interface: "ether1", accept_dynamic_neighbors: true, disabled: false } as never,

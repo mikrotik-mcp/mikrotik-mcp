@@ -250,11 +250,9 @@ export const radioMtu = z
   .min(32)
   .max(2290)
   .describe("Use 32..2290 bytes within the radio's MTU limits.");
-export const mplsMtu = z
-  .int()
-  .min(512)
-  .max(65535)
-  .describe("MPLS MTU in bytes, including labels. Use 512..65535.");
+export const mplsMtu = scaledInteger(512, 65535).describe(
+  "MPLS MTU in bytes, including labels. Use 512..65535, decimal scales or hex.",
+);
 export const eoipv6Id = z
   .int()
   .min(0)

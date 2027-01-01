@@ -39,6 +39,8 @@ export async function readRowValues(
     | "/interface vxlan"
     | "/interface mesh"
     | "/interface mesh port"
+    | "/mpls interface"
+    | "/mpls ldp interface"
     | "/mpls ldp local-mapping"
     | "/mpls ldp remote-mapping"
     | "/mpls local-bindings"

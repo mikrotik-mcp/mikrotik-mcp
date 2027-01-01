@@ -1350,6 +1350,129 @@ test("RouterOS 6 TE uses legacy menus, strict hop syntax and millisecond refresh
   }
 });
 
+test("MPLS interface removal pins one non-built-in row and checks its absence", async () => {
+  const tool = "remove_mpls_interface";
+  for (const args of [{}, { id: "*A", interface: "ether2" }])
+    expect(await run(tool, args)).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("*F;*A");
+  expect(await run(tool, { interface: "ether2" })).toContain("ambiguous");
+  expect(command.mock.calls).toHaveLength(1);
+  expect(command.mock.calls[0]?.[0]).toContain('!builtin and ([:tostr $"interface"]="ether2")');
+  command
+    .mockClear()
+    .mockResolvedValueOnce("*A")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1");
+  expect(await run(tool, { id: "*A" })).toContain("unconfirmed");
+  expect(command.mock.calls.map(([line]) => line)).toEqual([
+    ":put [/mpls interface find where !builtin and .id=*A]",
+    "/mpls interface remove numbers=*A",
+    "/mpls interface print count-only where .id=*A",
+  ]);
+});
+
+test("global MPLS settings validate the dynamic pool and verify saved flags", async () => {
+  const tool = "update_mpls_settings";
+  for (const dynamic_label_range of ["15-2000", "16-1048576", "16-1038", "16-1M", "16-9999;quit"])
+    await expect(run(tool, { dynamic_label_range })).rejects.toThrow();
+  for (const [minor, patch, minimum] of [
+    [17, 2, 1049],
+    [25, 3, 1025],
+  ] as const) {
+    version.minor = minor;
+    version.patch = patch;
+    const properties = { "dynamic-label-range": "16-1039" };
+    expect(await run(tool, { dynamic_label_range: "16-1039" })).toContain(String(minimum));
+    expect(
+      await run("reset_routeros_properties", { menu: "/mpls/settings", properties }),
+    ).toContain(minor === 17 ? "update_mpls_settings" : String(minimum));
+  }
+  expect(command).not.toHaveBeenCalled();
+  version.minor = 26;
+  version.patch = 0;
+  const args = { dynamic_label_range: "0x10-0x40f", allow_fast_path: false };
+  for (const saved of ["yes", "no"]) {
+    command
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(`dynamic-label-range: 16-1039\nallow-fast-path: ${saved}`);
+    expect(await run(tool, args)).toContain(saved === "no" ? "settings verified" : "unconfirmed");
+  }
+  expect(command.mock.calls[0]?.[0]).toBe(
+    "/mpls settings set dynamic-label-range=16-1039 allow-fast-path=no",
+  );
+});
+
+test("RouterOS 6 translates the single LDP transport and refuses unsupported fields", async () => {
+  version.major = 6;
+  try {
+    const menu = "/mpls/ldp/interface",
+      tool = "add_mpls_ldp_interface";
+    for (const changes of [
+      { afi: "ip" },
+      { hold_time: "0s" },
+      { transport_addresses: "2001:db8::1" },
+      { transport_addresses: "192.0.2.1,192.0.2.2" },
+    ])
+      expect(await run(tool, { interface: "ether2", ...changes })).toContain("RouterOS 6");
+    expect(await run("add_mpls_interface", { interface: "ether2", place_before: "*F" })).toContain(
+      "No row created",
+    );
+    expect(command).not.toHaveBeenCalled();
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("found\nv=192.0.2.1");
+    expect(
+      await run("edit_routeros_item", {
+        menu,
+        id: "*A",
+        confirm_target: `${menu} *A`,
+        properties: { "transport-addresses": "192.0.2.1" },
+      }),
+    ).toContain("settings verified");
+    expect(command.mock.calls[1]?.[0]).toBe(
+      "/mpls ldp interface set numbers=*A transport-address=192.0.2.1",
+    );
+    expect(command.mock.calls[2]?.[0]).toContain('{"transport-address"}');
+    command.mockClear().mockResolvedValueOnce("value=192.0.2.1");
+    expect(
+      await run("read_routeros_table", { menu, id: "*A", value_name: "transport-addresses" }),
+    ).toContain("192.0.2.1");
+    expect(command.mock.calls[0]?.[0]).toContain("value-name=transport-address]");
+    command.mockClear().mockResolvedValueOnce("value=16-1048575");
+    expect(
+      await run("read_routeros_settings", {
+        menu: "/mpls/settings",
+        value_name: "dynamic-label-range",
+      }),
+    ).toContain("16-1048575");
+    expect(command.mock.calls[0]?.[0]).toContain("/mpls get value-name=dynamic-label-range");
+  } finally {
+    version.major = 7;
+  }
+});
+
+test("MPLS interface reset verifies omitted input and normalized MTU", async () => {
+  const tool = "reset_routeros_properties",
+    menu = "/mpls/interface";
+  const args = { menu, id: "*A", properties: { "mpls-mtu": "1.5k" } };
+  let saved = "";
+  command.mockImplementation(async (line) => {
+    if (line.includes("inspect"))
+      return "self reset cmd\nchild numbers arg\nchild mpls-mtu arg\nchild input arg";
+    if (line.includes("count-only")) return "1";
+    if (line.includes("print detail")) return "*A interface=ether2";
+    if (line.startsWith(":local ids")) return `found\nv=1500\nv=${saved}`;
+    return "";
+  });
+  const plan = JSON.parse(z.string().parse(await run(tool, args)));
+  const approved = { ...args, confirm_target: plan.confirm_target };
+  expect(await run(tool, approved)).toContain("reset verified");
+  saved = "true";
+  expect(await run(tool, approved)).toContain("unconfirmed");
+});
+
 test("LDP mappings preserve named and scaled labels and reject a different saved value", async () => {
   const update = (label: unknown) =>
     run("manage_ldp_mapping", {
@@ -2874,17 +2997,22 @@ test.each([
             ':put ([:len [/interface find where name="ether2"]] + [:len [/interface list find where name="ether2"]])',
           ]
         : [];
+  if (name === "add_mpls_interface") command.mockResolvedValueOnce('{"*2":"ether2"}');
   parent.forEach(() => {
     command.mockResolvedValueOnce("1");
   });
   command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
   expect(await run(name, input)).toContain("missing");
   expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
+    ...(name === "add_mpls_interface"
+      ? [expect.stringContaining("/interface list print as-value")]
+      : []),
     ...parent,
     `${path} print count-only where .id=*A`,
     `${path} print count-only where .id=*B`,
   ]);
   command.mockReset();
+  if (name === "add_mpls_interface") command.mockResolvedValueOnce('{"*2":"ether2"}');
   parent.forEach(() => {
     command.mockResolvedValueOnce("1");
   });
@@ -2893,12 +3021,13 @@ test.each([
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("*F")
     .mockResolvedValueOnce("1");
+  if (name === "add_mpls_interface") command.mockResolvedValueOnce("found\nv=ether2\nv=false");
   if (name === "add_routing_filter_rule") command.mockResolvedValueOnce("1");
   if (name === "add_bridge_port")
     command.mockResolvedValueOnce("found\nv=bridge1\nv=ether2\nv=false");
   command.mockResolvedValueOnce("*A\n*F\n*B");
   expect(await run(name, input)).toContain("was applied");
-  const write = command.mock.calls[2 + parent.length]?.[0];
+  const write = command.mock.calls[2 + parent.length + Number(name === "add_mpls_interface")]?.[0];
   expect(write).toContain(`:put [${path} add `);
   expect(write).toContain("disabled=no");
   expect(write).toContain("copy-from=*A place-before=*B]");
@@ -5159,7 +5288,9 @@ test.each([
   "%s preserves inherited defaults and sends explicit disabled=no",
   async (tool, args, key) => {
     if (tool === "add_ospf_area_range") command.mockResolvedValueOnce("1");
+    if (tool === "add_mpls_ldp_interface") command.mockResolvedValueOnce('{"*4":"lan"}');
     command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+    if (tool === "add_mpls_ldp_interface") command.mockResolvedValueOnce("found\nv=lan\nv=false");
     expect(await run(tool, { ...args, copy_from: "*A", disabled: false })).toContain("verified *F");
     const write = command.mock.calls.find(([cmd]) => cmd.includes(" add "))?.[0];
     expect(write).not.toContain(` ${key}=`);
@@ -15436,7 +15567,7 @@ test.each([
       });
     expect(await edit(invalid)).toMatch(/^Error:/);
     expect(command).not.toHaveBeenCalled();
-    if (menu === "/interface/bridge/port")
+    if (menu === "/interface/bridge/port" || menu === "/mpls/interface")
       command
         .mockResolvedValueOnce("1")
         .mockResolvedValueOnce("")
