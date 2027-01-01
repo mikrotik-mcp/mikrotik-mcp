@@ -138,7 +138,7 @@ function Operations({
   );
   const op = operations.find((t) => t.name === choice);
   return (
-    <div className="flex min-w-0 flex-col gap-[18px]">
+    <div className="flex min-w-0 flex-col gap-4">
       <PageIntro
         eyebrow="Router configuration"
         verdict="RouterOS Operations"
@@ -152,7 +152,7 @@ function Operations({
           />
         }
       />
-      <div className="grid min-w-0 items-start gap-[18px] lg:grid-cols-[minmax(290px,2fr)_minmax(0,3fr)]">
+      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(290px,2fr)_minmax(0,3fr)]">
         <MonitorPanel title="Operations" extra={`${results.length} of ${operations.length}`}>
           <div className="flex min-w-0 flex-col gap-3">
             <MonitorSearch
@@ -204,7 +204,7 @@ function Operations({
             </PanelScrollArea>
           </div>
         </MonitorPanel>
-        <div className="grid min-w-0 gap-[18px]">
+        <div className="grid min-w-0 gap-4">
           {op ? (
             <OperationForm key={JSON.stringify([device, op.name])} op={op} device={device} />
           ) : (
@@ -310,7 +310,7 @@ export function OperationForm({
         schema?.properties[key]?.default === undefined,
     );
   return (
-    <div className="flex min-w-0 flex-col gap-[18px]">
+    <div className="flex min-w-0 flex-col gap-4">
       <MonitorPanel
         title={op.title}
         description={<span className="break-all font-mono">{op.name}</span>}

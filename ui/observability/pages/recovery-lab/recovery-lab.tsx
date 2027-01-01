@@ -239,7 +239,7 @@ export function RecoveryLabView(): ReactNode {
   const cleanupDone = run?.state === "destroyed" || run?.result?.cleanup === "destroyed";
 
   return (
-    <section className="lab grid content-start gap-[18px]">
+    <section className="lab grid content-start gap-4">
       <PageIntro
         eyebrow="Recovery lab · a safe place to rehearse"
         verdict={
@@ -662,7 +662,7 @@ export function RecoveryLabView(): ReactNode {
           </>
         }
       >
-        <div className="lab-dialog flex flex-col gap-4">
+        <div className="monitor-dialog-body lab-dialog flex flex-col gap-4">
           {(w.error || error) && (
             <MonitorNote tone="bad" role="alert">
               {w.error || error}
@@ -767,7 +767,7 @@ export function RecoveryLabView(): ReactNode {
           </>
         }
       >
-        <div className="lab-dialog flex flex-col gap-4">
+        <div className="monitor-dialog-body lab-dialog flex flex-col gap-4">
           {w.error && (
             <MonitorNote tone="bad" role="alert">
               {w.error}

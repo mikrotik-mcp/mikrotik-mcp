@@ -25,10 +25,8 @@
   gap: 12px;
 }
 .adh-head h2 {
-  font-size: 26px;
-  line-height: 1.3;
-  font-weight: 650;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.015em;
+  font: var(--page-title);
 }
 .adh-head p,
 .adh-rates p {

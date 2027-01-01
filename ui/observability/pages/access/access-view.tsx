@@ -382,7 +382,7 @@ export function AccessView(): ReactNode {
   const denialRow = denialOpen === undefined ? undefined : data?.denials[denialOpen];
 
   return (
-    <div className="access-workspace flex min-w-0 flex-col gap-[18px]">
+    <div className="access-workspace flex min-w-0 flex-col gap-4">
       <PageIntro
         eyebrow="MCP permission boundary"
         verdict={

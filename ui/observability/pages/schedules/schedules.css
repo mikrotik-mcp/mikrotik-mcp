@@ -6,7 +6,7 @@
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: 18px;
+  gap: 16px;
 }
 /* The board's panel title keeps a 220px basis, so controls wrap under it. */
 .sched-page .monitor-panel-head > .min-w-0 {
@@ -35,7 +35,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
   align-items: start;
-  gap: 14px;
+  gap: 12px;
 }
 
 /* ── Last 5 weeks, beside the verdict ──────────────────────────────────────── */
@@ -236,7 +236,7 @@
   gap: 8px 18px;
 }
 .sched-notify {
-  gap: 18px;
+  gap: 16px;
   padding-top: 4px;
 }
 .sched-dialog-foot-note {

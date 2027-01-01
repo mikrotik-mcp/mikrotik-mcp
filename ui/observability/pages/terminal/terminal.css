@@ -96,23 +96,21 @@
 /* The board stacks header, toolbar and panes 18 px apart, plus each one's margin. */
 .term-page > .monitor-head {
   align-items: flex-end;
-  margin-bottom: 36px;
+  margin-bottom: 16px;
 }
 .term-page > .monitor-head .monitor-head-main {
   gap: 0;
 }
 .term-page > .monitor-head .monitor-eyebrow {
-  margin: 0;
-  color: var(--success);
-  font: 500 11px/16px var(--font-mt);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  margin: 0 0 4px;
+  color: var(--muted-foreground);
+  font: 500 13px/18px var(--font-sans);
 }
 .term-page > .monitor-head .monitor-title {
   margin: 0;
   color: var(--text-emphasis);
-  font: 600 30px/36px var(--font-sans);
-  letter-spacing: -0.02em;
+  font: var(--page-title);
+  letter-spacing: -0.015em;
 }
 .term-page > .monitor-head .monitor-title .s {
   color: var(--sig);
@@ -240,12 +238,12 @@
 .term-bc {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   margin: 0 0 12px;
-  padding: 10px 14px;
-  border-radius: 14px;
-  background: linear-gradient(90deg, var(--acc-soft), transparent 70%), var(--glass);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--page-accent) 40%, transparent);
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--line);
   color: var(--foreground);
   font-size: 12.5px;
   overflow: hidden;
@@ -1582,7 +1580,7 @@
 .term-dw-hd {
   padding: 16px 16px 12px;
   border-bottom: 1px solid var(--line);
-  background: radial-gradient(420px 140px at 0 -30%, var(--sig-soft), transparent 70%);
+  background: var(--card);
 }
 .term-dw-title {
   display: flex;

@@ -6,7 +6,7 @@
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: 18px;
+  gap: 16px;
 }
 /* The board's panel title keeps a 220px basis, so controls wrap under it. */
 .alerts-page .monitor-panel-head > .min-w-0 {
@@ -106,7 +106,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
   align-items: start;
-  gap: 14px;
+  gap: 12px;
 }
 .alerts-channel-grid {
   grid-template-columns: minmax(0, 1fr) 110px auto 26px;
@@ -160,7 +160,7 @@ input.monitor-input.alerts-mono {
 .alerts-send-to {
   display: flex;
   flex-wrap: wrap;
-  gap: 18px;
+  gap: 16px;
   padding-top: 4px;
 }
 .alerts-dialog-foot-note {

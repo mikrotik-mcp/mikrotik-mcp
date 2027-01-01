@@ -39,10 +39,8 @@
   flex-wrap: wrap;
 }
 .ma-head h2 {
-  font-size: 26px;
-  font-weight: 650;
-  letter-spacing: -0.045em;
-  line-height: 1.3;
+  letter-spacing: -0.015em;
+  font: var(--page-title);
 }
 .ma-head p {
   margin-top: 4px;
@@ -53,7 +51,7 @@
   display: grid;
   grid-template-columns: clamp(258px, 28%, 310px) minmax(0, 1fr);
   align-items: start;
-  gap: 18px;
+  gap: 16px;
 }
 .ma-story,
 .ma-index,
@@ -405,7 +403,7 @@
 .ma-event {
   display: grid;
   grid-template-columns: 30px minmax(0, 1fr) 16px;
-  gap: 14px;
+  gap: 12px;
   position: relative;
   width: 100%;
   padding: 18px var(--gutter);
@@ -484,7 +482,7 @@
 @container arcs (max-width:760px) {
   .ma-browser {
     grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
+    gap: 12px;
   }
   .ma-index .ma-list {
     display: none;
@@ -505,7 +503,7 @@
     --gutter: 16px;
   }
   .ma-head {
-    gap: 14px;
+    gap: 12px;
   }
 }
 @container arcs (max-width:460px) {

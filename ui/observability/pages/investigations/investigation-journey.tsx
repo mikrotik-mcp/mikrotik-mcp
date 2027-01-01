@@ -357,7 +357,7 @@ export function InvestigationJourney({
         </div>
       }
     >
-      <div className="inv-journey-desk flex flex-col gap-[14px] px-[18px] pb-4">
+      <div className="inv-journey-desk flex flex-col gap-3 px-[18px] pb-4">
         <JourneyPath nodes={nodes} drawKey={`${c.id}:${table}:${bestExit ?? ""}`} />
         <div className="inv-steps">
           {steps.map((s, i) => (

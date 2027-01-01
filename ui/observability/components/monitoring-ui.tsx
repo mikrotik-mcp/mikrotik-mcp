@@ -68,7 +68,7 @@ function prefersReducedMotion(): boolean {
 }
 
 /**
- * The boards' `.btn`. `primary` is the one teal action per page; `inverse` is
+ * The boards' `.btn`. `primary` is the one main action per page; `inverse` is
  * its older name and looks the same.
  */
 export function MonitorButton({
@@ -288,9 +288,9 @@ export function PageIntro({
           {titleText != null && <h1 className="monitor-title">{titleText}</h1>}
           {statusBlock}
           {leadBlock}
+          {help}
         </div>
         {buttons != null && <div className="monitor-head-controls">{buttons}</div>}
-        {help}
       </header>
       {page?.helpOpen && page.helpPanel}
     </>
@@ -361,11 +361,7 @@ export function MetricStrip({
   );
 }
 
-/**
- * One glass KPI card inside a `MetricStrip`. A warn or bad tone colours the
- * value and adds a glowing bar along the top. `spark` draws a trend line in
- * the bottom-right corner. Put a unit in `<small>` inside `value`: `412<small>ms</small>`.
- */
+/** A metric with an optional history drawn from the supplied observations. */
 export function Metric({
   label,
   value,
@@ -373,6 +369,9 @@ export function Metric({
   tone = "default",
   primary = false,
   spark,
+  icon,
+  sparkKind = "ticks",
+  children,
   sparkLabels,
   sparkFormat,
 }: {
@@ -384,6 +383,9 @@ export function Metric({
   primary?: boolean;
   /** Recent values for the sparkline, oldest first. Two or more. */
   spark?: number[];
+  icon?: ReactNode;
+  sparkKind?: "ticks" | "dots";
+  children?: ReactNode;
   /** What each sparkline point is, for its tooltip: "09:00", "Nov 12". */
   sparkLabels?: readonly string[];
   sparkFormat?: (v: number) => string;
@@ -396,18 +398,25 @@ export function Metric({
       data-primary={primary || undefined}
       data-spark={showSpark || undefined}
     >
-      <p className="monitor-metric-label">{label}</p>
+      <p className="monitor-metric-label">
+        {icon}
+        {label}
+      </p>
       <p className="monitor-metric-value">{value}</p>
       {hint != null && <p className="monitor-metric-hint">{hint}</p>}
       {showSpark && (
         <Sparkline
           values={spark}
-          tone={tone === "default" ? "good" : tone}
+          kind={sparkKind}
+          fluid
+          height={38}
+          tone={tone === "default" ? "info" : tone}
           name={label}
           labels={sparkLabels}
           format={sparkFormat}
         />
       )}
+      {children}
     </div>
   );
 }

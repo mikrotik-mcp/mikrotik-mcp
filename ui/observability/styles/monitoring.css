@@ -1,54 +1,44 @@
-/*
- * Shared page parts for every dashboard page, after the approved "Signal"
- * boards (signal.css). Only tokens from tailwind.css; no new colours.
- */
-
-/* In the components layer, so Tailwind utilities can refine a part where a
-   board asks for it (e.g. a 12px note inside the Live Feed inspector). */
+/* Shared page components. Utilities can refine the layout of a specific view. */
 @layer theme, base, components, utilities;
 
 @layer components {
-  /* ── Glass: the panel and KPI card surface ────────────────────────────────── */
   .glass,
   .monitor-panel,
   .monitor-metric {
-    border-radius: 16px;
-    background: var(--glass);
-    box-shadow:
-      inset 0 0 0 1px var(--line),
-      inset 0 1px 0 rgba(255, 255, 255, 0.04);
-    backdrop-filter: blur(14px);
+    border-radius: var(--panel-radius);
+    background: var(--card);
+    box-shadow: inset 0 0 0 1px var(--line);
   }
 
-  /* ── Page header (the boards' .ph1) ───────────────────────────────────────── */
   .monitor-head {
     position: relative;
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
-    gap: 16px;
+    gap: 12px 16px;
   }
   .monitor-head-main {
     display: flex;
     min-width: 0;
     flex: 1 1 420px;
     flex-direction: column;
-    gap: 6px;
+    gap: 4px;
     line-height: 21px;
+    overflow-wrap: anywhere;
+    position: relative;
   }
   /* The verdict layout: the text column and a graphic beside it. */
   .monitor-head[data-layout="verdict"] {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     align-items: center;
-    gap: 22px;
+    gap: 16px;
   }
   .monitor-head[data-layout="verdict"][data-aside] {
     grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
   }
   .monitor-head[data-layout="verdict"] .monitor-head-main {
-    position: relative;
-    gap: 10px;
+    gap: 6px;
   }
   .monitor-head[data-layout="verdict"] .monitor-head-controls {
     margin-top: 6px;
@@ -63,28 +53,17 @@
     padding-right: 40px;
   }
   .monitor-eyebrow {
-    color: var(--success);
-    font-size: 12px;
+    color: var(--muted-foreground);
+    font-size: 13px;
     font-weight: 500;
-    line-height: 21px;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
+    line-height: 18px;
   }
-  .monitor-title {
-    color: var(--text-emphasis);
-    font-size: 34px;
-    font-weight: 600;
-    line-height: 40px;
-    letter-spacing: -0.025em;
-    text-wrap: balance;
-  }
+  .monitor-title,
   .monitor-verdict {
-    color: var(--text-emphasis);
-    font-size: 40px;
-    font-weight: 600;
-    line-height: 46px;
-    letter-spacing: -0.03em;
-    text-wrap: balance;
+    color: var(--foreground);
+    font: var(--page-title);
+    letter-spacing: -0.015em;
+    text-wrap: pretty;
   }
   /* Inside a title or verdict: <em> is a failure, .s healthy, .w strain. */
   :is(.monitor-title, .monitor-verdict) em {
@@ -114,9 +93,9 @@
   }
   .monitor-lead {
     max-width: 680px;
-    color: var(--text-secondary);
-    font-size: 15px;
-    line-height: 23px;
+    color: var(--muted-foreground);
+    font-size: 14px;
+    line-height: 21px;
     text-wrap: pretty;
   }
   .monitor-lead code,
@@ -129,8 +108,10 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
+    max-width: 100%;
+    min-width: 0;
   }
-  /* Help sits in the header's top-right corner, outside the flow, so it never
+  /* Help sits in the title column's top-right corner, outside the flow, so it never
      pushes the board's layout around. */
   .monitor-head .monitor-icon-btn {
     position: absolute;
@@ -142,7 +123,7 @@
     width: 32px;
     height: 32px;
     place-items: center;
-    border-radius: 9px;
+    border-radius: var(--control-radius);
     color: var(--muted-foreground);
     transition:
       color 150ms ease,
@@ -162,22 +143,21 @@
     height: 16px;
   }
 
-  /* ── Buttons (the boards' .btn: glass; primary teal, ghost, danger; sm) ──── */
   .monitor-btn {
     display: inline-flex;
-    height: 34px;
+    height: 32px;
     flex: none;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: 6px;
     border: 0;
-    border-radius: 10px;
-    background: var(--glass-2);
+    border-radius: var(--control-radius);
+    background: var(--card);
     box-shadow: inset 0 0 0 1px var(--line-2);
-    padding: 0 14px;
+    padding: 0 12px;
     color: var(--foreground);
-    font-family: inherit;
-    font-size: 13px;
+    font-family: var(--font-ui);
+    font-size: 12.5px;
     font-weight: 500;
     line-height: 1;
     white-space: nowrap;
@@ -187,30 +167,24 @@
       box-shadow 150ms ease,
       color 150ms ease,
       opacity 150ms ease;
+    max-width: 100%;
   }
   .monitor-btn:hover {
     background: var(--glass-3);
   }
   .monitor-btn[data-size="sm"] {
     height: 28px;
-    border-radius: 8px;
+    border-radius: var(--control-radius);
     padding: 0 10px;
     font-size: 12px;
   }
-  /* `inverse` is the older name for the one solid action; both are teal now. */
   .monitor-btn:is([data-variant="primary"], [data-variant="inverse"]) {
-    background: var(--sig);
-    box-shadow:
-      0 0 0 1px var(--sig),
-      0 6px 20px var(--sig-soft);
-    color: var(--on-sig);
-    font-weight: 600;
+    background: var(--action);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18);
+    color: var(--on-action);
   }
   .monitor-btn:is([data-variant="primary"], [data-variant="inverse"]):hover {
-    background: var(--sig);
-    box-shadow:
-      0 0 0 1px var(--sig),
-      0 8px 28px var(--sig-soft);
+    background: color-mix(in srgb, var(--action) 90%, black);
   }
   .monitor-btn[data-variant="ghost"] {
     background: transparent;
@@ -246,42 +220,49 @@
   /* ── KPI cards (the boards' .kpis / .kpi) ─────────────────────────────────── */
   .monitor-strip {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(var(--strip-min, 180px), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--strip-min, 180px)), 1fr));
     gap: 12px;
     line-height: 21px;
+    min-width: 0;
   }
   .monitor-metric {
     position: relative;
     display: flex;
     min-width: 0;
     flex-direction: column;
-    gap: 3px;
-    overflow: hidden;
-    padding: 14px 16px;
+    gap: 4px;
+    padding: 16px 20px;
+    border-radius: 16px;
+    overflow-wrap: anywhere;
+    container-type: inline-size;
   }
   .monitor-metric-label,
   .monitor-metric-hint {
-    overflow: hidden;
     color: var(--muted-foreground);
-    font-size: 12px;
-    line-height: 21px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    font-size: 14px;
+    line-height: 20px;
   }
-  /* A sparkline sits bottom-right; keep the hint clear of it. */
-  .monitor-metric[data-spark] .monitor-metric-hint {
-    padding-right: 72px;
+  .monitor-metric-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .monitor-metric-label svg {
+    width: 16px;
+    height: 16px;
+    flex: none;
+  }
+  .monitor-metric-hint {
+    font-size: 13px;
   }
   .monitor-metric-value {
-    overflow: hidden;
-    color: var(--text-emphasis);
-    font-size: 28px;
+    margin-top: 6px;
+    color: var(--foreground);
+    font-size: clamp(24px, 18cqi, 38px);
     font-weight: 600;
-    line-height: 34px;
-    letter-spacing: -0.02em;
+    line-height: 1.12;
+    letter-spacing: -0.03em;
     font-variant-numeric: tabular-nums;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .monitor-metric-value small {
     margin-left: 2px;
@@ -302,29 +283,15 @@
   .monitor-metric[data-tone="brand"] .monitor-metric-value {
     color: var(--brand);
   }
-  /* A glowing bar along the top marks a card that needs attention. */
-  .monitor-metric[data-tone="warn"]::after,
-  .monitor-metric[data-tone="bad"]::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    right: 0;
-    left: 0;
-    height: 2px;
-    background: var(--warning);
-  }
-  .monitor-metric[data-tone="bad"]::after {
-    background: var(--destructive);
-    box-shadow: 0 0 12px var(--destructive);
+  .monitor-metric[data-spark] .monitor-metric-hint {
+    padding-bottom: 8px;
   }
   .monitor-metric .monitor-spark {
-    position: absolute;
-    right: 12px;
-    bottom: 12px;
-    opacity: 0.9;
+    margin-top: auto;
+    width: 100%;
+    height: 38px;
   }
 
-  /* ── Panels ────────────────────────────────────────────────────────────────── */
   .monitor-panel {
     display: flex;
     min-width: 0;
@@ -333,47 +300,47 @@
     line-height: 21px;
   }
   .monitor-panel[data-tone="warn"] {
-    box-shadow:
-      inset 0 0 0 1px color-mix(in srgb, var(--warning) 40%, transparent),
-      inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warning) 40%, transparent);
   }
   .monitor-panel[data-tone="bad"] {
-    box-shadow:
-      inset 0 0 0 1px color-mix(in srgb, var(--destructive) 45%, transparent),
-      inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--destructive) 45%, transparent);
   }
   .monitor-panel-head {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px 12px;
-    padding: 14px 18px 10px;
+    padding: 16px 20px 12px;
   }
   .monitor-panel-head > .min-w-0 {
     flex: 1 1 220px;
+    overflow-wrap: anywhere;
   }
   .monitor-panel-title {
     color: var(--foreground);
-    font-size: 14px;
-    font-weight: 600;
-    line-height: 20px;
+    font-size: 17px;
+    font-weight: 500;
+    line-height: 22px;
+    letter-spacing: -0.015em;
   }
   .monitor-panel-desc {
-    margin-top: 1px;
+    margin-top: 4px;
     color: var(--muted-foreground);
-    font-size: 12px;
-    line-height: 17px;
+    font-size: 13px;
+    line-height: 18px;
   }
   .monitor-panel-extra {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px 12px;
+    min-width: 0;
+    max-width: 100%;
   }
   .monitor-panel-body {
     min-width: 0;
     flex: 1;
-    padding: 0 18px 16px;
+    padding: 0 20px 16px;
   }
   .monitor-panel-flush {
     min-width: 0;
@@ -403,16 +370,16 @@
     align-items: center;
     gap: 12px;
     border-top: 1px solid var(--line);
-    padding: 0 18px;
+    padding: 0 20px;
+    font-variant-numeric: tabular-nums;
   }
   .monitor-thead {
-    min-height: 34px;
+    min-height: 38px;
     color: var(--text-faint);
-    font-size: 11px;
-    font-weight: 400;
+    font-size: 12px;
+    font-weight: 500;
     line-height: 21px;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    background: var(--muted);
   }
   .monitor-row {
     width: 100%;
@@ -426,6 +393,7 @@
   }
   /* The row's main cell: the router, tool or name the row is about. */
   .monitor-row .p {
+    font-size: 14px;
     color: var(--foreground);
     font-weight: 500;
   }
@@ -441,8 +409,8 @@
     outline-offset: -2px;
   }
   .monitor-row[data-selected] {
-    background: linear-gradient(90deg, var(--sig-soft), transparent 70%);
-    box-shadow: inset 2px 0 0 var(--sig);
+    background: var(--acc-soft);
+    box-shadow: inset 2px 0 0 var(--brand);
   }
   .monitor-row[data-failed],
   .monitor-row[data-selected][data-failed] {
@@ -454,7 +422,7 @@
     align-items: center;
     gap: 8px 10px;
     border-top: 1px solid var(--line);
-    padding: 10px 18px;
+    padding: 12px 20px;
     color: var(--muted-foreground);
     font-size: 12px;
   }
@@ -462,15 +430,15 @@
   /* A horizontal share bar (the boards' .bar). */
   .monitor-bar {
     display: block;
-    height: 4px;
+    height: 5px;
     overflow: hidden;
-    border-radius: 9px;
+    border-radius: 2px;
     background: var(--line);
   }
   .monitor-bar > span {
     display: block;
     height: 100%;
-    border-radius: 9px;
+    border-radius: 2px;
     background: var(--chart-1);
     transition: width 320ms cubic-bezier(0.25, 1, 0.5, 1);
   }
@@ -491,15 +459,15 @@
     flex: none;
     align-items: center;
     gap: 6px;
-    border-radius: 9999px;
-    background: var(--glass-2);
-    box-shadow: inset 0 0 0 1px var(--line);
-    padding: 0 9px;
+    border-radius: var(--pill-radius);
+    background: var(--secondary);
+    padding: 0 6px;
     color: var(--text-secondary);
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 500;
     line-height: 21px;
     white-space: nowrap;
+    font-family: var(--font-ui);
   }
   .monitor-badge[data-tone="good"] {
     background: var(--sig-soft);
@@ -525,31 +493,29 @@
     display: inline-flex;
     height: 20px;
     align-items: center;
-    border-radius: 6px;
-    box-shadow: inset 0 0 0 1px var(--line-2);
-    padding: 0 7px;
+    border-radius: var(--pill-radius);
+    padding: 0 6px;
     color: var(--text-secondary);
-    font-family: var(--font-mt);
-    font-size: 10px;
-    font-weight: 400;
-    letter-spacing: 0.04em;
+    font-family: var(--font-ui);
+    font-size: 11px;
+    font-weight: 500;
     white-space: nowrap;
   }
   .monitor-risk[data-risk="read"] {
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--chart-1) 40%, transparent);
     color: var(--chart-1);
+    background: var(--acc-soft);
   }
   .monitor-risk[data-risk="write"] {
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warning) 40%, transparent);
     color: var(--warning);
+    background: var(--warn-soft);
   }
   .monitor-risk[data-risk="idem"] {
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 40%, transparent);
-    color: var(--brand);
+    color: var(--chart-3);
+    background: var(--track-soft);
   }
   .monitor-risk[data-risk="destructive"] {
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--destructive) 45%, transparent);
     color: var(--destructive);
+    background: var(--bad-soft);
   }
   .monitor-risk[data-risk="dangerous"] {
     background: var(--destructive);
@@ -609,20 +575,21 @@
   .monitor-seg {
     display: inline-flex;
     gap: 2px;
-    border-radius: 11px;
-    background: var(--glass);
-    box-shadow: inset 0 0 0 1px var(--line);
-    padding: 3px;
+    border-radius: 8px;
+    background: var(--field-fill);
+    padding: 4px;
+    max-width: 100%;
+    flex-wrap: wrap;
   }
   .monitor-seg-item {
     height: 28px;
     min-width: 36px;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--control-radius);
     background: transparent;
     padding: 0 12px;
     color: var(--muted-foreground);
-    font-family: inherit;
+    font-family: var(--font-ui);
     font-size: 12px;
     font-weight: 500;
     line-height: normal;
@@ -635,8 +602,8 @@
     color: var(--foreground);
   }
   .monitor-seg-item[aria-checked="true"] {
-    background: var(--glass-3);
-    box-shadow: inset 0 0 0 1px var(--line-2);
+    background: var(--card);
+    box-shadow: 0 1px 2px var(--line);
     color: var(--foreground);
   }
   .monitor-seg-item:focus-visible {
@@ -650,11 +617,13 @@
     flex-direction: column;
     align-items: center;
     gap: 6px;
-    padding: 40px 20px;
+    padding: 32px 20px;
     color: var(--muted-foreground);
-    font-size: 13px;
+    font-size: 14px;
     line-height: 21px;
     text-align: center;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .monitor-empty-compact {
     padding: 20px 16px;
@@ -665,12 +634,9 @@
     height: 44px;
     margin-bottom: 6px;
     place-items: center;
-    border-radius: 14px;
-    background: var(--glass-2);
-    box-shadow:
-      inset 0 0 0 1px var(--line-2),
-      0 0 24px var(--sig-soft);
-    color: var(--success);
+    border-radius: 10px;
+    background: var(--field-fill);
+    color: var(--muted-foreground);
   }
   .monitor-empty-compact .monitor-empty-icon {
     width: 36px;
@@ -763,11 +729,11 @@
     align-items: center;
   }
   .monitor-select select {
-    height: 34px;
+    height: 38px;
     appearance: none;
     border: 0;
-    border-radius: 10px;
-    background: var(--glass);
+    border-radius: 8px;
+    background: var(--field-fill);
     box-shadow: inset 0 0 0 1px var(--line-2);
     padding: 0 34px 0 12px;
     color: var(--text-secondary);
@@ -791,12 +757,12 @@
   }
   .monitor-field:not(.kit-input) {
     display: flex;
-    height: 36px;
+    height: 38px;
     min-width: 0;
     align-items: center;
     gap: 8px;
-    border-radius: 10px;
-    background: var(--glass);
+    border-radius: 8px;
+    background: var(--field-fill);
     box-shadow: inset 0 0 0 1px var(--line-2);
     padding: 0 12px;
     color: var(--muted-foreground);
@@ -855,35 +821,36 @@
   }
   .monitor-tabs {
     display: flex;
-    gap: 22px;
+    gap: 4px;
     border-bottom: 1px solid var(--line);
-    padding: 0 18px;
+    padding: 12px 16px;
   }
   .monitor-tab {
     display: inline-flex;
-    height: 42px;
+    height: 38px;
     align-items: center;
     gap: 6px;
     border: 0;
     background: transparent;
-    box-shadow: inset 0 -2px 0 transparent;
-    padding: 0;
+    padding: 0 12px;
     color: var(--muted-foreground);
     font-family: inherit;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
     white-space: nowrap;
     cursor: pointer;
     transition:
-      color 150ms ease,
-      box-shadow 150ms ease;
+      background-color 150ms,
+      color 150ms;
+    border-radius: var(--control-radius);
   }
   .monitor-tab:hover {
     color: var(--foreground);
+    background: var(--muted);
   }
   .monitor-tab[aria-selected="true"] {
-    box-shadow: inset 0 -2px 0 var(--sig);
     color: var(--foreground);
+    background: var(--surface-3);
   }
   .monitor-tab:focus-visible {
     outline: 2px solid var(--ring);
@@ -893,6 +860,9 @@
     color: var(--text-faint);
     font-size: 11px;
     font-variant-numeric: tabular-nums;
+    background: var(--card);
+    border-radius: var(--pill-radius);
+    padding: 0 4px;
   }
   .monitor-chip {
     display: inline-flex;
@@ -952,13 +922,13 @@
   }
   .monitor-input {
     display: flex;
-    height: 36px;
+    height: 38px;
     min-width: 0;
     align-items: center;
     gap: 8px;
     border: 0;
-    border-radius: 10px;
-    background: var(--glass);
+    border-radius: 8px;
+    background: var(--field-fill);
     box-shadow: inset 0 0 0 1px var(--line-2);
     padding: 0 12px;
     color: var(--foreground);
@@ -966,6 +936,7 @@
     font-size: 13px;
     line-height: 21px;
     outline: none;
+    font-family: var(--font-ui);
   }
   .monitor-input::placeholder {
     color: var(--muted-foreground);
@@ -1033,12 +1004,12 @@
     transition: left 150ms ease;
   }
   .monitor-switch[aria-checked="true"] {
-    background: var(--sig);
+    background: var(--action);
     box-shadow: none;
   }
   .monitor-switch[aria-checked="true"]::after {
     left: 17px;
-    background: var(--on-sig);
+    background: var(--on-action);
   }
   .monitor-switch:disabled {
     cursor: not-allowed;
@@ -1141,7 +1112,7 @@
   .monitor-dialog {
     overflow: hidden;
     border: 0;
-    border-radius: 18px;
+    border-radius: var(--panel-radius);
     background: var(--surface-2);
     box-shadow:
       inset 0 0 0 1px var(--line-2),
@@ -1162,7 +1133,7 @@
     align-items: flex-start;
     gap: 12px;
     border-bottom: 1px solid var(--line);
-    padding: 20px 24px 14px;
+    padding: 20px 24px 16px;
   }
   .monitor-dialog-head h2 {
     color: var(--text-emphasis);
@@ -1190,7 +1161,25 @@
     gap: 8px;
     border-top: 1px solid var(--line);
     background: var(--glass);
-    padding: 14px 24px;
+    padding: 16px 24px;
+  }
+
+  @media (max-width: 540px) {
+    .monitor-dialog-head,
+    .monitor-dialog-body,
+    .monitor-dialog-foot {
+      padding: 16px;
+    }
+    .monitor-dialog-foot .monitor-btn {
+      height: auto;
+      min-height: 32px;
+      padding-block: 6px;
+      white-space: normal;
+      line-height: 1.35;
+    }
+    .monitor-dialog-foot > span:is(.flex-1, .monitor-hint):not(:empty) {
+      min-width: 100%;
+    }
   }
 
   .fb-filter-pill {
@@ -1270,10 +1259,19 @@
 
   /* ── Phones ────────────────────────────────────────────────────────────────── */
   @media (max-width: 899px) {
-    /* The phone boards set long verdict lines at 26/32. */
-    .monitor-verdict {
-      font-size: 26px;
-      line-height: 32px;
+    .monitor-metric {
+      padding: 12px;
+    }
+    .monitor-panel-head {
+      padding: 16px 16px 12px;
+    }
+    .monitor-panel-body:not(.monitor-panel-flush) {
+      padding-inline: 16px;
+    }
+    .monitor-thead,
+    .monitor-row,
+    .monitor-foot {
+      padding-inline: 16px;
     }
     .monitor-head[data-layout="verdict"][data-aside] {
       grid-template-columns: minmax(0, 1fr);

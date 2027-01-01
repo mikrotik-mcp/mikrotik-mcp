@@ -366,7 +366,7 @@ export function TopologyMap({
         <MonitorSearch
           className="topo-search"
           label="Filter the map"
-          placeholder="Filter by name, identity, IP, MAC or board"
+          placeholder="Name, identity, IP, MAC or board"
           value={query}
           onChange={setQuery}
         />

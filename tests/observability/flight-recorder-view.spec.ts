@@ -37,6 +37,16 @@ test("empty capture stays paused and settings require an explicit enable action"
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
       "Raw log messages are not stored",
     );
+    const labels = [...document.querySelectorAll<HTMLLabelElement>('[role="dialog"] label')];
+    const inventory = labels.find((label) => label.textContent?.includes("Record IP"))!;
+    const sampling = labels.find((label) => label.textContent?.includes("Adaptive sampling"))!;
+    const checked = (label: HTMLLabelElement) =>
+      label.querySelector('[role="switch"]')!.getAttribute("aria-checked") === "true";
+    const before = [checked(inventory), checked(sampling)];
+    await act(async () => sampling.click());
+    expect([checked(inventory), checked(sampling)]).toEqual([before[0], !before[1]]);
+    await act(async () => inventory.click());
+    expect([checked(inventory), checked(sampling)]).toEqual([!before[0], !before[1]]);
     expect(postJson).not.toHaveBeenCalled();
   } finally {
     await act(async () => root.unmount());

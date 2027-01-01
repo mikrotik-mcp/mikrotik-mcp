@@ -20,8 +20,7 @@
     flex-basis: 100%;
   }
   .fabric .fabric-search {
-    flex: 1 1 auto;
-    width: auto;
+    flex: 1 1 240px;
   }
 }
 

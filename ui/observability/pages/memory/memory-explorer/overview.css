@@ -34,9 +34,8 @@
   flex-wrap: wrap;
 }
 .ov-head h2 {
-  font-weight: 650;
-  font-size: 26px;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.015em;
+  font: var(--page-title);
 }
 .ov-page h3 {
   font-weight: 600;
@@ -53,7 +52,7 @@
   min-width: 0;
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: var(--panel-radius);
   padding: var(--ov-pad);
 }
 .ov-summary {
@@ -63,27 +62,9 @@
   isolation: isolate;
   overflow: clip;
   align-items: center;
-  background:
-    radial-gradient(
-      ellipse 32% 80% at 68% 63%,
-      color-mix(in srgb, var(--entity-3) 14%, transparent),
-      transparent
-    ),
-    radial-gradient(
-      ellipse 37% 120% at 93% 25%,
-      color-mix(in srgb, var(--success) 14%, transparent),
-      transparent
-    ),
-    var(--card);
+  background: var(--card);
 }
-.ov-summary::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: radial-gradient(circle, var(--line-2) 0.85px, transparent 1px) center/14px 14px;
-  mask-image: linear-gradient(to right, transparent 39%, black 78%);
-}
+
 .ov-chip {
   position: absolute;
   right: 0;
@@ -111,13 +92,13 @@
 }
 .ov-count {
   font-size: 18px;
-  gap: 14px;
+  gap: 12px;
   align-items: baseline;
   color: var(--text-secondary);
   letter-spacing: -0.02em;
 }
 .ov-count strong {
-  font-size: clamp(46px, 6cqi, 66px);
+  font-size: clamp(32px, 6cqi, 38px);
   letter-spacing: -0.055em;
   font-weight: 600;
   line-height: 1.08;
@@ -167,7 +148,7 @@
   color: var(--success);
 }
 .ov-importance {
-  gap: 14px;
+  gap: 12px;
   font-size: 12px;
   color: var(--text-secondary);
   padding-top: 18px;
@@ -211,7 +192,7 @@
 .ov-chart {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
+  gap: 12px;
   padding-top: 16px;
   border-top: 1px solid var(--line);
 }
@@ -460,9 +441,7 @@
     grid-row: 1;
     justify-self: center;
   }
-  .ov-summary::before {
-    mask-image: linear-gradient(black, transparent 60%);
-  }
+
   .ov-count {
     justify-content: center;
   }

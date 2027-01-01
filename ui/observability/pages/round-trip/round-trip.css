@@ -1,12 +1,15 @@
 /* Round-trip lab, after the approved board. Layout only; colours are tokens. */
 
+.rt-page {
+  container: round-trip / inline-size;
+}
 .rt-page,
 .rt-stack {
   display: flex;
   line-height: 21px;
   min-width: 0;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
 }
 .rt-stack {
   margin: 0;
@@ -21,7 +24,7 @@
 
 .rt-conn {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(190px, 1fr) repeat(2, minmax(0, 1fr));
   align-items: end;
   gap: 12px;
 }
@@ -33,9 +36,10 @@
   min-width: 0;
 }
 .rt-hop-grid {
+  padding-block: 12px;
   grid-template-columns:
     28px minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr)
-    96px;
+    max-content;
 }
 .rt-hop-notes {
   display: flex;
@@ -59,7 +63,7 @@
 .rt-result-head {
   display: flex;
   align-items: flex-start;
-  gap: 14px;
+  gap: 12px;
 }
 .rt-verdict {
   color: var(--text-emphasis);
@@ -91,7 +95,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
-  gap: 14px;
+  gap: 12px;
 }
 
 .rt-table {
@@ -120,7 +124,20 @@
   flex-basis: 220px;
 }
 
-@media (max-width: 1099px) {
+@container round-trip (max-width: 1100px) {
+  .rt-hop-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rt-hop-actions {
+    grid-row: 1;
+    grid-column: 2;
+    justify-self: end;
+  }
+  .rt-hop-notes {
+    grid-column: 1 / -1;
+  }
+}
+@container round-trip (max-width: 850px) {
   .rt-conn,
   .rt-conn[data-icmp] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -128,36 +145,21 @@
   .rt-return {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .rt-conn > :nth-child(3),
   .rt-return > :first-child {
     grid-column: 1 / -1;
   }
   .rt-legs {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-@media (max-width: 899px) {
   .rt-page .monitor-head[data-layout="verdict"][data-aside] {
     grid-template-columns: minmax(0, 1fr);
   }
-  /* Each router becomes a small card: number and buttons, then the four selects. */
-  .rt-hop-grid.monitor-thead {
-    display: none;
-  }
-  .rt-hop-grid.monitor-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .rt-hop-grid.monitor-row > :not(:first-child):not(:nth-child(6)):not(.rt-hop-notes) {
-    grid-column: 1 / -1;
-  }
-  .rt-hop-grid.monitor-row > :nth-child(6) {
-    grid-row: 1;
-    grid-column: 2;
-  }
-  .rt-hop-notes {
-    grid-column: 1 / -1;
-  }
 }
-@media (max-width: 599px) {
+@container round-trip (max-width: 540px) {
+  .rt-hop-grid > .monitor-fl {
+    grid-column: 1 / -1;
+  }
   /* The badge moves above the sentence so the sentence keeps the full width. */
   .rt-result-head {
     flex-direction: column-reverse;

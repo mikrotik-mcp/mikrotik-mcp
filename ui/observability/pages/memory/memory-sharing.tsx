@@ -454,7 +454,7 @@ export function MemorySharing({
             maxLength={200}
             value={name}
             onChange={setName}
-            placeholder="Exact entity name, e.g. fleet-policy"
+            placeholder="Exact name, e.g. fleet-policy"
           />
         </label>
         <MonitorButton type="submit" variant="glass">

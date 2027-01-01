@@ -407,7 +407,11 @@ export function DashboardSidebar(props: SidebarProps): ReactNode {
           onClick={() => {
             togglePin(item.id);
             // Removing a shortcut must not strand focus on an unmounted control.
-            document.getElementById(`${instance}-search`)?.focus();
+            const search = document.getElementById(`${instance}-search`);
+            (search?.offsetWidth
+              ? search
+              : document.querySelector<HTMLElement>(".hsearch")
+            )?.focus();
           }}
         >
           <PinOff aria-hidden="true" />
@@ -954,6 +958,35 @@ function MobileDrawer({
 
 // ── header ───────────────────────────────────────────────────────────────────
 
+export function MobileSectionLinks({ view }: { view: ViewId }) {
+  const viewport = useRef<HTMLDivElement>(null);
+  const group = viewGroup(view);
+  useLayoutEffect(() => {
+    const row = viewport.current;
+    const link = row?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!row || !link) return;
+    const left = link.getBoundingClientRect().left - row.getBoundingClientRect().left;
+    if (left < 0 || left + link.offsetWidth > row.clientWidth)
+      row.scrollLeft += left - (row.clientWidth - link.offsetWidth) / 2;
+  }, [view]);
+
+  return (
+    <ScrollArea
+      orientation="horizontal"
+      className="shell-mobile-pages"
+      viewportProps={{ ref: viewport }}
+    >
+      <nav aria-label={group.label}>
+        {group.views.map((id) => (
+          <a key={id} href={`#${id}`} aria-current={id === view ? "page" : undefined}>
+            {VIEWS.find((item) => item.id === id)?.label}
+          </a>
+        ))}
+      </nav>
+    </ScrollArea>
+  );
+}
+
 export function ShellHeader({
   view,
   collapsed,
@@ -1043,7 +1076,13 @@ export function ShellHeader({
           <Search aria-hidden="true" />
         </button>
       ) : (
-        <button type="button" className="hsearch" aria-haspopup="dialog" onClick={onSearch}>
+        <button
+          type="button"
+          className="hsearch"
+          aria-label="Search or jump to a page"
+          aria-haspopup="dialog"
+          onClick={onSearch}
+        >
           <Search aria-hidden="true" />
           <span className="ph">Search or jump to</span>
           <kbd className="kbd2">{shortcutLabel("K")}</kbd>

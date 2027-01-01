@@ -58,7 +58,7 @@ button.drift-card.glass[data-selected] {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 18px;
+  gap: 16px;
   border-radius: 12px;
   padding: 14px 16px;
 }

@@ -25,7 +25,7 @@
 .plan-cols {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  gap: 14px;
+  gap: 12px;
 }
 .plan-cols[data-even] {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

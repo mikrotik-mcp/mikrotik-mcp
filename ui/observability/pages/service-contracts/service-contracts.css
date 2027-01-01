@@ -5,7 +5,7 @@
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: 18px;
+  gap: 16px;
 }
 /* The board's panel title keeps a 220px basis, so controls wrap under it when
    tight. MonitorPanel's flex-1 utility drops that basis; restore it here. */
@@ -86,7 +86,7 @@
   display: grid;
   grid-template-columns: 360px minmax(0, 1fr);
   align-items: start;
-  gap: 14px;
+  gap: 12px;
 }
 
 .sc-contract-row {
@@ -136,7 +136,7 @@
   text-align: right;
 }
 .sc-runs {
-  gap: 14px;
+  gap: 12px;
 }
 
 /* History drawer rows. */
@@ -181,7 +181,7 @@
 }
 @media (max-width: 899px) {
   .sc-page {
-    gap: 14px;
+    gap: 12px;
   }
   .sc-page .monitor-head[data-layout="verdict"][data-aside] {
     grid-template-columns: minmax(0, 1fr);

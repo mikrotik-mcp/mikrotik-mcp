@@ -183,7 +183,7 @@ function SetBaselineDialog({
         </>
       }
     >
-      <div className="drift-dialog flex flex-col gap-4">
+      <div className="monitor-dialog-body drift-dialog flex flex-col gap-4">
         <Field
           label="Baseline snapshot"
           help="Pick a known-good export. Capture one with capture_config_snapshot if the list is empty."
@@ -697,7 +697,7 @@ export function DriftView(): ReactNode {
     : "none";
 
   return (
-    <section className="drift grid content-start gap-[18px]">
+    <section className="drift grid content-start gap-4">
       <PageIntro
         eyebrow="Drift Guard · golden baselines"
         verdict={verdict}

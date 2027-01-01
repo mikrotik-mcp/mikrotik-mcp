@@ -29,7 +29,7 @@ export function Panel({
     <Card className={cn("dashboard-panel gap-0 py-5", className)}>
       {title != null && (
         <CardHeader className="flex flex-row flex-wrap items-center gap-3 px-5 pb-3">
-          <CardTitle className="text-base font-semibold">{title}</CardTitle>
+          <CardTitle className="text-[17px] font-medium">{title}</CardTitle>
           {extra != null && (
             <>
               <span className="flex-1" />
@@ -61,11 +61,21 @@ export function StatCard({
   cls?: string;
 }): ReactNode {
   return (
-    <Card className="dashboard-stat gap-2 px-4 py-4">
-      <p className="text-muted-foreground text-xs tracking-wide uppercase">{k}</p>
-      <div className={cn("text-2xl font-semibold tabular-nums", cls)}>
+    <Card className="dashboard-stat min-w-0 gap-2 rounded-2xl px-5 py-4">
+      <p className="text-muted-foreground text-sm">{k}</p>
+      <div
+        className={cn(
+          "text-[clamp(24px,3vw,38px)] leading-tight font-semibold tracking-tight wrap-anywhere tabular-nums",
+          cls,
+        )}
+      >
         {v}
-        {sub != null && <small className="text-muted-foreground ml-1 text-sm"> {sub}</small>}
+        {sub != null && (
+          <small className="text-muted-foreground mt-1 block text-sm font-normal tracking-normal">
+            {" "}
+            {sub}
+          </small>
+        )}
       </div>
     </Card>
   );
@@ -85,7 +95,7 @@ export function HBars({
           <span className="text-muted-foreground truncate text-xs" title={r.label}>
             {r.label}
           </span>
-          <div className="bg-muted h-2 overflow-hidden rounded-full">
+          <div className="bg-border h-[5px] overflow-hidden rounded-xs">
             <div
               className={cn("h-full rounded-full", !r.color && "bg-brand")}
               // Width is data-driven, so it can't be a utility class.

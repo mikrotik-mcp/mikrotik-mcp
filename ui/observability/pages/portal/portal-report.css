@@ -24,7 +24,7 @@
 .portal-report-header {
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: 12px;
   padding: 8px 0 2px;
 }
 .portal-report-heading-group,

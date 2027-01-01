@@ -5,7 +5,7 @@
 .fr-wrap {
   display: grid;
   grid-template-columns: minmax(0, 2.25fr) minmax(270px, 1fr);
-  gap: 14px;
+  gap: 12px;
   font-variant-numeric: tabular-nums;
 }
 .fr-main,
@@ -13,18 +13,11 @@
 .fr-bookmarks {
   min-width: 0;
   background: var(--surface-2);
-  border: 1px solid var(--line-2);
-  border-radius: 17px;
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
 }
 .fr-main {
-  padding: 18px 22px;
-  background:
-    radial-gradient(
-      ellipse at 2% 68%,
-      color-mix(in srgb, var(--success) 8%, transparent),
-      transparent 52%
-    ),
-    linear-gradient(130deg, var(--surface-2), var(--background));
+  padding: 16px 20px;
 }
 .fr-heading,
 .fr-heading h2,
@@ -43,10 +36,10 @@
 }
 .fr-heading h2,
 .fr-latency h3 {
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-weight: 500;
+  letter-spacing: -0.015em;
   color: var(--foreground);
-  font-size: 16px;
+  font-size: 17px;
 }
 .fr-heading h2 svg,
 .fr-latency h3 svg {
@@ -67,11 +60,6 @@
   max-width: 192px;
   width: 100%;
   aspect-ratio: 1;
-  background: radial-gradient(
-    circle,
-    color-mix(in srgb, var(--success) 10%, transparent),
-    transparent 68%
-  );
   container: dial/inline-size;
 }
 .fr-dial svg {
@@ -108,11 +96,11 @@
   color: var(--text-secondary);
 }
 .fr-readings dd {
-  font-size: clamp(20px, 2.4cqw, 30px);
-  letter-spacing: -0.045em;
-  font-weight: 570;
+  font-size: clamp(20px, 2.8cqw, 38px);
+  letter-spacing: -0.03em;
+  font-weight: 600;
   line-height: 1.2;
-  margin-top: 3px;
+  margin-top: 4px;
   white-space: nowrap;
 }
 .fr-readings dl div:nth-child(2) dd {
@@ -125,7 +113,7 @@
   flex-wrap: wrap;
   row-gap: 2px;
   font-size: 11px;
-  gap: 14px;
+  gap: 12px;
 }
 .fr-legend span:before {
   content: "";
@@ -151,8 +139,7 @@
   display: flex;
   background:
     linear-gradient(transparent 65%, var(--line-2) 65% 66%, transparent 66%),
-    repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 8.33333%),
-    radial-gradient(circle, var(--line-2) 0.7px, transparent 0.9px) 0 0 / 6px 6px;
+    repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 8.33333%);
 }
 .fr-bin {
   flex: 1;
@@ -321,7 +308,7 @@
 .fr-report {
   padding: 20px 24px;
   display: grid;
-  gap: 18px;
+  gap: 16px;
   grid-template-columns: minmax(0, 1fr);
   font-variant-numeric: tabular-nums;
 }

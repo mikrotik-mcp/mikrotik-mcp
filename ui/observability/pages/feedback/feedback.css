@@ -17,18 +17,16 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 16px;
-  padding: 4px 0 8px;
+  padding: 0;
 }
 .feedback-heading h1 {
   margin: 0;
-  font-size: clamp(30px, 3vw, 44px);
-  line-height: 1.08;
-  letter-spacing: -0.04em;
-  font-weight: 550;
+  letter-spacing: -0.015em;
   color: var(--text-emphasis);
+  font: var(--page-title);
 }
 .feedback-heading p {
-  margin: 8px 0 0;
+  margin: 4px 0 0;
   font-size: 14px;
   color: var(--text-secondary);
 }
@@ -39,15 +37,9 @@
 .fb-stats {
   display: grid;
   grid-template-columns: 1fr 1.16fr 1fr;
-  background:
-    radial-gradient(
-      ellipse 29% 160% at 1% 85%,
-      color-mix(in srgb, var(--success) 10%, transparent),
-      transparent
-    ),
-    var(--glass);
-  border: 1px solid var(--line-2);
-  border-radius: 18px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
   color: var(--text-secondary);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
@@ -514,10 +506,15 @@
 }
 .fb-board {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-  min-width: 1100px;
+  grid-template-columns: repeat(4, minmax(226px, 1fr));
+  gap: 6px;
+  min-width: min(100%, 1100px);
   padding: 1px 1px 12px;
+}
+@media (max-width: 560px) {
+  .fb-board {
+    grid-template-columns: repeat(4, 272px);
+  }
 }
 .fb-lane {
   --stage: var(--muted-foreground);
@@ -526,9 +523,8 @@
   flex-direction: column;
   min-width: 0;
   position: relative;
-  border: 1px solid var(--line);
-  background: linear-gradient(180deg, var(--wash), transparent 158px), var(--glass);
-  border-radius: 17px;
+  background: var(--muted);
+  border-radius: var(--panel-radius);
   height: clamp(470px, calc(100dvh - 544px), 830px);
 }
 .fb-lane[data-status="open"] {
@@ -556,9 +552,9 @@
   min-width: 0;
 }
 .fb-lane-head {
-  padding: 12px 12px 10px 15px;
-  gap: 9px;
-  min-height: 56px;
+  padding: 8px 12px;
+  gap: 6px;
+  min-height: 44px;
 }
 .fb-stage-icon {
   color: var(--stage);
@@ -566,20 +562,22 @@
   height: 18px;
 }
 .fb-lane-head strong {
-  font-size: 14px;
+  font-size: 13px;
   letter-spacing: -0.02em;
   color: var(--text-emphasis);
+  font-weight: 600;
 }
 .fb-count {
   margin-inline-end: auto;
   display: inline-grid;
   place-items: center;
   min-width: 21px;
-  padding: 3px 6px;
-  border-radius: 7px;
-  background: var(--wash);
-  color: var(--stage);
-  font: 600 11px/1.35 var(--font-mt);
+  padding: 2px 6px;
+  border-radius: var(--control-radius);
+  background: var(--card);
+  color: var(--text-secondary);
+  font: 500 11px/14px var(--font-ui);
+  border: 1px solid var(--line);
 }
 .fb-sightings {
   font: 11px var(--font-mt);
@@ -624,11 +622,10 @@
   gap: 6px;
   text-align: center;
   font-size: 12px;
-  margin: 0 10px 10px;
-  padding: 14px;
+  margin: 0 6px 6px;
+  padding: 12px;
   border: 1px dashed var(--line-2);
-  background: radial-gradient(var(--line) 0.8px, transparent 1px) center / 12px 12px;
-  border-radius: 12px;
+  border-radius: 10px;
   color: var(--muted-foreground);
 }
 .fb-vacant strong {
@@ -653,8 +650,8 @@
 .fb-lane-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  padding: 3px 10px 12px;
-  gap: 11px;
+  padding: 0 6px 6px;
+  gap: 6px;
   position: relative;
 }
 .fb-card-slot {
@@ -664,14 +661,13 @@
   --impact: var(--muted-foreground);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   height: 100%;
   min-width: 0;
   border: 1px solid var(--line);
-  border-radius: 13px;
-  padding: 13px 13px 8px;
+  border-radius: 10px;
+  padding: 12px;
   background: var(--surface-2);
-  box-shadow: 0 3px 9px var(--overlay-03);
   cursor: grab;
   user-select: none;
 }
@@ -691,8 +687,8 @@
   border-color: color-mix(in srgb, var(--stage) 43%, var(--line));
 }
 .fb-card[data-selected] {
-  border-color: var(--sig);
-  background: linear-gradient(var(--sig-fill), var(--sig-fill)), var(--surface-2);
+  border-color: var(--brand);
+  background: var(--acc-soft);
 }
 .fb-card[data-dragging] {
   opacity: 0.48;
@@ -734,9 +730,10 @@
   overflow-wrap: anywhere;
 }
 .fb-card button.text-left > strong {
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.45;
   letter-spacing: -0.012em;
+  font-weight: 500;
 }
 .fb-card button.text-left:hover > strong {
   color: var(--success);
@@ -805,7 +802,7 @@
 }
 .fb-card footer {
   margin-top: auto;
-  padding-top: 7px;
+  padding-top: 8px;
   border-top: 1px solid var(--line);
   font-size: 11px;
   color: var(--muted-foreground);

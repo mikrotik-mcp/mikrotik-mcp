@@ -139,7 +139,7 @@
 .rsc-facts {
   margin-top: auto;
   display: flex;
-  gap: 18px;
+  gap: 16px;
   flex-wrap: wrap;
 }
 .rsc-facts dt,
@@ -224,7 +224,7 @@
 .rsc-revisions {
   display: grid;
   grid-template-columns: minmax(155px, 26%) minmax(0, 1fr);
-  gap: 14px;
+  gap: 12px;
   min-height: 32vh;
 }
 .rsc-revisions nav {
@@ -526,7 +526,7 @@
 }
 .rsc-transfer {
   display: grid;
-  gap: 14px;
+  gap: 12px;
   padding: 20px;
 }
 .rsc-transfer-picks {

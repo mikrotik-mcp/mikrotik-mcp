@@ -21,13 +21,13 @@
 .explain-cols {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  gap: 14px;
+  gap: 12px;
 }
 .explain-col {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
 /* The board's .phd .tt basis, so a wide "extra" (the topology legend) wraps

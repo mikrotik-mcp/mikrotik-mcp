@@ -321,7 +321,7 @@ export function SimulatorView(): ReactNode {
 
   const packet = (
     <MonitorPanel title="Packet">
-      <div className="flex min-w-0 flex-col gap-[14px]">
+      <div className="flex min-w-0 flex-col gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           {PRESETS.map((p) => (
             <MonitorButton
@@ -419,7 +419,7 @@ export function SimulatorView(): ReactNode {
 
       <div className="sim-split">
         {packet}
-        <div className="sim-col gap-[14px]">
+        <div className="sim-col gap-3">
           {verdict}
           {showCoverage && (
             <MonitorNote tone="warn" icon={<TriangleAlert aria-hidden="true" />}>

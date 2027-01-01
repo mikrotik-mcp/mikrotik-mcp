@@ -3,7 +3,7 @@
   display: grid;
   min-width: 0;
   align-content: start;
-  gap: 18px;
+  gap: 16px;
 }
 /* The board keeps the verdict on one line: the right column is only as wide
    as the router picker and the snapshot pill. */
@@ -73,7 +73,7 @@
 .um-third-grid {
   display: grid;
   min-width: 0;
-  gap: 14px;
+  gap: 12px;
 }
 .um-main-grid {
   grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);

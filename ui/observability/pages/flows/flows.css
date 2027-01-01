@@ -5,7 +5,7 @@
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: 18px;
+  gap: 16px;
 }
 /* The board's panel title keeps a 220px basis, so controls wrap under it when
    tight. MonitorPanel's flex-1 utility drops that basis; restore it here. */
@@ -56,13 +56,13 @@
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   align-items: start;
-  gap: 14px;
+  gap: 12px;
 }
 .flows-side {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 .flows-talker-grid {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 70px 44px 26px;
@@ -76,7 +76,7 @@
 .flows-protocols {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 16px;
 }
 .flows-protocols > svg {
   flex: none;
@@ -138,7 +138,7 @@
 }
 @media (max-width: 899px) {
   .flows-page {
-    gap: 14px;
+    gap: 12px;
   }
   .flows-page .monitor-head[data-layout="verdict"][data-aside] {
     grid-template-columns: minmax(0, 1fr);

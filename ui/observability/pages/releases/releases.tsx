@@ -211,7 +211,7 @@ export function ReleasesView(): ReactNode {
   };
 
   return (
-    <div className="releases-page flex min-w-0 flex-col gap-[18px]">
+    <div className="releases-page flex min-w-0 flex-col gap-4">
       <PageIntro
         eyebrow="Running version"
         verdict={

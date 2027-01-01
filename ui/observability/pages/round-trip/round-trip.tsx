@@ -236,20 +236,12 @@ export function RoundTripView(): ReactNode {
     const steps = form[direction];
     return (
       <div className="rt-hops">
-        <div className="monitor-thead rt-hop-grid" aria-hidden="true">
-          <span>#</span>
-          <span>Router</span>
-          <span>Saved configuration</span>
-          <span>Entry · where it arrives</span>
-          <span>Exit · where it leaves</span>
-          <span />
-        </div>
         {steps.map((s, i) => {
           const snaps = choices.find((c) => c.device === s.device)?.snapshots ?? [];
           const snapshot = snaps.find((c) => c.id === s.snapshotId);
           const list = interfaces[`${s.device}/${s.snapshotId}`];
           const placeholder = !s.snapshotId
-            ? "Choose a saved configuration first"
+            ? "Choose a capture"
             : !list
               ? "Loading interfaces…"
               : "Select an interface";
@@ -293,55 +285,69 @@ export function RoundTripView(): ReactNode {
               aria-label={`${direction === "forward" ? "Outbound" : "Return"} router ${n}`}
             >
               <span className="monitor-chip justify-self-start">{n}</span>
-              <FormSelect
-                mono
-                label={`Router ${n}`}
-                placeholder="Select a router"
-                disabled={busy}
-                value={s.device}
-                options={choices.map((c) => ({ value: c.device, label: c.device }))}
-                onChange={(device) =>
-                  stepChange(direction, s.key, {
-                    device,
-                    snapshotId: "",
-                    ingress: "",
-                    egress: "",
-                  })
-                }
-              />
-              <FormSelect
-                label={`Saved configuration for router ${n}`}
-                placeholder={snaps.length ? "Select a capture date" : "No saved configurations"}
-                disabled={busy || !s.device}
-                value={s.snapshotId}
-                options={snaps.map((c) => ({
-                  value: c.id,
-                  label: `${c.label || "Configuration"} · ${when(c.ts)}`,
-                }))}
-                onChange={(snapshotId) => {
-                  stepChange(direction, s.key, { snapshotId, ingress: "", egress: "" });
-                  void loadInterfaces(s.device, snapshotId);
-                }}
-              />
-              <FormSelect
-                mono
-                label={`Entry interface for router ${n}`}
-                placeholder={placeholder}
-                disabled={busy || !list?.values.length}
-                value={s.ingress}
-                options={opts}
-                onChange={(ingress) => stepChange(direction, s.key, { ingress })}
-              />
-              <FormSelect
-                mono
-                label={`Exit interface for router ${n}`}
-                placeholder={placeholder}
-                disabled={busy || !list?.values.length}
-                value={s.egress}
-                options={opts}
-                onChange={(egress) => stepChange(direction, s.key, { egress })}
-              />
-              <span className="flex gap-0.5">
+              <FormField label="Router" group>
+                <FormSelect
+                  mono
+                  label={`Router ${n}`}
+                  placeholder="Select a router"
+                  disabled={busy}
+                  value={s.device}
+                  options={choices.map((c) => ({ value: c.device, label: c.device }))}
+                  onChange={(device) =>
+                    stepChange(direction, s.key, {
+                      device,
+                      snapshotId: "",
+                      ingress: "",
+                      egress: "",
+                    })
+                  }
+                />
+              </FormField>
+              <FormField label="Saved configuration" group>
+                <FormSelect
+                  label={`Saved configuration for router ${n}`}
+                  placeholder={
+                    !s.device
+                      ? "Select a router first"
+                      : snaps.length
+                        ? "Select a capture date"
+                        : "No saved configurations"
+                  }
+                  disabled={busy || !s.device}
+                  value={s.snapshotId}
+                  options={snaps.map((c) => ({
+                    value: c.id,
+                    label: `${c.label || "Configuration"} · ${when(c.ts)}`,
+                  }))}
+                  onChange={(snapshotId) => {
+                    stepChange(direction, s.key, { snapshotId, ingress: "", egress: "" });
+                    void loadInterfaces(s.device, snapshotId);
+                  }}
+                />
+              </FormField>
+              <FormField label="Entry · where it arrives" group>
+                <FormSelect
+                  mono
+                  label={`Entry interface for router ${n}`}
+                  placeholder={placeholder}
+                  disabled={busy || !list?.values.length}
+                  value={s.ingress}
+                  options={opts}
+                  onChange={(ingress) => stepChange(direction, s.key, { ingress })}
+                />
+              </FormField>
+              <FormField label="Exit · where it leaves" group>
+                <FormSelect
+                  mono
+                  label={`Exit interface for router ${n}`}
+                  placeholder={placeholder}
+                  disabled={busy || !list?.values.length}
+                  value={s.egress}
+                  options={opts}
+                  onChange={(egress) => stepChange(direction, s.key, { egress })}
+                />
+              </FormField>
+              <span className="rt-hop-actions flex gap-0.5">
                 <MonitorButton
                   size="sm"
                   variant="ghost"

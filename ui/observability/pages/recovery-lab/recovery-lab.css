@@ -14,7 +14,7 @@
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr);
   align-items: start;
-  gap: 14px;
+  gap: 12px;
 }
 .lab-runs {
   display: flex;
@@ -58,7 +58,7 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 .lab-ticket .monitor-eyebrow {
   margin: 1px 0 4px;

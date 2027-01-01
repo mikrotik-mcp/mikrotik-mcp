@@ -47,7 +47,7 @@
 .bw-link-foot {
   justify-content: space-between;
   padding: 16px 22px;
-  gap: 14px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 .bw-link-head > div:first-child {
@@ -443,7 +443,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
   align-items: start;
-  gap: 18px;
+  gap: 16px;
 }
 .bw-latest {
   color: var(--text-emphasis);

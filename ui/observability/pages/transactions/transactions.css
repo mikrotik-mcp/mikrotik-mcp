@@ -59,7 +59,7 @@
 .txn-foot {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 18px;
+  gap: 16px;
   padding: 0 18px 16px;
 }
 .txn-assert {

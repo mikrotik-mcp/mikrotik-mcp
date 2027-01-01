@@ -1066,7 +1066,7 @@ function Workspace({ choice }: { choice: RouterChoice }) {
               title="Check a slow connection"
               description="Looks at the router, DNS, Wi-Fi and a few small probes. Nothing is changed."
             >
-              <div className="home-form home-check-form">
+              <div className="home-form">
                 <Field label="Device" className="home-field">
                   <Select
                     label="Device"

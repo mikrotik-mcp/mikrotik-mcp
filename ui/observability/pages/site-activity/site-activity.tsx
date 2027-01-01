@@ -784,7 +784,7 @@ export function SiteActivityView() {
   );
 
   return (
-    <div className="site-activity flex flex-col gap-[18px] pb-12">
+    <div className="site-activity flex flex-col gap-4 pb-12">
       <PageIntro
         eyebrow="Site Activity · DNS answers and flow records"
         verdict={

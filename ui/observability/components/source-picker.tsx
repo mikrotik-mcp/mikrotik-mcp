@@ -226,10 +226,12 @@ export function SourcePicker({
             </>
           }
         >
-          {pending.profile.startsWith("custom:")
-            ? `This sends ${scope === "both" ? "memories and tool descriptions" : memory ? "memories" : "tool descriptions"} and related searches to this provider and may incur charges. `
-            : "Processing for this selection will run locally. "}
-          Changing models can rebuild the selected indexes.
+          <p className="monitor-dialog-body">
+            {pending.profile.startsWith("custom:")
+              ? `This sends ${scope === "both" ? "memories and tool descriptions" : memory ? "memories" : "tool descriptions"} and related searches to this provider and may incur charges. `
+              : "Processing for this selection will run locally. "}
+            Changing models can rebuild the selected indexes.
+          </p>
         </MonitorDialog>
       )}
     </div>

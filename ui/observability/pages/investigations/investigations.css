@@ -4,20 +4,20 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
 }
 .inv-grid {
   display: grid;
   min-width: 0;
   grid-template-columns: 290px minmax(0, 1fr);
   align-items: start;
-  gap: 14px;
+  gap: 12px;
 }
 .inv-col {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
 /* Shared text bits (the boards' .mono, .mut, .hint, .eyebrow, .trunc). */
@@ -610,7 +610,7 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   align-items: start;
-  gap: 14px;
+  gap: 12px;
 }
 .inv-picker {
   overflow: hidden;
@@ -696,11 +696,7 @@
 }
 @media (max-width: 639px) {
   .inv-page {
-    gap: 14px;
-  }
-  .inv-page .monitor-title {
-    font-size: 28px;
-    line-height: 34px;
+    gap: 12px;
   }
   .inv-page .monitor-head {
     gap: 8px;

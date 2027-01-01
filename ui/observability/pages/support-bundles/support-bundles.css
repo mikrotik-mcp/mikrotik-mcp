@@ -4,14 +4,14 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
   line-height: 21px;
 }
 
 /* Three-step progress: a bar and a numbered label per step. */
 .sb-steps {
   display: flex;
-  gap: 14px;
+  gap: 12px;
 }
 .sb-step {
   display: flex;
@@ -51,13 +51,13 @@
   min-width: 0;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
   align-items: start;
-  gap: 14px;
+  gap: 12px;
 }
 .sb-col {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 .sb-stack {
   display: flex;

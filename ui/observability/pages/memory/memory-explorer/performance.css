@@ -47,7 +47,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1.55fr) minmax(365px, 1fr);
   margin: 14px 0 20px;
-  gap: 14px;
+  gap: 12px;
 }
 .mp-chart {
   background: var(--surface-2);
@@ -154,7 +154,7 @@
   align-items: center;
   grid-template-columns: minmax(100px, 38%) minmax(0, 1fr);
   flex: 1;
-  gap: 14px;
+  gap: 12px;
   margin-top: 12px;
 }
 .mp-mix .signal-donut {

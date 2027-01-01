@@ -256,6 +256,13 @@
       "source": "heydamir/unslop",
       "sourceType": "github"
     },
+    "unslop-dashboard": {
+      "commit": "dfdefd48ee9116746b7d3be188c71133bb2d510d",
+      "computedHash": "f243bbcc280a32ebc16b2ebf0104f8cd7e1daac04be3ed4e6f2b761e176b0c38",
+      "skillPath": "unslop-dashboard/SKILL.md",
+      "source": "yasirnoori/unslop-dashboard",
+      "sourceType": "github"
+    },
     "web-design-guidelines": {
       "computedHash": "4f68ae07187fb0d1fb78c88b503d089da4cf5a9d9625d1f2e425b1590bf96d92",
       "source": "vercel-labs/agent-skills",

@@ -2,7 +2,7 @@
   container: atlas / inline-size;
   display: grid;
   min-width: 0;
-  gap: 18px;
+  gap: 16px;
   --proxy-accent: var(--sig);
 }
 .atlas-workspace h2,
@@ -54,9 +54,7 @@
 .atlas-summary {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  border: 1px solid var(--line);
-  background: var(--surface-2);
-  border-radius: 14px;
+  gap: 12px;
 }
 .atlas-summary > div,
 .atlas-summary > button {
@@ -66,15 +64,13 @@
   gap: 10px;
   padding: clamp(12px, 1.8cqw, 20px);
   text-align: start;
-}
-.atlas-summary > :not(:first-child) {
-  border-inline-start: 1px solid var(--line);
-}
-.atlas-summary > button {
-  border-radius: 0 14px 14px 0;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow-wrap: anywhere;
 }
 .atlas-summary > button:hover {
-  background: var(--sig-fill);
+  background: var(--muted);
 }
 .atlas-summary svg {
   min-width: 15px;
@@ -101,6 +97,9 @@
 .atlas-summary span,
 .atlas-summary strong {
   display: block;
+  font-size: clamp(20px, 2.4cqw, 32px);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 .atlas-summary strong {
   color: var(--foreground);
@@ -116,17 +115,17 @@
 .atlas-gateway {
   display: grid;
   min-width: 0;
-  gap: 14px;
+  gap: 12px;
 }
 .atlas-traffic-grid {
   display: grid;
-  gap: 14px;
+  gap: 12px;
   grid-template-columns: minmax(0, 1.5fr) minmax(260px, 1fr);
   align-items: stretch;
 }
 .atlas-chart-card,
 .atlas-services {
-  border-radius: 15px;
+  border-radius: var(--panel-radius);
   border: 1px solid var(--line);
   min-width: 0;
   background: var(--surface-2);
@@ -134,27 +133,26 @@
 .atlas-chart-card {
   display: flex;
   flex-direction: column;
-  padding: clamp(15px, 2.4cqw, 26px);
-  background: linear-gradient(126deg, var(--sig-fill), transparent 52%), var(--surface-2);
+  padding: 20px;
 }
 .atlas-chart-card h3,
 .atlas-services h3 {
-  font-weight: 620;
-  font-size: 0.94rem;
+  font-weight: 500;
+  font-size: 17px;
 }
 .atlas-byte-count {
   display: block;
   margin-top: 12px;
-  font-size: clamp(2rem, 4.7cqw, 3.8rem);
+  font-size: clamp(28px, 4.7cqw, 38px);
   line-height: 1.1;
   font-weight: 600;
-  letter-spacing: -0.065em;
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
 }
 .atlas-directions {
   display: flex;
   flex-wrap: wrap;
-  gap: 18px;
+  gap: 16px;
   padding: 14px 0;
 }
 .atlas-directions dt {
@@ -312,20 +310,14 @@
   .atlas-summary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .atlas-summary > :nth-child(3) {
-    border-inline-start: 0;
-  }
-  .atlas-summary > :nth-child(n + 3) {
-    border-top: 1px solid var(--line);
-  }
-  .atlas-summary > button {
-    border-radius: 0 0 14px 0;
-  }
   .atlas-traffic-grid {
     grid-template-columns: 1fr;
   }
 }
 @container atlas (max-width:400px) {
+  .atlas-summary > button svg:last-child {
+    display: none;
+  }
   .atlas-summary > div,
   .atlas-summary > button {
     padding: 10px;

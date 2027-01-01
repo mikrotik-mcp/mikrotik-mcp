@@ -5,7 +5,7 @@
   .me-card {
     display: grid;
     min-width: 0;
-    gap: 14px;
+    gap: 12px;
     align-content: start;
   }
   .me-grid,

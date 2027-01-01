@@ -14,6 +14,7 @@ import {
 import { DetailList, RowDrawer, RowMenu, RowMore } from "../../kit";
 import type { RowAction, Tone as KitTone } from "../../kit";
 import { LoadingState } from "../../components/loading-state";
+import { PageScrollArea } from "../../app/dashboard-scroll";
 import { DevicesGlobe } from "./device-globe";
 import {
   addressOf,
@@ -320,7 +321,7 @@ export function DevicesView({
 
   if (!payload || !list.length)
     return (
-      <section className="dv grid content-start gap-[18px]">
+      <section className="dv grid content-start gap-4">
         {intro}
         {management}
         {!payload ? (
@@ -367,7 +368,7 @@ export function DevicesView({
   const avgMs = avg != null ? msValue(avg) : null;
 
   return (
-    <section className="dv grid content-start gap-[18px]">
+    <section className="dv grid content-start gap-4">
       {intro}
       {management}
       <div className="dv-overview contents">
@@ -494,7 +495,11 @@ export function DevicesView({
           <div ref={rowsRef}>
             {shown.length ? (
               <>
-                <div className="min-w-0 max-sm:hidden">
+                <PageScrollArea
+                  className="min-w-0 max-sm:hidden"
+                  orientation="horizontal"
+                  viewportProps={{ role: "region", "aria-label": "Router table", tabIndex: 0 }}
+                >
                   <div className="monitor-thead dv-cols">
                     <span>Router</span>
                     <span>Address</span>
@@ -588,7 +593,7 @@ export function DevicesView({
                     <span className="flex-1" />
                     <span>Select a router to see its details</span>
                   </div>
-                </div>
+                </PageScrollArea>
                 <div className="dv-cards sm:hidden">
                   {shown.map((d) => (
                     <PhoneRouterRow

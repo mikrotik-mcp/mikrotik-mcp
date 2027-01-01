@@ -1,6 +1,6 @@
 .loom {
   display: grid;
-  gap: 18px;
+  gap: 16px;
   grid-template-columns: minmax(0, 1fr);
 }
 .loom-head {
@@ -8,7 +8,7 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: 12px;
 }
 .loom small {
   font:

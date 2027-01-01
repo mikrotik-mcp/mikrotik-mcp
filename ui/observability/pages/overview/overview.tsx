@@ -1,12 +1,17 @@
-/**
- * Overview, built to the approved "Mon-Overview" board: a verdict header with
- * the router map, four KPIs, calls over time beside the risk mix, then the
- * routers beside the latest calls.
- */
 import { useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import "./overview.css";
-import { ChevronRight, CircleCheck, Filter, List, RefreshCw, Server } from "lucide-react";
+import {
+  Activity,
+  CircleAlert,
+  Timer,
+  ChevronRight,
+  CircleCheck,
+  Filter,
+  List,
+  RefreshCw,
+  Server,
+} from "lucide-react";
 import { num, WINDOWS } from "../../lib/format";
 import { LoadingState } from "../../components/loading-state";
 import { CallsLine, RouterRadar } from "./overview-charts";
@@ -117,9 +122,9 @@ function mb(bytes: number): string {
 }
 
 /** Hover card for a router's CPU or memory bar. */
-function meterCard(what: "CPU" | "Memory", r: Router, pct: number | null | undefined): TipCard {
+function meterCard(what: "CPU" | "Memory", r: Router, pct: number): TipCard {
   const s = r.status;
-  const rows: TipCard["rows"] = [{ label: "Used", value: `${(pct ?? 0).toFixed(1)}%` }];
+  const rows: TipCard["rows"] = [{ label: "Used", value: `${pct.toFixed(1)}%` }];
   if (what === "Memory" && s.freeMemory != null && s.totalMemory)
     rows.push({ label: "Free", value: `${mb(s.freeMemory)} of ${mb(s.totalMemory)}` });
   if (what === "CPU" && s.cpuCount) rows.push({ label: "Cores", value: String(s.cpuCount) });
@@ -129,8 +134,8 @@ function meterCard(what: "CPU" | "Memory", r: Router, pct: number | null | undef
     rows,
     foot: {
       label: ago(s.checkedAt),
-      value: (pct ?? 0) >= 90 ? "over 90%" : (pct ?? 0) >= 70 ? "over 70%" : "normal",
-      tone: (pct ?? 0) >= 70 ? "down" : "up",
+      value: pct >= 90 ? "over 90%" : pct >= 70 ? "over 70%" : "normal",
+      tone: pct >= 70 ? "down" : "up",
     },
   };
 }
@@ -247,9 +252,6 @@ function verdict(
   };
 }
 
-const ROUTERS_GRID = "grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_64px_52px_26px]";
-const CALLS_GRID = "grid-cols-[48px_minmax(0,1fr)_140px_26px]";
-
 export function OverviewView({
   stats,
   windowMs,
@@ -300,6 +302,7 @@ export function OverviewView({
   );
   const series = stats?.series ?? [];
   const bucketMs = series.length ? windowMs / series.length : windowMs / 24;
+  const sparkLabels = series.map((bucket) => hhmm(bucket.t));
   const labelCount = Math.min(7, series.length);
   const labels = Array.from({ length: labelCount }, (_, i) => {
     const b = series[Math.round((i * (series.length - 1)) / Math.max(labelCount - 1, 1))];
@@ -310,40 +313,11 @@ export function OverviewView({
   const latest = feed.slice(0, 5);
 
   return (
-    <section className="overview grid content-start gap-[18px]">
+    <section className="overview grid min-w-0 content-start gap-4">
       <PageIntro
         eyebrow={capital(phrase)}
-        verdict={v?.line ?? `Loading the ${phrase}.`}
+        heading={v?.line ?? `Loading the ${phrase}.`}
         lead={v?.lead}
-        aside={
-          <div className="glass h-[300px] overflow-hidden">
-            <RouterRadar
-              nodes={routers.map((r) => ({
-                name: r.name,
-                tone: routerTone(r),
-                detail: {
-                  state: STATE_LABEL[routerTone(r)],
-                  rows: [
-                    ...(r.status.memUsedPct != null
-                      ? [{ label: "Memory", value: `${Math.round(r.status.memUsedPct)}%` }]
-                      : []),
-                    ...(r.status.cpuLoad != null
-                      ? [{ label: "CPU", value: `${Math.round(r.status.cpuLoad)}%` }]
-                      : []),
-                    ...(r.activity.avgMs
-                      ? [{ label: "Average call", value: formatLatency(r.activity.avgMs) }]
-                      : []),
-                    {
-                      label: `Calls ${phrase}`,
-                      value: num(callsByDevice.get(r.name) ?? r.activity.calls),
-                    },
-                  ],
-                  onOpen: onOpenRouter ? () => onOpenRouter(r.name) : undefined,
-                },
-              }))}
-            />
-          </div>
-        }
         actions={
           <>
             <Segmented
@@ -361,7 +335,11 @@ export function OverviewView({
                 Open failures
               </MonitorButton>
             )}
-            <MonitorButton variant="ghost" icon={<RefreshCw />} onClick={onRefresh}>
+            <MonitorButton
+              variant={stats && stats.errors > 0 ? "ghost" : "primary"}
+              icon={<RefreshCw />}
+              onClick={onRefresh}
+            >
               Refresh
             </MonitorButton>
           </>
@@ -369,21 +347,27 @@ export function OverviewView({
       />
 
       {stats ? (
-        <MetricStrip label="Call metrics" minCell={160} className="overview-kpis">
+        <MetricStrip label="Call metrics" className="overview-kpis">
           <Metric
+            icon={<Activity className="text-chart-1" aria-hidden="true" />}
             label="Calls"
             value={<Ticker value={stats.total} format={(n) => num(Math.round(n))} />}
             hint={`${stats.callsPerMin.toFixed(1)} per minute`}
+            sparkKind="dots"
+            sparkLabels={sparkLabels}
             spark={series.map((b) => b.ok + b.error)}
           />
           <Metric
+            icon={<CircleAlert className="text-destructive" aria-hidden="true" />}
             label="Failed"
             tone={stats.errors > 0 ? "bad" : "default"}
             value={<Ticker value={stats.errors} format={(n) => num(Math.round(n))} />}
             hint={`${(stats.errorRate * 100).toFixed(1)}% of calls`}
+            sparkLabels={sparkLabels}
             spark={stats.errors > 0 ? series.map((b) => b.error) : undefined}
           />
           <Metric
+            icon={<Timer className="text-chart-3" aria-hidden="true" />}
             label="p95 latency"
             value={latency(stats.latency.p95)}
             hint={
@@ -397,6 +381,7 @@ export function OverviewView({
             }
           />
           <Metric
+            icon={<Server className="text-success" aria-hidden="true" />}
             label="Routers online"
             tone={
               offline.length ? "warn" : online > 0 && online === routers.length ? "good" : "default"
@@ -420,7 +405,16 @@ export function OverviewView({
                     ? `${offline.length} offline at the last check`
                     : "All answered the last check"
             }
-          />
+          >
+            {devices && routers.length > 0 && (
+              <div className="overview-availability monitor-bar" aria-hidden="true">
+                <span
+                  data-tone={offline.length ? "warn" : "good"}
+                  style={{ width: `${(online / routers.length) * 100}%` }}
+                />
+              </div>
+            )}
+          </Metric>
         </MetricStrip>
       ) : (
         <LoadingState label="Loading overview metrics" layout="cards" />
@@ -433,7 +427,7 @@ export function OverviewView({
           extra={
             <span className="monitor-legend">
               <span>
-                <i className="bg-sig" />
+                <i className="bg-chart-1" />
                 calls
               </span>
               <span>
@@ -458,9 +452,9 @@ export function OverviewView({
 
         <MonitorPanel title="Risk mix" description="What the calls were allowed to change.">
           {stats ? (
-            <div className="overview-risk flex items-center gap-[18px]">
+            <div className="overview-risk flex h-full items-center gap-4">
               <Donut
-                size={132}
+                size={144}
                 stroke={14}
                 label="Risk mix"
                 center={num(riskTotal)}
@@ -480,7 +474,7 @@ export function OverviewView({
                   label: r,
                 }))}
               />
-              <div className="flex min-w-0 flex-1 flex-col gap-[9px] text-[13px]">
+              <div className="flex min-w-0 flex-1 flex-col gap-3 text-[13px]">
                 {riskShown.map((r) => (
                   <span key={r} className="flex items-center gap-2">
                     <RiskBadge risk={r} />
@@ -514,7 +508,7 @@ export function OverviewView({
         >
           {routers.length ? (
             <>
-              <div className={`monitor-thead ${ROUTERS_GRID}`}>
+              <div className="monitor-thead overview-routers">
                 <span>Router</span>
                 <span>Health</span>
                 <span>Avg</span>
@@ -525,14 +519,21 @@ export function OverviewView({
                 const tone = routerTone(r);
                 const cpu = r.status.cpuLoad;
                 const mem = r.status.memUsedPct;
+                const readings = [
+                  { label: "CPU", pct: cpu },
+                  { label: "Memory", pct: mem },
+                ] as const;
+                const measured = readings.flatMap(({ label, pct }) =>
+                  pct == null ? [] : [{ label, pct }],
+                );
                 const health =
                   tone === "bad"
                     ? r.status.error
                       ? `${r.status.error} · offline`
                       : "Offline"
-                    : cpu == null && mem == null
-                      ? "Not checked yet"
-                      : `CPU ${Math.round(cpu ?? 0)}% · memory ${Math.round(mem ?? 0)}%`;
+                    : measured
+                        .map(({ label, pct }) => `${label} ${Math.round(pct)}%`)
+                        .join(" · ") || "Not checked yet";
                 const avg =
                   tone === "bad" || !r.activity.avgMs ? "—" : formatLatency(r.activity.avgMs);
                 const calls = num(callsByDevice.get(r.name) ?? 0);
@@ -585,49 +586,45 @@ export function OverviewView({
                       role="button"
                       tabIndex={0}
                       aria-label={`${r.name}, ${STATE_LABEL[tone].toLowerCase()}`}
-                      className={`monitor-row ${ROUTERS_GRID}`}
+                      className="monitor-row overview-routers"
                       data-failed={tone === "bad" || undefined}
                       data-selected={openRouter === r.name || undefined}
                       onClick={() => setOpenRouter(r.name)}
                       onKeyDown={onRowKey(() => setOpenRouter(r.name))}
                     >
-                      <span data-col="router" className="flex min-w-0 items-center gap-2.5">
-                        <StatusDot tone={LED_TONE[tone]} />
-                        <span className="p truncate font-mono text-[12px]">{r.name}</span>
-                      </span>
-                      {tone === "bad" ? (
-                        <span data-col="health" className="text-destructive truncate text-[12px]">
-                          {health}
+                      <span data-col="router" className="min-w-0">
+                        <span className="p block truncate font-mono text-xs">{r.name}</span>
+                        <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                          <StatusDot tone={LED_TONE[tone]} />
+                          {STATE_LABEL[tone]}
                         </span>
-                      ) : cpu == null && mem == null ? (
+                      </span>
+                      {tone === "bad" || !measured.length ? (
                         <span
                           data-col="health"
-                          className="text-muted-foreground truncate text-[12px]"
+                          title={health}
+                          className={
+                            tone === "bad"
+                              ? "truncate text-xs text-destructive"
+                              : "truncate text-xs text-muted-foreground"
+                          }
                         >
                           {health}
                         </span>
                       ) : (
                         <span data-col="health" className="monitor-meter kit-tips min-w-0">
-                          <span
-                            className="monitor-bar"
-                            aria-label={`CPU ${cpu ?? 0}%`}
-                            {...tipProps(() => meterCard("CPU", r, cpu))}
-                          >
+                          {measured.map(({ label, pct }) => (
                             <span
-                              data-tone={loadTone(cpu ?? 0)}
-                              style={{ width: `${cpu ?? 0}%` }}
-                            />
-                          </span>
-                          <span
-                            className="monitor-bar"
-                            aria-label={`Memory ${mem ?? 0}%`}
-                            {...tipProps(() => meterCard("Memory", r, mem))}
-                          >
-                            <span
-                              data-tone={loadTone(mem ?? 0)}
-                              style={{ width: `${mem ?? 0}%` }}
-                            />
-                          </span>
+                              key={label}
+                              className="overview-reading"
+                              {...tipProps(() => meterCard(label, r, pct))}
+                            >
+                              {label === "Memory" ? "RAM" : label} {Math.round(pct)}%
+                              <span className="monitor-bar">
+                                <span data-tone={loadTone(pct)} style={{ width: `${pct}%` }} />
+                              </span>
+                            </span>
+                          ))}
                         </span>
                       )}
                       <span data-col="avg" className="truncate font-mono text-[12px]">
@@ -649,96 +646,126 @@ export function OverviewView({
           )}
         </MonitorPanel>
 
-        <MonitorPanel
-          flush
-          title="Latest calls"
-          description="Streaming from the MCP server."
-          extra={
-            <MonitorButton
-              variant="ghost"
-              size="sm"
-              icon={<ChevronRight />}
-              onClick={() => (location.hash = FEED_HASH)}
-            >
-              Live Feed
-            </MonitorButton>
-          }
-        >
-          {latest.length ? (
-            <>
-              <div className={`monitor-thead ${CALLS_GRID}`}>
-                <span>Time</span>
-                <span>Tool</span>
-                <span>Result</span>
-                <span />
-              </div>
-              {latest.map((e) => (
-                <RowMenu
-                  key={e.id}
-                  title={e.tool}
-                  sub={`${hhmm(e.ts)} · ${e.device ?? "no router"} · ${formatLatency(e.durationMs)}`}
-                  onOpen={() => onOpen(e)}
-                  cells={{
-                    time: { value: hhmm(e.ts), kind: "time" },
-                    tool: { value: e.tool, kind: "tool" },
-                    result: {
-                      value: e.isError ? (e.error ?? "Failed") : formatLatency(e.durationMs),
+        {routers.length > 0 && (
+          <MonitorPanel title="Router map" bodyClassName="grid items-center">
+            <RouterRadar
+              nodes={routers.map((r) => ({
+                name: r.name,
+                tone: routerTone(r),
+                detail: {
+                  state: STATE_LABEL[routerTone(r)],
+                  rows: [
+                    ...(r.status.memUsedPct != null
+                      ? [{ label: "Memory", value: `${Math.round(r.status.memUsedPct)}%` }]
+                      : []),
+                    ...(r.status.cpuLoad != null
+                      ? [{ label: "CPU", value: `${Math.round(r.status.cpuLoad)}%` }]
+                      : []),
+                    ...(r.activity.avgMs
+                      ? [{ label: "Average call", value: formatLatency(r.activity.avgMs) }]
+                      : []),
+                    {
+                      label: `Calls ${phrase}`,
+                      value: num(callsByDevice.get(r.name) ?? r.activity.calls),
                     },
-                  }}
-                  copies={[{ label: "Call ID", value: e.id }]}
-                  row={e}
-                  actions={
-                    e.device && onShowCalls
-                      ? [
-                          {
-                            label: `Show calls from ${e.device}`,
-                            icon: <List aria-hidden="true" />,
-                            onSelect: () => onShowCalls({ device: e.device! }),
-                          },
-                        ]
-                      : undefined
-                  }
-                >
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`${e.tool}, ${e.isError ? "failed" : "ok"}, ${hhmm(e.ts)}`}
-                    className={`monitor-row ${CALLS_GRID}`}
-                    data-failed={e.isError || undefined}
-                    onClick={() => onOpen(e)}
-                    onKeyDown={onRowKey(() => onOpen(e))}
-                  >
-                    <span
-                      data-col="time"
-                      className="text-muted-foreground truncate font-mono text-[12px]"
-                    >
-                      {hhmm(e.ts)}
-                    </span>
-                    <span data-col="tool" className="p truncate font-mono text-[12px]">
-                      {e.tool}
-                    </span>
-                    {e.isError ? (
-                      <span data-col="result" className="text-destructive truncate">
-                        {e.error ?? "Failed"}
-                      </span>
-                    ) : (
-                      <span data-col="result" className="flex min-w-0 items-center gap-1.5">
-                        <StatusDot tone="good" />
-                        {formatLatency(e.durationMs)}
-                      </span>
-                    )}
-                    <RowMore />
-                  </div>
-                </RowMenu>
-              ))}
-            </>
-          ) : (
-            <MonitorEmpty compact icon={<CircleCheck />} title="No calls yet">
-              Calls show up here as they happen.
-            </MonitorEmpty>
-          )}
-        </MonitorPanel>
+                  ],
+                  onOpen: onOpenRouter ? () => onOpenRouter(r.name) : undefined,
+                },
+              }))}
+            />
+          </MonitorPanel>
+        )}
       </div>
+
+      <MonitorPanel
+        flush
+        title="Latest calls"
+        description="Streaming from the MCP server."
+        extra={
+          <MonitorButton
+            variant="ghost"
+            size="sm"
+            icon={<ChevronRight />}
+            onClick={() => (location.hash = FEED_HASH)}
+          >
+            Live Feed
+          </MonitorButton>
+        }
+      >
+        {latest.length ? (
+          <>
+            <div className="monitor-thead overview-latest">
+              <span>Time</span>
+              <span>Tool</span>
+              <span>Result</span>
+              <span />
+            </div>
+            {latest.map((e) => (
+              <RowMenu
+                key={e.id}
+                title={e.tool}
+                sub={`${hhmm(e.ts)} · ${e.device ?? "no router"} · ${formatLatency(e.durationMs)}`}
+                onOpen={() => onOpen(e)}
+                cells={{
+                  time: { value: hhmm(e.ts), kind: "time" },
+                  tool: { value: e.tool, kind: "tool" },
+                  result: {
+                    value: e.isError ? (e.error ?? "Failed") : formatLatency(e.durationMs),
+                  },
+                }}
+                copies={[{ label: "Call ID", value: e.id }]}
+                row={e}
+                actions={
+                  e.device && onShowCalls
+                    ? [
+                        {
+                          label: `Show calls from ${e.device}`,
+                          icon: <List aria-hidden="true" />,
+                          onSelect: () => onShowCalls({ device: e.device! }),
+                        },
+                      ]
+                    : undefined
+                }
+              >
+                <div
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${e.tool}, ${e.isError ? "failed" : "ok"}, ${hhmm(e.ts)}`}
+                  className="monitor-row overview-latest"
+                  data-failed={e.isError || undefined}
+                  onClick={() => onOpen(e)}
+                  onKeyDown={onRowKey(() => onOpen(e))}
+                >
+                  <span
+                    data-col="time"
+                    className="text-muted-foreground truncate font-mono text-[12px]"
+                  >
+                    {hhmm(e.ts)}
+                  </span>
+                  <span data-col="tool" className="p truncate font-mono text-[12px]">
+                    {e.tool}
+                  </span>
+                  {e.isError ? (
+                    <span data-col="result" className="text-destructive truncate">
+                      {e.error ?? "Failed"}
+                    </span>
+                  ) : (
+                    <span data-col="result" className="flex min-w-0 items-center gap-1.5">
+                      <StatusDot tone="good" />
+                      {formatLatency(e.durationMs)}
+                    </span>
+                  )}
+                  <RowMore />
+                </div>
+              </RowMenu>
+            ))}
+          </>
+        ) : (
+          <MonitorEmpty compact icon={<CircleCheck />} title="No calls yet">
+            Calls show up here as they happen.
+          </MonitorEmpty>
+        )}
+      </MonitorPanel>
       {(() => {
         const at = routers.findIndex((x) => x.name === openRouter);
         const r = at >= 0 ? routers[at] : undefined;

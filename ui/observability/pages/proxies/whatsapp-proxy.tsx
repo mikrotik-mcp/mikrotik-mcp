@@ -210,9 +210,11 @@ function RelayService({
           }
         >
           {error && (
-            <MonitorNote role="alert" tone="bad">
-              {error}
-            </MonitorNote>
+            <div className="monitor-dialog-body">
+              <MonitorNote role="alert" tone="bad">
+                {error}
+              </MonitorNote>
+            </div>
           )}
         </MonitorDialog>
       )}

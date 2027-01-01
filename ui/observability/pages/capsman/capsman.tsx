@@ -357,7 +357,7 @@ export function CapsmanView(): ReactNode {
   }
 
   return (
-    <section className="capsman grid min-w-0 content-start gap-[18px] max-sm:gap-3.5">
+    <section className="capsman grid min-w-0 content-start gap-4 max-sm:gap-3.5">
       <PageIntro
         eyebrow={eyebrow}
         heading={heading}
@@ -733,7 +733,7 @@ function CapsmanFabric({
   const days = trends?.days ?? 1;
 
   return (
-    <div className="flex flex-col gap-[18px] max-sm:gap-3.5">
+    <div className="flex flex-col gap-4 max-sm:gap-3.5">
       {!overview.managerEnabled && (
         <MonitorNote>
           This router reports no active manager for this Wi-Fi stack. Its own radios may still show

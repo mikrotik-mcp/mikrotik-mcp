@@ -200,7 +200,7 @@ function RestoreDialog({
         </>
       }
     >
-      <div className="bk-dialog flex flex-col gap-4">
+      <div className="monitor-dialog-body bk-dialog flex flex-col gap-4">
         <dl className="monitor-facts">
           <dt>Backup</dt>
           <dd className="mono">{backup.name}</dd>
@@ -508,7 +508,7 @@ export function BackupsView(): ReactNode {
     );
 
   return (
-    <section className="bk grid content-start gap-[18px]">
+    <section className="bk grid content-start gap-4">
       <PageIntro
         eyebrow={
           <>

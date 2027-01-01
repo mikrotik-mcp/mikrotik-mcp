@@ -713,7 +713,7 @@ function Repository({
         }
       >
         {draft && (
-          <div className={isScript ? "rsc-form rsc-studio" : "rsc-form"}>
+          <div className={isScript ? "rsc-form rsc-studio" : "monitor-dialog-body rsc-form"}>
             {isScript && (
               <MonitorTabs
                 label="Script editor"
@@ -873,7 +873,7 @@ function Repository({
           </>
         }
       >
-        <p>Apply this operation on {device}?</p>
+        <p className="monitor-dialog-body">Apply this operation on {device}?</p>
       </MonitorDialog>
     </MonitorPanel>
   );

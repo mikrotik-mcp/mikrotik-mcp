@@ -30,10 +30,8 @@
 }
 .wgu-intro h1 {
   margin: 6px 0;
-  font-size: clamp(28px, 3vw, 42px);
-  line-height: 1.13;
-  letter-spacing: -0.045em;
-  font-weight: 640;
+  letter-spacing: -0.015em;
+  font: var(--page-title);
 }
 .wgu-intro p,
 .wgu-muted,
@@ -59,10 +57,10 @@
   gap: 16px;
 }
 .wgu-total {
-  background: linear-gradient(130deg, var(--sig-soft), transparent 72%), var(--glass);
+  background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 15px;
-  padding: 22px;
+  border-radius: 16px;
+  padding: 20px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -433,7 +431,7 @@
   gap: 6px;
 }
 .wgu-form fieldset {
-  gap: 14px;
+  gap: 12px;
 }
 .wgu-form label,
 .wgu-field {
@@ -488,9 +486,6 @@
   }
   .wgu-table :is(th, td) {
     padding: 9px;
-  }
-  .wgu-intro h1 {
-    font-size: 30px;
   }
 }
 

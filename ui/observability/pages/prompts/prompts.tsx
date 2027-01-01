@@ -80,7 +80,7 @@ export function PromptsView() {
   const required = current?.arguments.length ?? 0;
   const more = matches.length - VISIBLE_CARDS;
   return (
-    <div className="flex min-w-0 flex-col gap-[18px]">
+    <div className="flex min-w-0 flex-col gap-4">
       <PageIntro
         eyebrow="Workflow library"
         heading="Start with a better brief."

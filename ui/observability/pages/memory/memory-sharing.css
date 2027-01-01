@@ -39,8 +39,12 @@
   .memory-sharing-lookup {
     display: flex;
     max-width: 620px;
+    flex-wrap: wrap;
     align-items: flex-end;
     gap: 8px;
+  }
+  .memory-sharing-lookup .memory-field {
+    flex-basis: 280px;
   }
   .memory-sharing-form {
     display: flex;

@@ -4,7 +4,7 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
   color: var(--foreground);
   font-size: 14px;
   line-height: 21px;
@@ -129,11 +129,6 @@
   align-items: flex-end;
   gap: 12px;
 }
-/* The board's check form: device, website, then the button. */
-.home-check-form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-}
 .home-stack {
   display: flex;
   flex-direction: column;
@@ -219,14 +214,14 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) 380px;
   align-items: start;
-  gap: 14px;
+  gap: 12px;
 }
 .home-main,
 .home-side {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
 /* ── Row text ──────────────────────────────────────────────────────────────── */
@@ -485,12 +480,6 @@
   }
 }
 @media (max-width: 639px) {
-  .home-check-form {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .home-check-form > button {
-    justify-self: start;
-  }
   .home-finding {
     grid-template-columns: 96px minmax(0, 1fr) 26px;
     grid-template-areas:

@@ -77,7 +77,7 @@ function Inventory({
       </MonitorEmpty>
     );
   return (
-    <div className="flex min-w-0 flex-col gap-[18px]">
+    <div className="flex min-w-0 flex-col gap-4">
       <PageIntro
         eyebrow="Router configuration"
         verdict="RouterOS Inventory"

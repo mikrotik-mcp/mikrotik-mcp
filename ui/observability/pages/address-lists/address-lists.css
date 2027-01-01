@@ -11,7 +11,7 @@
 .addr-names > div {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
+  gap: 8px;
 }
 .addr-grid {
   display: grid;
@@ -94,7 +94,7 @@
 .addr-page {
   --atlas-blue: var(--entity-1);
   --atlas-violet: var(--entity-3);
-  gap: 18px;
+  gap: 16px;
 }
 .addr-overview {
   display: grid;
@@ -105,14 +105,8 @@
   background: var(--card);
 }
 .addr-lookup {
-  padding: 23px 28px;
-  background:
-    radial-gradient(
-      ellipse at 85% 12%,
-      color-mix(in srgb, var(--atlas-blue) 15%, transparent),
-      transparent 70%
-    ),
-    linear-gradient(115deg, color-mix(in srgb, var(--atlas-violet) 9%, var(--card)), var(--card));
+  padding: 20px 24px;
+  background: var(--muted);
   border-right: 1px solid var(--border);
 }
 .addr-lookup-heading,
@@ -433,12 +427,7 @@
   align-items: start;
   grid-template-columns: minmax(145px, 0.74fr) minmax(190px, 1.5fr) minmax(160px, 1fr);
   gap: clamp(18px, 2.4vw, 40px);
-  padding: 22px;
-  background-image: radial-gradient(
-    color-mix(in srgb, var(--atlas-blue) 18%, transparent) 0.8px,
-    transparent 0.9px
-  );
-  background-size: 12px 12px;
+  padding: 20px;
 }
 .addr-copy-steps fieldset {
   min-width: 0;
@@ -509,7 +498,6 @@
   width: clamp(18px, 2.4vw, 40px);
   border-top: 1px dashed var(--wire);
 }
-.patch-chips,
 .patch-chips {
   display: flex;
   align-content: flex-start;

@@ -536,7 +536,7 @@ export function RouterRoutingInventory({
             <MonitorSearch
               className="w-[300px] max-sm:w-full"
               label="Search router routing"
-              placeholder="Find an address, list, comment or gateway"
+              placeholder="Address, list, comment or gateway"
               value={query}
               onChange={(v) => {
                 resetPage();

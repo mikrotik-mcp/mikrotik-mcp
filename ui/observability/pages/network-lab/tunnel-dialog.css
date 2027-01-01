@@ -34,7 +34,7 @@
   pointer-events: none;
 }
 .nt-title {
-  gap: 14px;
+  gap: 12px;
   overflow-wrap: anywhere;
   font-size: 21px;
   letter-spacing: -0.03em;
@@ -373,7 +373,7 @@
   .nt-stats > div {
     display: flex;
     justify-content: space-between;
-    gap: 14px;
+    gap: 12px;
     align-items: baseline;
     padding: 7px 0;
   }

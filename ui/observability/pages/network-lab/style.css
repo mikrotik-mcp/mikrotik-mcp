@@ -1,7 +1,7 @@
 .nl-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 18px;
+  gap: 16px;
   container: lab/inline-size;
   color: var(--foreground);
   --mono: var(--font-mt, monospace);
@@ -11,7 +11,8 @@
   letter-spacing: -0.03em;
 }
 .nl-page h2 {
-  font-size: 27px;
+  letter-spacing: -0.015em;
+  font: var(--page-title);
 }
 .nl-page h3 {
   display: flex;
@@ -64,6 +65,8 @@
 .nl-groups,
 .nl-tabs {
   gap: 4px;
+  margin-top: 0;
+  padding-bottom: 8px;
 }
 .nl-tabs {
   border-bottom: 1px solid var(--line);
@@ -77,19 +80,20 @@
 }
 .nl-tabs button {
   font-size: 13px;
-  padding: 9px 13px;
+  padding: 8px 12px;
   color: var(--text-secondary);
-  border-bottom: 2px solid transparent;
+  border-radius: var(--control-radius);
 }
 .nl-tabs button[aria-pressed="true"] {
-  border-color: var(--success);
   color: var(--foreground);
+  background: var(--surface-3);
+  font-weight: 500;
 }
 .nl-groups button[aria-pressed="true"],
 .nl-tabs button:hover,
 .nl-legend button[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--success) 10%, transparent);
-  color: var(--success);
+  background: var(--surface-3);
+  color: var(--foreground);
 }
 .nl-header > div:first-child {
   flex: 1 1 370px;
@@ -99,27 +103,15 @@
 .nl-results {
   border: 1px solid var(--line);
   background: var(--card);
-  border-radius: 18px;
+  border-radius: var(--panel-radius);
   overflow: hidden;
   min-width: 0;
 }
 .nl-board {
   position: relative;
-  background:
-    radial-gradient(
-      ellipse at 9% 12%,
-      color-mix(in srgb, var(--success) 8%, transparent),
-      transparent 58%
-    ),
-    radial-gradient(
-      ellipse at 90% 62%,
-      color-mix(in srgb, var(--entity-3) 9%, transparent),
-      transparent 55%
-    ),
-    var(--card);
 }
 .nl-caption {
-  padding: 18px 22px;
+  padding: 16px 20px;
 }
 .nl-tag {
   font: 500 11px var(--mono);

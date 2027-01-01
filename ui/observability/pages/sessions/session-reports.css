@@ -75,7 +75,7 @@
     color: var(--sig);
   }
   .tsh-toolbar {
-    gap: 14px;
+    gap: 12px;
   }
   .tsh-toolbar strong {
     font-size: 18px;

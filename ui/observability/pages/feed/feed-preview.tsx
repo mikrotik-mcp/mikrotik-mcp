@@ -4,7 +4,7 @@ const columns = ["check", "time", "device", "tool", "risk", "result", "duration"
 /** Use the live report and journal grids so their breakpoints also apply before the first call arrives. */
 export function FeedPreview() {
   return (
-    <div aria-hidden="true" className="feed-preview grid min-w-0 gap-[18px] max-sm:gap-[14px]">
+    <div aria-hidden="true" className="feed-preview grid min-w-0 gap-4 max-sm:gap-3">
       <div className="fr-wrap">
         <div className="fr-main">
           <div className="fr-heading">

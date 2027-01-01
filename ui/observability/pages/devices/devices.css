@@ -622,6 +622,7 @@
   width: 280px;
 }
 .dv-cols {
+  min-width: 960px;
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) 104px 104px 64px 160px 84px 26px;
 }
 
@@ -867,7 +868,7 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 .dv-ed-body {
   display: flex;
@@ -1163,15 +1164,11 @@
 /* ── Phone (the "Devices · phone" board) ──────────────────────────────────── */
 @media (max-width: 639px) {
   .dv {
-    gap: 14px;
+    gap: 12px;
   }
   .dv .monitor-head,
   .dv .monitor-head-main {
     gap: 8px;
-  }
-  .dv .monitor-title {
-    font-size: 26px;
-    line-height: 32px;
   }
   .dv .monitor-lead {
     display: none;
@@ -1213,7 +1210,7 @@
   .dv-toolbar {
     flex-direction: column;
     align-items: stretch;
-    gap: 14px;
+    gap: 12px;
   }
   .dv-search {
     width: 100%;
@@ -1263,7 +1260,7 @@
   .dv-details-phone {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 12px;
     padding: 16px;
   }
   .dv-details-phone > .grid .monitor-btn {
@@ -1399,7 +1396,14 @@
 }
 @media (max-width: 540px) {
   .dv-create {
-    padding: 14px;
+    padding: 16px;
+  }
+  .dv-create-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dv-create-actions > :last-child {
+    grid-column: 1 / -1;
   }
   .dv-create-identity {
     grid-template-columns: minmax(0, 1fr);

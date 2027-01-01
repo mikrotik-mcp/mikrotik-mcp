@@ -2,7 +2,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   container: entities / inline-size;
-  gap: 18px;
+  gap: 16px;
   --en-pad: clamp(16px, 2.4cqi, 28px);
   font-variant-numeric: tabular-nums;
 }
@@ -28,10 +28,8 @@
 }
 .en-head h2 {
   margin: 0;
-  font-size: 26px;
-  letter-spacing: -0.045em;
-  font-weight: 650;
-  line-height: 1.3;
+  letter-spacing: -0.015em;
+  font: var(--page-title);
 }
 .en-head p {
   margin: 4px 0 0;

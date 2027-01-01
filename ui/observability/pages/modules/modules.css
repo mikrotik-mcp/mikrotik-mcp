@@ -1,27 +1,36 @@
 @layer theme, base, components, utilities;
 /* Modules (Wks-Modules, and Wks-Modules-Phone at 639px and below). */
 @layer components {
+  .modules-page {
+    container: modules / inline-size;
+  }
   @media (min-width: 900px) {
     .modules-page .monitor-head[data-layout="verdict"][data-aside] {
-      grid-template-columns: minmax(0, 1fr) 440px;
+      grid-template-columns: minmax(0, 1fr) min(45%, 440px);
     }
   }
   .modules-meter {
     display: flex;
     min-width: 0;
     flex-direction: column;
-    gap: 10px;
-    padding: 16px 18px;
+    gap: 8px;
+    padding: 16px;
   }
 
   .modules-layout {
     display: grid;
     min-width: 0;
     align-items: start;
-    gap: 14px;
+    gap: 12px;
     grid-template-columns: 330px minmax(0, 1fr);
   }
-  @media (max-width: 1099px) {
+  .modules-page .monitor-strip {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  @container modules (width < 720px) {
+    .modules-page .monitor-strip {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
     .modules-layout {
       grid-template-columns: minmax(0, 1fr);
     }
@@ -57,36 +66,33 @@
   .modules-group-head {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     border-bottom: 1px solid var(--line);
     padding-bottom: 8px;
+    flex-wrap: wrap;
   }
   .modules-grid {
     display: grid;
     gap: 8px;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  @media (max-width: 899px) {
-    .modules-grid {
-      grid-template-columns: minmax(0, 1fr);
-    }
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
   }
   .modules-card {
     display: flex;
     align-items: flex-start;
-    gap: 12px;
-    border-radius: 12px;
-    background: var(--glass);
-    box-shadow: inset 0 0 0 1px var(--line);
-    padding: 12px 14px;
+    gap: 8px;
+    border-radius: 10px;
+    background: var(--card);
+    padding: 12px;
     cursor: pointer;
-    transition:
-      background-color 150ms ease,
-      box-shadow 150ms ease;
+    transition: border-color 150ms ease;
   }
-  .modules-card[data-on] {
-    background: var(--sig-soft);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sig) 45%, transparent);
+  .modules-card:is(:hover, :focus-within) {
+    border-color: var(--brand);
+  }
+  .modules-card .monitor-chip {
+    max-width: 100%;
+    height: auto;
+    white-space: normal;
   }
   .modules-card[data-unmet] {
     opacity: 0.5;
@@ -142,10 +148,6 @@
     .modules-meter {
       padding: 14px;
       gap: 8px;
-    }
-    .modules-page .monitor-verdict {
-      font-size: 26px;
-      line-height: 32px;
     }
     .modules-page .monitor-lead {
       color: var(--muted-foreground);

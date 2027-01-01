@@ -415,7 +415,7 @@ export function ModulesView(): ReactNode {
   );
 
   return (
-    <div className="modules-page flex min-w-0 flex-col gap-[18px]">
+    <div className="modules-page flex min-w-0 flex-col gap-4">
       <PageIntro
         eyebrow="Tool surface"
         verdict={
@@ -451,7 +451,7 @@ export function ModulesView(): ReactNode {
         aside={phone ? undefined : meter}
       />
       {phone && meter}
-      <MetricStrip label="Tool surface" minCell={phone ? 140 : 200}>
+      <MetricStrip label="Tool surface">
         <Metric
           label="Modules on"
           tone="good"
@@ -463,28 +463,22 @@ export function ModulesView(): ReactNode {
           }
           hint={phone ? `${hidden} hidden` : `${hidden} hidden from the client`}
         />
-        {!phone && (
-          <Metric
-            label="Tools exposed"
-            tone={over ? "warn" : "good"}
-            value={
-              <>
-                {data.enabledTools}
-                <small>/{data.totalTools}</small>
-              </>
-            }
-            hint={`Target: ${TARGET_LOW}–${TARGET_HIGH}`}
-          />
-        )}
-        {!phone && (
-          <Metric
-            label="Allow-list"
-            value={data.hasAllowList ? "On" : "Off"}
-            hint={
-              data.hasAllowList ? "Only listed modules are on" : "All modules on unless disabled"
-            }
-          />
-        )}
+        <Metric
+          label="Tools exposed"
+          tone={over ? "warn" : "good"}
+          value={
+            <>
+              {data.enabledTools}
+              <small>/{data.totalTools}</small>
+            </>
+          }
+          hint={`Target: ${TARGET_LOW}–${TARGET_HIGH}`}
+        />
+        <Metric
+          label="Allow-list"
+          value={data.hasAllowList ? "On" : "Off"}
+          hint={data.hasAllowList ? "Only listed modules are on" : "All modules on unless disabled"}
+        />
         <Metric
           label="App Views"
           value={appViews ? "On" : "Off"}

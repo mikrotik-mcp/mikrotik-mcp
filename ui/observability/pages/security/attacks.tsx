@@ -1315,7 +1315,7 @@ export function AttacksView(): ReactNode {
 
       <section
         className="sec-grid"
-        style={{ gridTemplateColumns: "minmax(0,1.5fr) minmax(0,1fr)" }}
+        style={{ gridTemplateColumns: "minmax(0,1.5fr) minmax(272px,1fr)" }}
       >
         <MonitorPanel
           title="Response log"

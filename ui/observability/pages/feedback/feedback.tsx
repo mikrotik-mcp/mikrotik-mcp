@@ -642,13 +642,13 @@ function NewFeedbackDialog({
             <Field
               label="Operation or tool name"
               optional="optional"
-              help="MCP tool name or RouterOS CLI path"
+              help="MCP tool name or RouterOS CLI path, e.g. /ip/dns/cache"
             >
               <TextInput
                 mono
                 value={operation}
                 onChange={setOperation}
-                placeholder="e.g. create_wireguard_peer or /ip/dns/cache"
+                placeholder="create_wireguard_peer"
               />
             </Field>
           </div>
@@ -701,7 +701,7 @@ function NewFeedbackDialog({
             <TextInput
               value={title}
               onChange={setTitle}
-              placeholder="e.g. Missing dedicated tool to flush DNS cache without raw CLI"
+              placeholder="e.g. Missing DNS cache flush tool"
               required
             />
           </Field>
@@ -733,14 +733,14 @@ function NewFeedbackDialog({
                 mono
                 value={actualError}
                 onChange={setActualError}
-                placeholder="RouterOS or Zod validation error…"
+                placeholder="RouterOS or Zod error"
               />
             </Field>
             <Field label="Expected behavior" optional="optional">
               <TextInput
                 value={expected}
                 onChange={setExpected}
-                placeholder="What the tool should return or execute…"
+                placeholder="Expected output or action"
               />
             </Field>
           </div>
@@ -754,7 +754,7 @@ function NewFeedbackDialog({
               <TextInput
                 value={workaround}
                 onChange={setWorkaround}
-                placeholder="e.g. Use invoke_tool with flush_dns_cache"
+                placeholder="e.g. invoke_tool with flush_dns_cache"
               />
             </Field>
             <Field
@@ -765,7 +765,7 @@ function NewFeedbackDialog({
               <TextInput
                 value={suggestedFix}
                 onChange={setSuggestedFix}
-                placeholder="Concrete schema or command-builder change…"
+                placeholder="Schema or command-builder change"
               />
             </Field>
           </div>

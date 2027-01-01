@@ -361,9 +361,11 @@ export function ProxyPresence({
           }
         >
           {writeError && (
-            <MonitorNote role="alert" tone="bad">
-              {writeError}
-            </MonitorNote>
+            <div className="monitor-dialog-body">
+              <MonitorNote role="alert" tone="bad">
+                {writeError}
+              </MonitorNote>
+            </div>
           )}
         </MonitorDialog>
       )}

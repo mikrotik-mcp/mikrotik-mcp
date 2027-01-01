@@ -17,7 +17,7 @@
 .site-collect {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   overflow: hidden;
   padding: 16px 18px;
 }
@@ -493,7 +493,7 @@
   position: relative;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
-  gap: 18px;
+  gap: 16px;
 }
 .site-address-pair button {
   min-width: 0;

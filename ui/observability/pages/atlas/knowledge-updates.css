@@ -318,7 +318,7 @@
   align-items: flex-start;
   justify-content: space-between;
   text-align: left;
-  gap: 14px;
+  gap: 12px;
   color: var(--foreground);
   font-size: 14px;
   font-weight: 550;
@@ -412,7 +412,7 @@
     gap: 6px 12px;
   }
   .kb-log-tools .monitor-tabs {
-    gap: 14px;
+    gap: 12px;
   }
   .kb-log-tools .monitor-tab {
     font-size: 12px;

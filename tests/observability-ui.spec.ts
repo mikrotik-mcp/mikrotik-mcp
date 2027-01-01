@@ -62,7 +62,20 @@ describe("observability dashboard", () => {
     expect(tw).toMatch(/--brand:\s*var\(--page-accent/);
   });
 
-  test("chart series and status labels remain distinct and readable on both themes", () => {
+  test("field wrappers keep labels and help outside the painted control", () => {
+    const css = readFileSync(join(UI_DIR, "kit/kit.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    // Field and mobile sheet share typography. Sheet decoration must stay on the sheet.
+    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+    const field = rules.filter(([, selectors]) =>
+      selectors!.split(",").some((selector) => selector.trim() === ".kit-field"),
+    );
+    expect(field.length).toBeGreaterThan(0);
+    for (const [, declarations] of field) {
+      expect(declarations).not.toMatch(/(?:background(?:-color)?|box-shadow|border-radius)\s*:/);
+    }
+  });
+
+  test("chart series, status labels and field text remain readable on both themes", () => {
     const css = readFileSync(join(UI_DIR, "tailwind.css"), "utf8");
     const tokens = new Map<string, string>();
     for (const selector of [":root", ".dark"]) {
@@ -99,6 +112,13 @@ describe("observability dashboard", () => {
       ];
       const inks = names.map(rgb);
       expect(new Set(inks.map(String)).size).toBe(names.length);
+      const field = luminance(rgb("field-fill"));
+      for (const color of ["foreground", "muted-foreground", "text-faint"]) {
+        const ink = luminance(rgb(color));
+        expect(
+          (Math.max(ink, field) + 0.05) / (Math.min(ink, field) + 0.05),
+        ).toBeGreaterThanOrEqual(4.5);
+      }
       const surface = luminance(rgb("surface-3"));
       for (const ink of inks) {
         const light = luminance(ink);

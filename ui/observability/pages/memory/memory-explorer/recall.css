@@ -10,10 +10,8 @@
   margin: 0;
 }
 .rc-page h2 {
-  font-size: 26px;
-  font-weight: 650;
-  letter-spacing: -0.045em;
-  line-height: 1.3;
+  letter-spacing: -0.015em;
+  font: var(--page-title);
 }
 .rc-page h3 {
   font-size: 17px;
@@ -50,7 +48,7 @@
 .rc-controls {
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: 12px;
 }
 .rc-scope,
 .rc-global,
@@ -78,7 +76,7 @@
 }
 .rc-box,
 .rc-examples .monitor-btn {
-  border-radius: 18px;
+  border-radius: var(--panel-radius);
   border: 1px solid var(--line);
   background: var(--card);
   min-width: 0;
@@ -87,27 +85,10 @@
 .rc-sky {
   position: relative;
   isolation: isolate;
-  background:
-    radial-gradient(
-      ellipse 42% 73% at 15% 33%,
-      color-mix(in srgb, var(--success) 10%, transparent),
-      transparent
-    ),
-    radial-gradient(
-      ellipse 42% 73% at 85% 33%,
-      color-mix(in srgb, var(--entity-3) 14%, transparent),
-      transparent
-    );
+  background: var(--card);
   padding: 0 clamp(14px, 5cqi, 72px) clamp(22px, 3.8cqi, 54px);
 }
-.rc-sky::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle, var(--line-2) 0.85px, transparent 1px) center / 15px 15px;
-  mask-image: linear-gradient(transparent, black 25%, black 58%, transparent);
-  z-index: -1;
-}
+
 .rc-signal {
   display: grid;
   place-items: center;
@@ -207,7 +188,7 @@
   background: none;
   height: 44px;
   font-size: 15px;
-  gap: 14px;
+  gap: 12px;
 }
 .rc-search .kit-input > svg {
   width: 19px;
@@ -232,7 +213,7 @@
   gap: 8px;
 }
 .rc-control:has([role="switch"]:disabled) {
-  opacity: 0.63;
+  color: var(--muted-foreground);
 }
 .rc-control .kit-step {
   width: 100px;
@@ -260,7 +241,7 @@
   height: auto;
   padding: 20px;
   white-space: normal;
-  gap: 14px;
+  gap: 12px;
   border-radius: 15px;
   --topic: var(--success);
 }
@@ -302,7 +283,7 @@
 .rc-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
+  gap: 12px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -338,7 +319,7 @@
   text-align: start;
   font:
     400 14px/1.65 Estedad,
-    "Memory Inter",
+    Inter,
     sans-serif;
   gap: 16px;
   border-radius: 0;
@@ -450,7 +431,7 @@
     padding-inline: 13px;
   }
   .rc-controls {
-    gap: 14px;
+    gap: 12px;
   }
   .rc-signal > svg {
     width: 128%;

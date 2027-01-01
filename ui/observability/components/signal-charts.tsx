@@ -15,25 +15,32 @@ const REDUCE = "(prefers-reduced-motion: reduce)";
 
 export type ChartTone = "info" | "good" | "warn" | "bad" | "brand" | "muted";
 
-/** The token behind each tone. `good` is the signal teal. */
+/** The token behind each chart tone. */
 export const TONE_COLOR: Record<ChartTone, string> = {
   info: "var(--chart-1)",
   good: "var(--sig)",
   warn: "var(--warning)",
   bad: "var(--destructive)",
-  brand: "var(--brand)",
+  brand: "var(--chart-3)",
   muted: "var(--text-faint)",
 };
 
-/** SVG path points for `values`, scaled into a w × h box with a 2px margin. */
-export function sparkPoints(values: number[], w: number, h: number): [number, number][] {
-  const finite = values.map((v) => (Number.isFinite(v) ? v : 0));
-  const max = Math.max(...finite);
-  const min = Math.min(...finite);
-  const range = max - min || 1;
-  const step = finite.length > 1 ? w / (finite.length - 1) : 0;
+type SparkKind = "line" | "ticks" | "dots";
+
+/** Lines span their range. Count columns start at zero at the centre of each interval. */
+export function sparkPoints(
+  values: number[],
+  w: number,
+  h: number,
+  kind: SparkKind = "line",
+): [number, number][] {
+  const columns = kind !== "line";
+  const finite = values.map((v) => (Number.isFinite(v) ? (columns ? Math.max(0, v) : v) : 0));
+  const min = columns ? 0 : Math.min(...finite);
+  const range = Math.max(...finite) - min || 1;
+  const step = w / Math.max(1, columns ? finite.length : finite.length - 1);
   return finite.map((v, i) => [
-    Math.round(i * step * 10) / 10,
+    Math.round((columns ? i + 0.5 : i) * step * 10) / 10,
     Math.round((h - 2 - ((v - min) / range) * (h - 4)) * 10) / 10,
   ]);
 }
@@ -47,6 +54,7 @@ export function Sparkline({
   width = 64,
   height = 22,
   fluid = false,
+  kind = "line",
   tone = "good",
   fill = false,
   className = "monitor-spark",
@@ -60,6 +68,7 @@ export function Sparkline({
   height?: number;
   /** Take the width of the box the chart is in; `width` is used until it is measured. */
   fluid?: boolean;
+  kind?: SparkKind;
   tone?: ChartTone;
   /** Shade the area under the line. */
   fill?: boolean;
@@ -112,8 +121,8 @@ export function Sparkline({
 
   if (!drawn) return null;
   if (fluid && boxWidth) width = boxWidth;
-  const points = sparkPoints(values, width, height);
-  const d = smoothPath(points);
+  const points = sparkPoints(values, width, height, kind);
+  const d = kind === "line" ? smoothPath(points) : "";
   const color = TONE_COLOR[tone];
   const card = (i: number): TipCard => ({
     title: labels?.[i] ?? `Point ${i + 1} of ${values.length}`,
@@ -138,7 +147,7 @@ export function Sparkline({
       overflow="visible"
       aria-hidden={tip ? undefined : "true"}
     >
-      {fill && (
+      {kind === "line" && fill && (
         <path
           d={`${d} L${width},${height} L0,${height} Z`}
           fill={color}
@@ -146,17 +155,31 @@ export function Sparkline({
           stroke="none"
         />
       )}
-      <path
-        data-line
-        d={d}
-        fill="none"
-        stroke={color}
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      />
+      {kind === "line" ? (
+        <path
+          data-line
+          d={d}
+          fill="none"
+          stroke={color}
+          strokeWidth="1.5"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
+      ) : (
+        <g
+          stroke={color}
+          strokeWidth={kind === "dots" ? 4 : 2}
+          strokeDasharray={kind === "dots" ? "0.1 7" : undefined}
+          strokeLinecap="round"
+        >
+          {points.map(
+            ([x, y], i) => values[i]! > 0 && <line key={i} x1={x} x2={x} y1={height - 2} y2={y} />,
+          )}
+        </g>
+      )}
       {tip && (
         <LineHover
+          key={points.length}
           width={width}
           height={height}
           points={points}
@@ -306,6 +329,7 @@ export function Donut({
   const starts = lengths.map((_, i) => lengths.slice(0, i).reduce((sum, n) => sum + n, 0));
   const arcs = shown.map((p, i) => {
     const len = lengths[i];
+    const gap = shown.length > 1 ? Math.min(3, len / 4) : 0;
     return (
       <circle
         key={p.label}
@@ -316,10 +340,9 @@ export function Donut({
         fill="none"
         stroke={TONE_COLOR[p.tone]}
         strokeWidth={stroke}
-        strokeDasharray={`${Math.max(len - 3, 0.5).toFixed(1)} ${circ.toFixed(1)}`}
+        strokeDasharray={`${(len - gap).toFixed(2)} ${circ.toFixed(1)}`}
         strokeDashoffset={(-starts[i]).toFixed(1)}
         transform={`rotate(-90 ${c} ${c})`}
-        strokeLinecap="round"
         className="signal-donut-arc"
         style={{ "--w": `${stroke}px` } as CSSProperties}
         {...tipProps(() => ({

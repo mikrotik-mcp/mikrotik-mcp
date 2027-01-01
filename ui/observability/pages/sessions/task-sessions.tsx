@@ -914,6 +914,7 @@ function SessionStarter() {
         records router calls and the outcome here.
       </p>
       <Textarea
+        className="max-w-[600px] bg-card p-4 shadow-none dark:bg-card"
         dir="auto"
         aria-label="Task request"
         rows={3}

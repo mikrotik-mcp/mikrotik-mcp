@@ -6,7 +6,7 @@
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: 18px;
+  gap: 16px;
 }
 
 /* Text helpers: the board's .mono, .num, .trunc, .hint, .label. */
@@ -170,7 +170,7 @@
 .clients-detail {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 14px;
+  gap: 12px;
 }
 .clients-big-rates {
   display: flex;
@@ -191,7 +191,7 @@
 .clients-usage-stats {
   display: flex;
   flex-wrap: wrap;
-  gap: 18px;
+  gap: 16px;
   margin-bottom: 10px;
   color: var(--muted-foreground);
   font-size: 12px;
@@ -247,7 +247,7 @@
 .clients-live-rates {
   display: flex;
   align-items: baseline;
-  gap: 18px;
+  gap: 16px;
 }
 .clients-live-rates .clients-num {
   font-size: 20px;
@@ -311,7 +311,7 @@
 }
 @media (max-width: 639px) {
   .clients-page {
-    gap: 14px;
+    gap: 12px;
   }
   .clients-wide,
   .clients-wide-block,
@@ -338,7 +338,7 @@
   }
   .clients-phone-tools {
     flex-direction: column;
-    gap: 14px;
+    gap: 12px;
   }
   .clients-phone-tools .monitor-seg {
     display: flex;

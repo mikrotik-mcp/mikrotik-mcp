@@ -2,6 +2,7 @@
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { Sparkline, sparkPoints } from "../../ui/observability/components/signal-charts";
 import {
   ChartTipLayer,
   hideTip,
@@ -35,6 +36,27 @@ const menuItems = (): string[] =>
   [...document.querySelectorAll('[role="menu"] [role="menuitem"]')].map(
     (el) => el.textContent ?? "",
   );
+
+test.each(["ticks", "dots"] as const)(
+  "metric %s keep empty intervals readable by keyboard",
+  async (kind) => {
+    const values = [2, 0, 4];
+    await act(async () =>
+      root.render(h(Sparkline, { kind, values, width: 60, height: 24, name: "Calls" })),
+    );
+    expect(sparkPoints(values, 60, 24, kind)).toEqual([
+      [10, 12],
+      [30, 22],
+      [50, 2],
+    ]);
+    expect(host.querySelectorAll("line")).toHaveLength(2);
+    const hit = host.querySelector('rect[role="img"]');
+    expect(hit?.getAttribute("tabindex")).toBe("0");
+    expect(hit?.getAttribute("aria-label")).toBe("Calls trend, 3 points");
+    await act(async () => root.render(h(Sparkline, { kind, values: [1] })));
+    expect(host.querySelector("svg")).toBeNull();
+  },
+);
 
 test("row menu reads the clicked cell and runs its filter", async () => {
   const filter = vi.fn();

@@ -4,48 +4,17 @@
   display: grid;
   container: proxy-page / inline-size;
   min-width: 0;
-  gap: 18px;
+  gap: 16px;
 }
 .proxy-workspace[data-protocol="mtproxy"] {
   --proxy-accent: var(--chart-1);
   --proxy-halo: color-mix(in srgb, var(--proxy-accent) 13%, transparent);
 }
-.proxy-hero {
-  overflow: hidden;
-  position: relative;
-  isolation: isolate;
-  border: 1px solid var(--line-2);
-  border-radius: 18px;
-  background: linear-gradient(
-    110deg,
-    var(--surface-2) 28%,
-    color-mix(in srgb, var(--proxy-accent) 9%, var(--surface-2))
-  );
-}
-.proxy-hero::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 0 40%;
-  z-index: -1;
-  opacity: 0.48;
-  background-image: radial-gradient(var(--line-2) 1px, transparent 1px);
-  background-size: 15px 15px;
-  mask-image: linear-gradient(90deg, transparent, #000 45%);
-}
 .proxy-hero .monitor-head[data-layout="verdict"][data-aside] {
   grid-template-columns: minmax(0, 1.15fr) minmax(220px, 0.85fr);
-  padding: clamp(18px, 3cqw, 34px);
-  gap: clamp(18px, 4cqw, 60px);
+  padding: 0;
+  gap: 24px;
   margin: 0;
-}
-.proxy-hero .monitor-eyebrow {
-  color: var(--proxy-accent);
-}
-.proxy-hero .monitor-verdict {
-  font-size: clamp(34px, 5.1cqw, 64px);
-  line-height: 1.04;
-  letter-spacing: -0.055em;
-  font-weight: 600;
 }
 .proxy-hero .monitor-verdict span {
   color: var(--proxy-accent);
@@ -175,39 +144,12 @@
   flex-shrink: 0;
 }
 .proxy-usage .monitor-strip {
-  display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 13px;
-  background: var(--card);
-}
-.proxy-usage .monitor-metric {
-  min-width: 0;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  background: none;
-}
-.proxy-usage .monitor-metric + .monitor-metric {
-  border-left: 1px solid var(--line);
-}
-.proxy-usage .monitor-metric-value {
-  font-size: clamp(22px, 3cqw, 34px);
-  line-height: 1.22;
-  letter-spacing: -0.045em;
-}
-.proxy-usage .monitor-metric-hint {
-  overflow-wrap: anywhere;
-}
-.proxy-usage .monitor-metric:first-child .monitor-metric-value {
-  color: var(--proxy-accent);
 }
 .proxy-chart-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
-  gap: 14px;
+  gap: 12px;
 }
 .proxy-chart-grid > * {
   min-width: 0;
@@ -266,7 +208,7 @@
   row-gap: 6px;
 }
 .proxy-ranking .clients-talkers {
-  gap: 14px;
+  gap: 12px;
 }
 .proxy-ranking .clients-talker > :first-child {
   grid-area: user;
@@ -489,7 +431,7 @@
 @container proxy-page (max-width:510px) {
   .proxy-hero .monitor-head[data-layout="verdict"][data-aside] {
     grid-template-columns: 1fr;
-    gap: 23px;
+    gap: 16px;
   }
   .proxy-stage-icon {
     width: 36px;
@@ -513,12 +455,6 @@
   .proxy-usage .monitor-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .proxy-usage .monitor-metric:nth-child(3) {
-    border-left: 0;
-  }
-  .proxy-usage .monitor-metric:nth-child(n + 3) {
-    border-top: 1px solid var(--line);
-  }
   .proxy-relay-details {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -527,20 +463,14 @@
 .proxy-presence {
   display: grid;
   grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.4fr);
-  gap: 14px;
+  gap: 12px;
 }
 .proxy-presence > .monitor-panel {
   min-width: 0;
   align-self: stretch;
 }
 .proxy-presence .proxy-live {
-  background:
-    radial-gradient(
-      ellipse at 50% 62%,
-      color-mix(in srgb, var(--proxy-accent) 8%, transparent),
-      transparent 68%
-    ),
-    var(--card);
+  background: var(--card);
   overflow: hidden;
 }
 .proxy-live .monitor-panel-body {

@@ -22,9 +22,8 @@
 }
 .ms-heading h2 {
   margin: 0;
-  font-size: 26px;
-  font-weight: 650;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.015em;
+  font: var(--page-title);
 }
 .ms-heading .monitor-badge {
   margin-inline-end: auto;
@@ -170,7 +169,7 @@
 .ms-telemetry {
   display: grid;
   grid-template-columns: 1.5fr repeat(4, 1fr);
-  gap: 14px;
+  gap: 12px;
 }
 .ms-telemetry > div {
   display: grid;
@@ -274,7 +273,7 @@
   container: setup / inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
+  gap: 12px;
   font-size: 13px;
   line-height: 1.55;
 }

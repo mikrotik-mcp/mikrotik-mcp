@@ -5,27 +5,16 @@
 }
 
 .kb-cover {
-  --inset: clamp(22px, 3cqw, 42px);
+  --inset: 20px;
   display: grid;
   grid-template-columns: minmax(0, 60%) 1fr;
   position: relative;
   isolation: isolate;
   overflow: hidden;
   padding: var(--inset);
-  border-radius: 20px;
+  border-radius: var(--panel-radius);
   border: 1px solid var(--line);
-  background:
-    radial-gradient(
-      ellipse 32% 80% at 93% 60%,
-      color-mix(in srgb, var(--chart-3) 18%, transparent),
-      transparent
-    ),
-    radial-gradient(
-      ellipse 36% 90% at 73% 45%,
-      color-mix(in srgb, var(--sig) 16%, transparent),
-      transparent
-    ),
-    linear-gradient(110deg, var(--card), var(--kb-shadow));
+  background: var(--muted);
 }
 .kb-book {
   position: absolute;
@@ -88,10 +77,9 @@
   display: none;
 }
 .kb-cover .kb-title h2 {
-  font-size: clamp(32px, 4.35cqw, 54px);
-  letter-spacing: -0.055em;
-  font-weight: 650;
+  letter-spacing: -0.015em;
   margin: 0 0 9px;
+  font: var(--page-title);
 }
 .kb-cover .kb-title p {
   font-size: clamp(13px, 1.42cqw, 16px);
@@ -131,10 +119,9 @@
   align-items: center;
   gap: 6px;
   padding: 6px;
-  border: 1px solid color-mix(in srgb, var(--sig) 24%, var(--input));
-  background: var(--console);
-  border-radius: 14px;
-  box-shadow: 0 6px 25px rgb(0 0 0 / 8%);
+  border: 1px solid var(--line-2);
+  background: var(--card);
+  border-radius: 8px;
 }
 .kb-cover .at-controls:focus-within {
   border-color: var(--sig);
@@ -338,7 +325,7 @@
 .kb-index .ax-shelf button {
   min-height: 49px;
   position: relative;
-  gap: 14px;
+  gap: 12px;
   font-size: 13px;
   padding: 11px 12px;
   border: 1px solid transparent;
@@ -543,7 +530,6 @@
     max-width: 65%;
   }
   .kb-cover .kb-title h2 {
-    font-size: clamp(24px, 5.6cqw, 32px);
   }
   .kb-cover .kb-title p {
     display: none;

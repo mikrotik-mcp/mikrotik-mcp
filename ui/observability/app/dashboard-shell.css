@@ -1,6 +1,4 @@
-/* Dashboard shell: sidebar, rail, phone drawer, header, search palette.
-   Values come from the approved Signal boards (signal.css "shell" and the
-   Shell-Rail, Shell-Search, Shell-Live and Shell-Phone boards). */
+/* Dashboard navigation, header and command palette. */
 .dashboard-shell {
   display: flex;
   height: 100dvh;
@@ -60,12 +58,12 @@
   max-height: min(480px, calc(100dvh - 240px));
 }
 :is(.sb, .hd, .pal, .pop, .fly) svg {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   flex: none;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.6;
+  stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -81,7 +79,7 @@
   display: grid;
   place-items: center;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--control-radius);
   background: transparent;
   color: var(--muted-foreground);
   padding: 0;
@@ -95,8 +93,7 @@
   color: var(--foreground);
 }
 .ib.box {
-  background: var(--glass);
-  box-shadow: inset 0 0 0 1px var(--line);
+  background: transparent;
 }
 .ib.box:hover {
   background: var(--glass-2);
@@ -107,12 +104,11 @@
   gap: 2px;
   height: 20px;
   padding: 0 6px;
-  border-radius: 5px;
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--line-2);
-  font-family: var(--font-mt);
+  border-radius: var(--pill-radius);
+  background: var(--card);
+  font-family: var(--font-ui);
   font-size: 11px;
-  font-weight: 400;
+  font-weight: 500;
   color: var(--text-secondary);
   white-space: nowrap;
 }
@@ -191,8 +187,7 @@
   height: 100dvh;
   display: flex;
   flex-direction: column;
-  background: var(--shell-sidebar);
-  box-shadow: inset -1px 0 0 var(--line);
+  background: var(--sidebar-tint);
   color: var(--foreground);
   line-height: 21px;
 }
@@ -203,6 +198,7 @@
   flex: 1;
   min-height: 0;
   padding: 16px 12px 12px;
+  container-type: inline-size;
 }
 .sb-top {
   display: flex;
@@ -253,9 +249,8 @@
   height: 34px;
   padding: 0 8px 0 10px;
   border: 0;
-  border-radius: 10px;
-  background: var(--glass);
-  box-shadow: inset 0 0 0 1px var(--line);
+  border-radius: var(--control-radius);
+  background: var(--field-fill);
   color: var(--muted-foreground);
   font: inherit;
   font-size: 13px;
@@ -308,7 +303,7 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
 }
 .shell-nav-row {
   position: relative;
@@ -322,8 +317,8 @@
   gap: 10px;
   height: 32px;
   padding: 0 10px 0 31px;
-  border-radius: 8px;
-  font-size: 13px;
+  border-radius: var(--control-radius);
+  font-size: 14px;
   color: var(--foreground);
   text-decoration: none;
   transition:
@@ -459,10 +454,12 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px;
-  border-radius: 12px;
-  background: var(--glass);
-  box-shadow: inset 0 0 0 1px var(--line);
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: 0 2px 4px var(--overlay-03);
+  border: 1px solid var(--line);
+  border-bottom-color: var(--line-2);
 }
 .shell-instance {
   display: flex;
@@ -527,7 +524,7 @@
   display: grid;
   place-items: center;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--control-radius);
   padding: 0;
   background: transparent;
   color: var(--muted-foreground);
@@ -556,9 +553,8 @@ span.ri:hover {
 }
 .ri.on,
 .ri[aria-current="page"] {
-  background: var(--sig-soft);
-  color: var(--success);
-  box-shadow: inset 0 0 0 1px var(--line-2);
+  background: var(--shell-selected);
+  color: var(--foreground);
 }
 .ri .bdot {
   position: absolute;
@@ -669,7 +665,7 @@ span.ri:hover {
   position: relative;
   width: 100%;
   height: 100%;
-  background: var(--surface-2);
+  background: var(--sidebar-tint);
 }
 
 /* ── header (the boards' .top) ───────────────────────────────────────────── */
@@ -678,23 +674,23 @@ span.ri:hover {
   top: 0;
   z-index: 30;
   flex: none;
-  height: 60px;
+  height: 56px;
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 0 28px;
-  background: color-mix(in srgb, var(--background) 70%, transparent);
-  backdrop-filter: blur(14px);
+  padding: 0 24px;
+  background: var(--background);
   box-shadow: inset 0 -1px 0 var(--line);
   color: var(--foreground);
   line-height: 21px;
+  font-family: var(--font-ui);
 }
 .shell-header-shadow {
   position: absolute;
   inset: 0;
   opacity: 0;
   pointer-events: none;
-  box-shadow: 0 6px 16px -10px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 4px 8px var(--overlay-03);
 }
 .shell-header-spacer {
   flex: 1;
@@ -728,23 +724,22 @@ span.ri:hover {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 260px;
-  height: 34px;
+  width: 264px;
+  height: 32px;
   flex: none;
-  padding: 0 8px 0 12px;
+  padding: 0 6px 0 12px;
   border: 0;
-  border-radius: 9999px;
-  background: var(--glass);
-  box-shadow: inset 0 0 0 1px var(--line);
+  border-radius: var(--control-radius);
+  background: var(--field-fill);
   color: var(--muted-foreground);
   font: inherit;
-  font-size: 13px;
+  font-size: 12.5px;
   text-align: left;
   cursor: pointer;
   transition: background-color 150ms;
 }
 .hsearch:hover {
-  background: var(--glass-2);
+  background: var(--accent);
 }
 .hsearch .ph {
   flex: 1;
@@ -763,7 +758,7 @@ span.ri:hover {
   right: 0;
   margin: 0 auto;
   width: min(620px, calc(100vw - 32px));
-  border-radius: 18px;
+  border-radius: var(--panel-radius);
   background: var(--surface-2);
   box-shadow:
     inset 0 0 0 1px var(--line-2),
@@ -812,19 +807,17 @@ span.ri:hover {
 }
 .pal-g > .label {
   padding: 10px 8px 4px;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 13px;
   color: var(--text-faint);
+  font-weight: 500;
 }
 .pal-hl {
   position: absolute;
   top: 0;
   left: 8px;
   right: 8px;
-  border-radius: 10px;
-  background: var(--sig-soft);
-  box-shadow: inset 0 0 0 1px var(--line-2);
+  border-radius: var(--control-radius);
+  background: var(--surface-3);
   pointer-events: none;
 }
 .pal-r {
@@ -832,11 +825,11 @@ span.ri:hover {
   display: flex;
   align-items: center;
   gap: 12px;
-  height: 42px;
+  height: 44px;
   flex: none;
   padding: 0 12px;
-  border-radius: 10px;
-  font-size: 13px;
+  border-radius: var(--control-radius);
+  font-size: 14px;
   color: var(--text-secondary);
   cursor: pointer;
 }
@@ -845,6 +838,9 @@ span.ri:hover {
 }
 .pal-t {
   white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .pal-r .sub {
   min-width: 0;
@@ -868,7 +864,7 @@ span.ri:hover {
 }
 .pal-r mark {
   background: none;
-  color: var(--success);
+  color: var(--brand);
   font-weight: 600;
 }
 .pal-f {
@@ -904,8 +900,14 @@ span.ri:hover {
 
 /* ── main column (the boards' .content) ──────────────────────────────────── */
 .shell-main {
-  gap: 18px;
-  padding: 26px 28px 28px;
+  gap: 16px;
+  padding: 20px 24px 24px;
+}
+/* The expanded sidebar leaves too little room for a title beside a chart on a small laptop. */
+@media (900px <= width < 1080px) {
+  .dashboard-shell[data-nav-collapsed="false"] .monitor-head[data-layout="verdict"][data-aside] {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 /* Native fieldsets and intrinsic select labels must not widen mobile grids. */
 .shell-main :where(form, fieldset, label, .grid) {
@@ -923,65 +925,20 @@ span.ri:hover {
 .shell-page-header {
   margin-bottom: 4px;
 }
-.dashboard-panel,
-.dashboard-stat {
-  box-shadow: var(--shell-shadow);
-}
-.dashboard-stat {
-  position: relative;
-  overflow: hidden;
-}
-.dashboard-stat > p {
-  font-size: 12px;
-  text-transform: none;
-}
-.dashboard-stat > div {
-  letter-spacing: -0.02em;
-  font-weight: 600;
-}
-.dashboard-stat > div small {
-  display: block;
-  margin: 4px 0 0;
-  font-size: 12px;
-  letter-spacing: 0;
-  font-weight: 400;
-}
 .shell-skip-link {
   position: fixed;
   top: 8px;
   left: 8px;
   transform: translateY(-150%);
-  background: var(--sig);
-  color: var(--on-sig);
+  background: var(--action);
+  color: var(--on-action);
   padding: 10px 16px;
-  border-radius: 10px;
+  border-radius: var(--control-radius);
   z-index: 100;
 }
 .shell-skip-link:focus {
   transform: translateY(0);
 }
-/* Underline the focused label, or mark the bottom of an icon-only control. */
-:is(a[href], button, summary, [role="tab"], [role="option"], [role="menuitem"]):focus-visible {
-  text-decoration-line: underline;
-  text-underline-offset: 0.2em;
-}
-:is(
-  button[aria-label],
-  a[aria-label],
-  [role="checkbox"],
-  [role="switch"],
-  [role="slider"]
-):focus-visible {
-  background-image: linear-gradient(currentColor, currentColor);
-  background-repeat: no-repeat;
-  background-position: center bottom;
-  background-size: min(1.25rem, 50%) 2px;
-}
-:is(input, textarea, select):focus-visible {
-  border-block-end-color: var(--ring);
-  caret-color: var(--ring);
-}
-
 /* Keep text entry compact across both shared BeUI fields and older forms. */
 .dashboard-shell
   input:not(
@@ -1004,19 +961,21 @@ span.ri:hover {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
-@media (max-width: 1279px) {
-  /* Narrow desktops keep the search button but drop its placeholder. */
-  .hsearch {
-    width: auto;
-    gap: 6px;
-  }
-  .hsearch .ph {
+/* One visible palette trigger per layout. */
+@media (min-width: 1280px) {
+  .sb[data-state="expanded"] .sb-search {
     display: none;
   }
 }
-@media (max-width: 1199px) {
-  .shell-main {
-    padding-inline: 24px;
+@media (max-width: 1279px) {
+  .dashboard-shell[data-nav-collapsed="false"] .hsearch {
+    display: none;
+  }
+  .hsearch {
+    width: auto;
+  }
+  .hsearch .ph {
+    display: none;
   }
 }
 @media (max-width: 1099px) {
@@ -1025,7 +984,27 @@ span.ri:hover {
     display: none;
   }
 }
-/* Phones (Shell-Phone board). */
+.shell-mobile-pages {
+  flex: none;
+  min-width: 0;
+  background: var(--sidebar-tint);
+  border-bottom: 1px solid var(--line);
+}
+.shell-mobile-pages nav {
+  display: flex;
+  gap: 4px;
+  padding: 6px 12px;
+}
+.shell-mobile-pages a {
+  padding: 8px 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  border-radius: var(--control-radius);
+}
+.shell-mobile-pages a[aria-current] {
+  background: var(--shell-selected);
+}
+
 @media (max-width: 899px) {
   .hd {
     height: 56px;
@@ -1036,8 +1015,8 @@ span.ri:hover {
     height: 36px;
   }
   .shell-main {
-    gap: 14px;
-    padding: 18px 16px;
+    gap: 12px;
+    padding: 16px;
   }
   .pal {
     top: 16px;
@@ -1061,42 +1040,27 @@ span.ri:hover {
   --section-color: var(--entity-6);
 }
 
-.shell-sidebar-inner {
-  padding: 14px 10px 10px;
-  gap: 12px;
-  background: var(--shell-sidebar);
-  container-type: inline-size;
-}
 .shell-brand .brand b {
-  font-weight: 680;
-  letter-spacing: -0.04em;
+  font-weight: 600;
+  letter-spacing: -0.02em;
   font-size: 16px;
 }
 .shell-brand .brand small {
-  font: 10px/16px var(--font-mt);
+  font: 11px/16px var(--font-mt);
 }
 .shell-version-link {
   display: flex;
   align-items: center;
   gap: 4px;
-  background: var(--glass-2);
+  background: transparent;
   color: var(--muted-foreground);
   padding: 4px 6px;
-  font: 10px/13px var(--font-mt);
+  font: 11px/14px var(--font-ui);
   border-radius: 6px;
 }
 .shell-version-link:enabled:hover {
   color: var(--text-emphasis);
   cursor: pointer;
-}
-.shell-sidebar-inner .sb-search {
-  height: 35px;
-  background: var(--glass);
-  box-shadow: inset 0 0 0 1px var(--line-2);
-}
-.shell-sidebar-inner .sb-search:hover {
-  background: var(--glass-2);
-  color: var(--text-emphasis);
 }
 .shell-pinned {
   padding: 12px 0 4px;
@@ -1298,14 +1262,15 @@ span.ri:hover {
 .shell-section-pages .it {
   height: auto;
   min-height: 34px;
-  padding: 5px 26px 5px 7px;
+  padding: 6px 26px 6px 8px;
   gap: 8px;
-  font-size: 13px;
-  color: var(--text-secondary);
+  font-size: 14px;
+  color: var(--foreground);
+  font-weight: 500;
 }
 .shell-section-pages .it .lbl {
   white-space: normal;
-  line-height: 17px;
+  line-height: 18px;
   overflow-wrap: anywhere;
 }
 .shell-section-pages .it::before,
@@ -1326,7 +1291,7 @@ span.ri:hover {
   font-weight: 600;
 }
 .shell-nav-link[data-active] .shell-page-icon {
-  color: var(--success);
+  color: var(--foreground);
 }
 .shell-section-pages .shell-nav-badges:not(:empty) {
   margin-right: -18px;
@@ -1353,11 +1318,11 @@ span.ri:hover {
   }
 }
 .shell-sidebar-inner .sb-foot {
-  padding: 9px 10px;
+  padding: 12px;
   background: var(--surface-2);
 }
 .sb-foot .shell-dot {
-  box-shadow: 0 0 8px var(--sig-soft);
+  box-shadow: none;
 }
 @container (max-width:230px) {
   .shell-sidebar-inner .sb-top {
@@ -1428,9 +1393,10 @@ span.ri:hover {
 .shell-sidebar > .pane-divider {
   right: 0;
 }
-.shell-sidebar > .pane-divider::after {
+.shell-sidebar > .pane-divider:not(:hover, :focus-visible, :active)::after {
   left: auto;
   right: 0;
+  background: var(--line);
 }
 
 /* DashboardMain remounts its scroll viewport on every page change. */

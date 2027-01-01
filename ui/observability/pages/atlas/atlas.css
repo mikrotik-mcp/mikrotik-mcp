@@ -1,7 +1,7 @@
 .at {
   --ink: var(--chart-1);
   display: grid;
-  gap: 18px;
+  gap: 16px;
   grid-template-columns: minmax(0, 1fr);
   color: var(--foreground);
   font-size: 13px;
@@ -95,29 +95,14 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  min-height: 170px;
-  background:
-    radial-gradient(
-      ellipse at 82% 105%,
-      color-mix(in srgb, var(--ink) 20%, transparent),
-      transparent 58%
-    ),
-    var(--card);
+  min-height: 132px;
+  background: var(--muted);
   border: 1px solid var(--line);
-  border-radius: 18px;
-}
-.ax-title:before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: radial-gradient(circle at center, var(--stroke) 0.85px, transparent 1.1px) 0 0/14px
-    14px;
-  mask-image: linear-gradient(95deg, transparent 27%, black 82%);
+  border-radius: var(--panel-radius);
 }
 .ax-title > div {
   max-width: 62%;
-  padding: clamp(20px, 3cqw, 40px);
+  padding: 20px;
 }
 .ax-art {
   position: absolute;
@@ -128,7 +113,6 @@
   transform: translateY(-50%);
   color: var(--ink);
   z-index: -1;
-  filter: drop-shadow(0 10px 12px rgb(0 0 0 / 25%));
 }
 .ax-caption,
 .ax-directory header small,
@@ -140,9 +124,9 @@
   letter-spacing: 0.11em;
 }
 .ax-title h2 {
-  font: 660 clamp(25px, 3.8cqw, 50px)/1.07 var(--font-sans);
-  letter-spacing: -0.055em;
-  margin: 8px 0 11px;
+  font: var(--page-title);
+  letter-spacing: -0.015em;
+  margin: 6px 0 4px;
   text-wrap: balance;
 }
 .ax-title p,
@@ -188,19 +172,14 @@
 }
 .ax-directory header {
   grid-row: span 4;
-  padding: 22px 18px;
-  border-radius: 14px;
-  background: linear-gradient(
-    145deg,
-    color-mix(in srgb, var(--ink) 14%, var(--card)),
-    transparent 78%
-  );
-  border-top: 2px solid var(--ink);
+  padding: 20px;
+  border-radius: var(--panel-radius);
+  background: var(--muted);
 }
 .ax-directory h3 {
-  margin: 18px 0 10px;
-  letter-spacing: -0.035em;
-  font: 650 clamp(20px, 2.4cqw, 32px)/1.1 var(--font-sans);
+  margin: 12px 0 8px;
+  letter-spacing: -0.015em;
+  font: var(--page-title);
   text-wrap: balance;
 }
 .ax-directory header span {
@@ -210,8 +189,8 @@
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: start;
-  gap: 14px;
-  padding: 18px 8px;
+  gap: 12px;
+  padding: 16px 8px;
   border-top: 1px solid var(--line);
   color: inherit;
   text-decoration: none;
@@ -345,7 +324,7 @@
 .ax-builder,
 .ax-report {
   padding: clamp(15px, 2.4cqw, 28px);
-  gap: 18px;
+  gap: 16px;
   border-radius: 16px;
   background: var(--card);
   border: 1px solid var(--line);
@@ -353,7 +332,7 @@
 .ax-review,
 .ax-builder {
   display: grid;
-  gap: 14px;
+  gap: 12px;
 }
 .ax-builder code,
 .ax-settings code,
@@ -374,7 +353,7 @@
   display: grid;
   grid-template-columns: 70px 1fr auto;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   padding: 15px 0;
   border-top: 1px solid var(--line);
   font: 12px var(--font-mt);
@@ -578,7 +557,7 @@
 .at-ports {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: 12px;
   background: var(--console);
   border-radius: 8px;
   padding: 12px;
@@ -642,7 +621,7 @@
   grid-column: 1/-1;
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   overflow-wrap: anywhere;
   border-bottom: 1px solid var(--line);
   padding-bottom: 10px;
@@ -724,7 +703,7 @@
 .ax-matrix {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 18px;
+  gap: 16px;
   background:
     radial-gradient(
         circle at center,
@@ -920,7 +899,6 @@
   }
   .ax-title h2 {
     max-width: 65%;
-    font-size: 25px;
   }
   .ax-title p {
     max-width: 100%;
@@ -1127,7 +1105,7 @@
   min-height: 230px;
   border: 0;
   padding: clamp(16px, 3cqw, 42px);
-  gap: 18px;
+  gap: 16px;
 }
 .at .ax-reader article > h3 {
   font-size: clamp(19px, 2.4cqw, 28px);
@@ -1167,7 +1145,7 @@
 }
 .ax-index {
   display: grid;
-  gap: 14px;
+  gap: 12px;
 }
 .ax-index h3 {
   display: flex;
@@ -1184,7 +1162,7 @@
 }
 .ax-index[data-mode="dude"] > div {
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 18px;
+  gap: 16px;
 }
 .ax-topic {
   min-width: 0;
@@ -1390,7 +1368,7 @@
 .ax-bench {
   display: grid;
   min-width: 0;
-  gap: 14px;
+  gap: 12px;
 }
 .ax-bench {
   padding: 20px;
@@ -1427,7 +1405,7 @@
   display: grid;
   grid-template-columns: minmax(0, 30%) 1fr minmax(110px, auto);
   align-items: center;
-  gap: 14px;
+  gap: 12px;
 }
 .ax-bench b {
   overflow-wrap: anywhere;
@@ -1484,7 +1462,7 @@
 .ax-preview {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
+  gap: 12px;
   min-width: 0;
 }
 .ax-preview .ax-command-line {
@@ -1664,7 +1642,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: 12px;
   color: var(--text-secondary);
   font: 12px var(--font-mt);
 }
@@ -1714,7 +1692,6 @@
 @container (max-width:500px) {
   .ax-title h2 {
     max-width: 62%;
-    font-size: clamp(21px, 6.6cqw, 26px);
   }
   .ax-art {
     width: 42%;

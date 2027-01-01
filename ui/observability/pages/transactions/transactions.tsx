@@ -5,8 +5,8 @@
  * A distributed change is confusing because it is in several places at once,
  * so the page is built around a **swimlane**: one lane per participant,
  * columns PREPARE → VERIFY → COMMIT, each cell resolving green / amber / red as
- * the coordinator moves. A finished transaction opens inline under the KPIs; a
- * live one opens the review dialog (Cfg-Txn-Review), where it can be aborted.
+ * the coordinator moves. Selecting a finished transaction opens its drawer.
+ * Selecting a live one opens the review dialog, where it can be aborted.
  * Live updates ride the shared `/api/stream` socket (message type `txn`).
  */
 import "./transactions.css";
@@ -441,7 +441,7 @@ function Review({ id, onClose }: { id: string; onClose: () => void }): ReactNode
       {!txn ? (
         <LoadingState label="Loading transaction" layout="cards" />
       ) : (
-        <div className="txn-review flex flex-col gap-4">
+        <div className="monitor-dialog-body txn-review flex flex-col gap-4">
           {live ? (
             <MonitorNote tone="warn" icon={<Clock aria-hidden="true" />}>
               <b>In flight.</b> Changes are staged in Safe Mode on each participant and are not
@@ -514,11 +514,8 @@ function Review({ id, onClose }: { id: string; onClose: () => void }): ReactNode
 export function TransactionsView(): ReactNode {
   const [rows, setRows] = useState<TxnRecord[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [picked, setPicked] = useState<string | null | undefined>(undefined);
+  const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [autoOpen] = useState(
-    () => !(typeof matchMedia === "function" && matchMedia("(max-width: 640px)").matches),
-  );
 
   const load = useCallback(() => {
     return api<{ transactions: TxnRecord[]; error?: string }>("/api/txn")
@@ -540,9 +537,6 @@ export function TransactionsView(): ReactNode {
   const live = rows.filter((r) => r.state === undefined);
   const partial = rows.filter((r) => r.state === "PARTIAL");
   const committed = rows.filter((r) => r.state === "COMMITTED");
-  // Until someone picks a row, open the newest partial: it is the one that needs a human.
-  // On a phone the drawer is a full-screen sheet, so it does not open by itself there.
-  const selected = picked === undefined ? (autoOpen ? (partial[0]?.id ?? null) : null) : picked;
   const selectedRow = rows.find((r) => r.id === selected);
   const reviewing = selectedRow !== undefined && selectedRow.state === undefined;
   // The drawer walks the finished transactions; a live one opens its review instead.
@@ -554,8 +548,8 @@ export function TransactionsView(): ReactNode {
       : {
           index: at,
           total: finished.length,
-          onPrev: at > 0 ? () => setPicked(finished[at - 1]!.id) : undefined,
-          onNext: at < finished.length - 1 ? () => setPicked(finished[at + 1]!.id) : undefined,
+          onPrev: at > 0 ? () => setSelected(finished[at - 1]!.id) : undefined,
+          onNext: at < finished.length - 1 ? () => setSelected(finished[at + 1]!.id) : undefined,
         };
 
   const worst = partial[0];
@@ -563,7 +557,7 @@ export function TransactionsView(): ReactNode {
   const stuck = worst?.participants.filter((p) => p.stage === "rollback-failed");
 
   return (
-    <section className="txn grid content-start gap-[18px]">
+    <section className="txn grid content-start gap-4">
       <PageIntro
         eyebrow="Transactions · prepare, verify, commit everywhere"
         verdict={
@@ -628,10 +622,10 @@ export function TransactionsView(): ReactNode {
       )}
 
       {selected && !reviewing && (
-        <Detail id={selected} onClose={() => setPicked(null)} nav={drawerNav} />
+        <Detail id={selected} onClose={() => setSelected(null)} nav={drawerNav} />
       )}
       {selected && reviewing && (
-        <Review key={selected} id={selected} onClose={() => setPicked(null)} />
+        <Review key={selected} id={selected} onClose={() => setSelected(null)} />
       )}
 
       <MonitorPanel
@@ -670,7 +664,7 @@ export function TransactionsView(): ReactNode {
                 key={r.id}
                 title={r.label ?? r.id}
                 sub={`${r.state ?? "LIVE"} · ${ago(r.ts)}`}
-                onOpen={() => setPicked(r.id)}
+                onOpen={() => setSelected(r.id)}
                 cells={{
                   state: { value: r.state ?? "LIVE" },
                   txn: { value: r.label ?? r.id, kind: "id" },
@@ -689,8 +683,8 @@ export function TransactionsView(): ReactNode {
                   className="monitor-row txn-hist"
                   data-selected={r.id === selected || undefined}
                   aria-pressed={r.id === selected}
-                  onClick={() => setPicked(r.id)}
-                  onKeyDown={onRowKey(() => setPicked(r.id))}
+                  onClick={() => setSelected(r.id)}
+                  onKeyDown={onRowKey(() => setSelected(r.id))}
                 >
                   <span data-col="state" className="trunc">
                     {r.state ? (

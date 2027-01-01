@@ -118,7 +118,7 @@ export function S3Manage(): ReactNode {
 
   if (!data.configured)
     return (
-      <section className="s3 grid content-start gap-[18px]">
+      <section className="s3 grid content-start gap-4">
         <PageIntro eyebrow="S3 backups · off-site copies" verdict="S3 is not configured." />
         <MonitorPanel title="Bucket objects">
           <MonitorEmpty icon={<Cloud />} title="S3 is not configured">
@@ -151,7 +151,7 @@ export function S3Manage(): ReactNode {
     o.lastModified ? stamp(Date.parse(o.lastModified)) : "—";
 
   return (
-    <section className="s3 grid content-start gap-[18px]">
+    <section className="s3 grid content-start gap-4">
       <PageIntro
         eyebrow="S3 backups · off-site copies"
         verdict={

@@ -51,12 +51,11 @@
     white-space: nowrap;
   }
 
-  /* Page rhythm: the board's 18px gap between sections, 14px on phones. */
   .sr-stack {
-    gap: 18px;
+    gap: 16px;
   }
 
-  /* Section cards: KPI glass you can press. The pressed one glows teal. */
+  /* Section metrics also select the router inventory table. */
   .monitor-strip.sr-sections {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -73,10 +72,8 @@
     background: var(--glass-2);
   }
   .monitor-metric.sr-section[aria-pressed="true"] {
-    box-shadow:
-      inset 0 0 0 1px var(--sig),
-      inset 0 -2px 0 var(--sig),
-      0 0 24px var(--sig-soft);
+    box-shadow: inset 0 0 0 1px var(--brand);
+    background: var(--acc-soft);
   }
   .sr-section:focus-visible {
     outline: 2px solid var(--ring);
@@ -194,7 +191,7 @@
 @media (max-width: 639px) {
   .service-routing.sr-stack,
   .service-routing .sr-stack {
-    gap: 14px;
+    gap: 12px;
   }
   .service-routing .sr-exits-map {
     display: none;

@@ -453,7 +453,7 @@ export function RolloutView({ switcher }: { switcher?: ReactNode }): ReactNode {
   );
 
   return (
-    <section className="plan grid content-start gap-[18px]">
+    <section className="plan grid content-start gap-4">
       <PageIntro
         eyebrow="Change plan · rollout"
         verdict={verdict}

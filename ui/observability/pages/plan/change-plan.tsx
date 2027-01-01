@@ -363,7 +363,7 @@ export function ChangePlanView(): ReactNode {
   const commands = plan ? `${plan.counts.total} command${plan.counts.total === 1 ? "" : "s"}.` : "";
 
   return (
-    <section className="plan grid content-start gap-[18px]">
+    <section className="plan grid content-start gap-4">
       <PageIntro
         eyebrow="Change plan · dry-run"
         verdict={

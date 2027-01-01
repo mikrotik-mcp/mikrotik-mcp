@@ -56,7 +56,7 @@ export function CallsLine({
       title: span,
       sub: t != null ? dayWord(t) : undefined,
       rows: [
-        { label: "Calls", value: values[i]!.toLocaleString("en-US"), color: "var(--sig)" },
+        { label: "Calls", value: values[i]!.toLocaleString("en-US"), color: "var(--chart-1)" },
         { label: "Failed", value: failed[i]!.toLocaleString("en-US"), color: "var(--destructive)" },
       ],
       ...(prev != null
@@ -97,8 +97,8 @@ export function CallsLine({
           <>
             <defs>
               <linearGradient id={areaId} x1="0" x2="0" y1="0" y2="1">
-                <stop stopColor="var(--sig)" stopOpacity={0.29} />
-                <stop offset="1" stopColor="var(--sig)" stopOpacity={0.015} />
+                <stop stopColor="var(--chart-1)" stopOpacity={0.29} />
+                <stop offset="1" stopColor="var(--chart-1)" stopOpacity={0.015} />
               </linearGradient>
             </defs>
             <path d={`${d} L${W},${H} L0,${H} Z`} fill={`url(#${areaId})`} />
@@ -106,7 +106,7 @@ export function CallsLine({
               data-draw
               d={d}
               fill="none"
-              stroke="var(--sig)"
+              stroke="var(--chart-1)"
               strokeWidth="2"
               strokeLinejoin="round"
               strokeLinecap="round"
@@ -125,6 +125,8 @@ export function CallsLine({
               ) : null,
             )}
             <LineHover
+              key={n}
+              color="var(--chart-1)"
               width={W}
               height={H}
               points={points}

@@ -7,7 +7,7 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
   line-height: 21px;
 }
 .sec-mono {
@@ -69,7 +69,7 @@
 .sec-grid {
   display: grid;
   min-width: 0;
-  gap: 14px;
+  gap: 12px;
 }
 .sec-grid > * {
   min-width: 0;
@@ -78,7 +78,7 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 /* A failed row without the selected tint (the boards' .row.fail). */
 .monitor-row.sec-fail {
@@ -113,7 +113,7 @@
 .sec-donut {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 16px;
 }
 .sec-donut ul {
   display: flex;
@@ -160,7 +160,7 @@
 .sec-drawer-stack {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 .kit-drawer .sec-evidence {
   max-height: none;
@@ -171,7 +171,7 @@
 .sec-inc-detail {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
-  gap: 18px;
+  gap: 16px;
   border-top: 1px solid var(--line);
   padding: 4px 18px 18px 46px;
 }
@@ -263,7 +263,7 @@
 }
 .sec-schedule-fields {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: 12px;
   margin-top: 12px;
 }
@@ -277,8 +277,9 @@
 }
 .sec-schedule-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   margin-top: 12px;
 }
 .sec-link {
@@ -335,10 +336,8 @@
 }
 .sec-phone-head h1 {
   color: var(--text-emphasis);
-  font-size: 26px;
-  font-weight: 600;
-  line-height: 32px;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.015em;
+  font: var(--page-title);
 }
 .sec-phone-head h1 em {
   color: var(--destructive);
@@ -428,7 +427,7 @@
 .sec-refs {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: 12px;
   font-size: 12px;
 }
 .sec-refs a {
@@ -568,7 +567,7 @@
 
 @media (max-width: 899px) {
   .sec-page {
-    gap: 14px;
+    gap: 12px;
   }
   .sec-grid {
     grid-template-columns: minmax(0, 1fr) !important;
@@ -638,9 +637,6 @@
   .sec-phone-late {
     order: 1;
   }
-  .sec-schedule-fields {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .sec-donut {
     flex-wrap: wrap;
   }
@@ -649,7 +645,7 @@
   }
   .sec-finding {
     grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
+    gap: 12px;
   }
   .sec-finding-score {
     flex-direction: row;

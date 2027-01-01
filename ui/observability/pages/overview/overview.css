@@ -1,24 +1,77 @@
-/* Overview, from the "Mon-Overview" board. Shared parts live in monitoring.css. */
-
+.overview {
+  container: overview / inline-size;
+}
 .overview-row {
   display: grid;
-  gap: 14px;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1.6fr) minmax(340px, 1fr);
 }
-.overview-row-chart {
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+.overview-row-lists > :only-child {
+  grid-column: 1 / -1;
 }
-.overview-row-lists {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+.overview .monitor-head {
+  align-items: center;
+  padding-right: 40px;
 }
-
-/* The board sets code in the lead at the mono 12px. */
+.overview .monitor-head .monitor-icon-btn {
+  top: 50%;
+  transform: translateY(-50%);
+}
+.overview .monitor-head-main {
+  flex: 1 1 360px;
+  position: static;
+}
+.overview .monitor-head-main > :is(.monitor-eyebrow, .monitor-title) {
+  padding-right: 0;
+}
 .overview .monitor-lead .mono {
   font-size: 12px;
 }
-
-/* The board's KPI row is four equal cells. */
 .overview .overview-kpis {
   grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.overview-availability.monitor-bar {
+  margin-top: auto;
+  height: 15px;
+  border-radius: 4px;
+}
+.overview-availability.monitor-bar span {
+  position: relative;
+  overflow: hidden;
+}
+.overview-availability span::before {
+  content: "";
+  position: absolute;
+  inset: 2px auto 2px 2px;
+  width: 10px;
+  border-radius: 2px;
+  background: var(--card);
+}
+.overview-reading {
+  flex: 1;
+  white-space: nowrap;
+}
+.overview-reading .monitor-bar {
+  margin-top: 4px;
+}
+.overview-routers {
+  grid-template-columns: minmax(0, 1.4fr) minmax(138px, 1fr) 64px 52px 26px;
+}
+.overview-routers > :is(:nth-child(3), :nth-child(4)) {
+  text-align: right;
+}
+.overview-latest {
+  grid-template-columns: 64px minmax(0, 2fr) minmax(0, 1fr) 26px;
+}
+.overview-risk {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.overview-risk > div:last-child {
+  min-width: 124px;
+}
+.overview-radar {
+  height: 244px;
 }
 
 /* Router map: nodes scale from their own centre; hovering one dims the rest. */
@@ -33,26 +86,49 @@
   opacity: 0.35;
 }
 
-@media (max-width: 1100px) {
-  .overview-row-chart,
-  .overview-row-lists {
+@container overview (max-width: 860px) {
+  .overview-row {
     grid-template-columns: minmax(0, 1fr);
   }
   .overview .overview-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-
-@media (max-width: 639px) {
-  .overview-risk {
-    flex-wrap: wrap;
+@container overview (max-width: 580px) {
+  .overview .monitor-head {
+    padding-right: 0;
   }
-  /* Two narrow KPI cells: the hint gets the spark's room. */
-  .overview .monitor-metric .monitor-spark {
+  .overview .monitor-head-main {
+    padding-right: 32px;
+  }
+  .overview .monitor-head .monitor-icon-btn {
+    top: 0;
+    transform: none;
+  }
+  .overview-routers,
+  .overview-latest {
+    gap: 6px;
+    padding-inline: 12px;
+  }
+  .overview-routers {
+    grid-template-columns: minmax(0, 1fr) 56px 50px 38px 26px;
+  }
+  .overview-routers .monitor-meter {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    font-size: 11px;
+    line-height: 16px;
+  }
+  .overview-reading .monitor-bar {
     display: none;
   }
-  .overview .monitor-metric .monitor-metric-hint {
-    padding-right: 0;
+  .overview-latest {
+    grid-template-columns: 44px minmax(0, 1fr) 68px 26px;
+  }
+  .overview-kpis .monitor-metric-label {
+    gap: 4px;
+    font-size: 13px;
   }
 }
 

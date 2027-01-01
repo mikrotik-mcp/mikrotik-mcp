@@ -7,7 +7,7 @@
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: 18px;
+  gap: 16px;
 }
 
 /* Text helpers: the board's .mono, .mut, .faint, .num, .trunc. */
@@ -271,12 +271,12 @@
 .ovpn-grid-treemap {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-  gap: 14px;
+  gap: 12px;
 }
 .ovpn-grid-halves {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 14px;
+  gap: 12px;
 }
 .ovpn-treemap {
   display: flex;

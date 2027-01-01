@@ -4,7 +4,7 @@
   --ll-ink: color-mix(in srgb, var(--chart-3) 11%, black);
   --ll-space: clamp(16px, 2.1cqi, 26px);
   display: grid;
-  gap: 18px;
+  gap: 16px;
   grid-template-columns: minmax(0, 1fr);
   color: var(--foreground);
   font: 14px/1.5 var(--font-sans, sans-serif);
@@ -35,7 +35,8 @@
   line-height: 1.2;
 }
 .ll-page h2 {
-  font-size: clamp(20px, 2.2cqi, 25px);
+  letter-spacing: -0.015em;
+  font: var(--page-title);
 }
 .ll-page h2 svg,
 .ll-page a,
@@ -102,7 +103,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(282px, 28%, 338px);
   align-items: start;
-  gap: 18px;
+  gap: 16px;
 }
 .ll-work {
   grid-area: 1/1;
@@ -149,7 +150,7 @@
   padding: 16px 10px 12px;
 }
 .ll-path-head {
-  gap: 14px;
+  gap: 12px;
   padding: 0 10px 14px;
   border-bottom: var(--ll-rule);
 }
@@ -245,26 +246,15 @@
   border-bottom-right-radius: 0;
   padding: var(--ll-space) var(--ll-space) 14px;
   border-bottom: var(--ll-rule);
-  background:
-    radial-gradient(
-      ellipse at 50% 80%,
-      color-mix(in srgb, var(--chart-3) 13%, transparent),
-      transparent 70%
-    ),
-    linear-gradient(
-      110deg,
-      color-mix(in srgb, var(--chart-1) 7%, transparent),
-      transparent 55%,
-      var(--sig-soft)
-    );
+  background: var(--muted);
 }
 .ll-label {
   color: var(--chart-1);
 }
 .ll-stage .ll-title {
-  font-size: clamp(24px, 2.85cqi, 35px);
   margin-top: 8px;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.015em;
+  font: var(--page-title);
 }
 .ll-stage > p {
   max-width: 72ch;

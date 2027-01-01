@@ -14,10 +14,6 @@
  *   --brand   is the identity colour (nav, focus ring, links),
  *             separate from success/warning/error semantics.
  */
-/* Must precede every other rule: `@import url()` is only legal at the top of a
-   stylesheet. Kept in CSS (not an index.html <link>) because the build inliner
-   reads stylesheet links off disk and would choke on a remote href. */
-@import url("https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono:wght@400;500;600&display=swap");
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "../shared/estedad.css";
@@ -31,78 +27,108 @@
 /* shadcn's dark variant keys off a `.dark` class on <html>, set by main.tsx. */
 @custom-variant dark (&:is(.dark *));
 
-/* Neutral surfaces are shared by the shell, pages, charts and body portals.
-   Mint signals activity, blue identifies data, and amber and coral flag problems. */
+/* Keep the dashboard self-contained when the server has no Internet access. */
+@font-face {
+  font-family: Geist;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/geist/files/geist-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: Inter;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-weight: 100 800;
+  font-display: swap;
+  src: url("@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2")
+    format("woff2");
+}
+
+/* Unslop Dashboard surfaces. Green is for health, blue for actions and data. */
 :root {
   --radius: 0.625rem;
-  --background: #f6f6f7;
-  --foreground: #18181b;
+  --background: #ffffff;
+  --foreground: #111111;
   --card: #ffffff;
   --card-foreground: var(--foreground);
   --popover: #ffffff;
   --popover-foreground: var(--foreground);
-  --primary: var(--chart-1);
+  --primary: var(--brand);
   --primary-foreground: #ffffff;
-  --secondary: #ececee;
+  --secondary: #f2f4f7;
   --secondary-foreground: var(--foreground);
-  --muted: #ededf0;
-  --muted-foreground: #606067;
-  --accent: #e7e7ea;
+  --muted: #f9f9fb;
+  --muted-foreground: #60636b;
+  --accent: #f1f3f7;
   --accent-foreground: var(--foreground);
-  --destructive: #b42341;
+  --destructive: #bb242e;
   --destructive-foreground: var(--primary-foreground);
-  --success: #006840;
-  --warning: #874700;
-  --border: rgba(15, 15, 18, 0.12);
-  --input: rgba(15, 15, 18, 0.23);
-  --shell-sidebar: #fbfbfc;
-  --shell-selected: color-mix(in srgb, var(--sig) 10%, var(--shell-sidebar));
+  --success: #167238;
+  --warning: #955000;
+  --border: #e5e7eb;
+  --input: #d7dae0;
+  --sidebar-tint: linear-gradient(90deg, #fbf9f7, #f8f7fc);
+  --field-fill: #f1f3f7;
+  --action: #194afb;
+  --on-action: #ffffff;
+  --track-soft: #efe7fc;
+  --font-ui: Estedad, Inter, system-ui, sans-serif;
+  --page-title: 600 18px/24px var(--font-sans);
+  --control-radius: 6px;
+  --panel-radius: 12px;
+  --pill-radius: 4px;
+  --shell-sidebar: #f9f8fb;
+  --shell-selected: linear-gradient(90deg, #f0eeec, #ebeaef);
   --shell-shadow: inset 0 0 0 1px var(--line);
 
   --surface-2: #ffffff;
-  --surface-3: #f0f0f2;
+  --surface-3: #f5f5f7;
   --console: #fafafa;
-  --glass: rgba(255, 255, 255, 0.88);
-  --glass-2: #f4f4f5;
-  --glass-3: #e4e4e7;
+  --glass: var(--card);
+  --glass-2: var(--muted);
+  --glass-3: var(--accent);
   --line: var(--border);
   --line-2: var(--input);
-  --sig: #006651;
+  --sig: #08734c;
   --sig-fill: color-mix(in srgb, var(--sig) 12%, transparent);
-  --sig-soft: color-mix(in srgb, var(--sig) 9%, transparent);
+  --sig-soft: #e4f9eb;
   --acc-soft: color-mix(in srgb, var(--brand) 10%, transparent);
-  --warn-soft: color-mix(in srgb, var(--warning) 9%, transparent);
-  --bad-soft: color-mix(in srgb, var(--destructive) 9%, transparent);
+  --warn-soft: #fef3c7;
+  --bad-soft: #ffe9ea;
   --on-sig: var(--primary-foreground);
   --scrim: rgba(9, 9, 11, 0.36);
   --glow: 0 0 0;
-  --shadow-overlay: 0 24px 64px rgba(9, 9, 11, 0.18);
+  --shadow-overlay: 0 8px 32px rgb(17 24 39 / 0.12);
   --page-glow: var(--background);
 
   --overlay-02: rgba(15, 15, 18, 0.025);
   --overlay-03: rgba(15, 15, 18, 0.04);
   --overlay-04: rgba(15, 15, 18, 0.06);
   --overlay-08: rgba(15, 15, 18, 0.08);
-  --text-faint: #69696f;
-  --text-emphasis: #08080a;
+  --text-faint: #656973;
+  --text-emphasis: var(--foreground);
   --chart-grid: var(--line);
-  --text-secondary: #44444b;
+  --text-secondary: #505158;
   --on-accent: var(--primary-foreground);
   --shadow-button: inset 0 0 0 1px var(--line-2);
-  --page-accent: var(--chart-3);
+  --page-accent: #194afb;
   --page-accent-2: var(--chart-1);
   --brand: var(--page-accent);
   --brand-foreground: var(--primary-foreground);
-  --ring: var(--sig);
+  --ring: var(--brand);
 
   /* Chart series stay distinct from the alarm colours, including on light cards. */
-  --chart-1: #125bb6;
+  --chart-1: #2454d8;
   --chart-2: var(--sig);
-  --chart-3: #6940c4;
-  --chart-4: #a33f04;
+  --chart-3: #6d36c5;
+  --chart-4: #ac480a;
   --chart-5: #ac227b;
   --chart-dot: #d6d6da;
-  /* Distinct silver, graphite and stone tones for categorical legends. */
+  /* Categorical legends also appear in traffic charts and topology. */
   --entity-1: var(--chart-1);
   --entity-2: var(--sig);
   --entity-3: var(--chart-3);
@@ -116,11 +142,11 @@
 }
 
 .dark {
-  --background: #0b0b0c;
-  --foreground: #f5f5f6;
-  --card: #141416;
-  --popover: #18181b;
-  --sig: #49e8c1;
+  --background: #101114;
+  --foreground: #f5f6f8;
+  --card: #18191d;
+  --popover: #1e2025;
+  --sig: #65d8ac;
   --primary-foreground: #0b0b0c;
   --secondary: #202023;
   --muted: #1b1b1f;
@@ -129,31 +155,37 @@
   --destructive: #ff7084;
   --success: #58e69a;
   --warning: #ffc052;
-  --border: rgba(255, 255, 255, 0.095);
-  --input: rgba(255, 255, 255, 0.19);
+  --border: #303239;
+  --input: #41444e;
+  --sidebar-tint: linear-gradient(90deg, #18181a, #171820);
+  --shell-selected: linear-gradient(90deg, #2c2b30, #30303b);
+  --field-fill: #23242a;
+  --action: #315af0;
+  --track-soft: #302544;
+  --page-accent: #94acff;
   --shell-sidebar: #0d0d0e;
-  --surface-2: #131315;
-  --surface-3: #1e1e21;
+  --surface-2: var(--card);
+  --surface-3: #24262d;
   --console: #08080a;
-  --glass: rgba(255, 255, 255, 0.036);
-  --glass-2: rgba(255, 255, 255, 0.065);
-  --glass-3: rgba(255, 255, 255, 0.11);
+  --glass: var(--card);
+  --glass-2: #212329;
+  --glass-3: #2a2d34;
   --sig-fill: color-mix(in srgb, var(--sig) 14%, transparent);
   --sig-soft: color-mix(in srgb, var(--sig) 11%, transparent);
   --acc-soft: color-mix(in srgb, var(--brand) 13%, transparent);
   --warn-soft: color-mix(in srgb, var(--warning) 12%, transparent);
   --bad-soft: color-mix(in srgb, var(--destructive) 12%, transparent);
   --scrim: rgba(0, 0, 0, 0.7);
-  --glow: 0 0 7px;
-  --shadow-overlay: 0 24px 64px rgba(0, 0, 0, 0.56);
+  --glow: 0 0 0;
+  --shadow-overlay: 0 8px 32px rgb(0 0 0 / 0.36);
   --overlay-02: rgba(255, 255, 255, 0.02);
   --overlay-03: rgba(255, 255, 255, 0.03);
   --overlay-04: rgba(255, 255, 255, 0.045);
   --overlay-08: rgba(255, 255, 255, 0.08);
-  --text-faint: #919199;
+  --text-faint: #9a9aa4;
   --text-emphasis: #ffffff;
   --text-secondary: #bdbdc5;
-  --chart-1: #62bbff;
+  --chart-1: #85a5ff;
   --chart-3: #b89aff;
   --chart-4: #ff9858;
   --chart-5: #ff86d3;
@@ -220,11 +252,10 @@
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
 
-  /* Signal radii: 6 / 8 / 10 / 14, panels 16 (rounded-2xl), pills rounded-full. */
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: var(--panel-radius);
   --radius-2xl: 16px;
   --font-sans:
     Estedad, Geist, Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -233,25 +264,19 @@
 
 @layer base {
   :root {
-    --font-mt: Estedad, "Geist Mono", "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+    --font-mt: Estedad, "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
   }
 
   * {
     @apply border-border;
   }
 
-  /* This entry also styles dialogs and menus portalled directly into body.
-     Important base rules take precedence over per-view and utility outlines. */
-  *,
-  ::before,
-  ::after {
-    outline: none !important;
+  :where(button, input, select, textarea) {
+    font-family: var(--font-ui);
   }
 
-  :focus-within {
-    --tw-ring-shadow: 0 0 transparent !important;
-    --tw-ring-offset-shadow: 0 0 transparent !important;
-    --tw-inset-ring-shadow: 0 0 transparent !important;
+  :where(.lucide) {
+    stroke-width: 1.5;
   }
 
   body {
@@ -272,6 +297,19 @@
   html.dark {
     color-scheme: dark;
   }
+}
+
+/* Shared keyboard focus also reaches controls in body portals. */
+:focus-visible:not([data-slot="scroll-area-viewport"], main),
+:is(.kit-input, .kit-tags, .kit-step, .kit-ta, .monitor-field, .pal-in):has(
+  :is(input, textarea):focus-visible
+) {
+  outline: 2px solid var(--ring) !important;
+  outline-offset: -2px;
+}
+:is(.kit-input, .kit-tags, .kit-step, .kit-ta, .monitor-field, .pal-in)
+  :is(input, textarea):focus-visible {
+  outline: none !important;
 }
 
 /*

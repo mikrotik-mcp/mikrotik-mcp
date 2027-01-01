@@ -6,7 +6,7 @@
     display: grid;
     align-content: start;
     min-width: 0;
-    gap: 14px;
+    gap: 12px;
   }
   .ts-page {
     font-size: 13px;
@@ -71,30 +71,14 @@
   }
   .ts-empty {
     position: relative;
-    isolation: isolate;
     overflow: hidden;
-    padding: 22px;
-    background:
-      radial-gradient(
-        ellipse at top right,
-        color-mix(in srgb, var(--entity-3) 14%, transparent),
-        transparent 65%
-      ),
-      var(--overlay-03);
-  }
-  .ts-empty:before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: radial-gradient(var(--line-2) 1px, transparent 1px) 0 0/14px 14px;
-    mask-image: linear-gradient(90deg, transparent 35%, black);
-    pointer-events: none;
+    padding: 24px;
+    background: var(--card);
   }
   .ts-cover h2,
   .ts-empty h2 {
-    font-size: clamp(18px, 2vw, 24px);
-    font-weight: 600;
+    font-size: 17px;
+    font-weight: 500;
     line-height: 1.45;
   }
   .ts-cover p,
@@ -155,7 +139,7 @@
     grid-template-columns: 18px minmax(0, 1fr) auto;
     align-items: start;
     text-align: start;
-    gap: 14px;
+    gap: 12px;
     padding: 13px 10px;
     border-radius: 10px;
     line-height: 1.6;
@@ -197,23 +181,17 @@
   .ts-starter {
     display: grid;
     justify-items: center;
-    gap: 18px;
-    border-radius: 20px;
-    padding: clamp(20px, 5vw, 68px) 18px;
+    gap: 16px;
+    border-radius: var(--panel-radius);
+    padding: 32px 16px;
     border: 1px solid var(--line);
-    background:
-      radial-gradient(
-        ellipse at 50% 12%,
-        color-mix(in srgb, var(--entity-3) 14%, transparent),
-        transparent 55%
-      ),
-      radial-gradient(var(--line) 1px, transparent 1px) 0 0/19px 19px;
+    background: var(--muted);
     text-align: center;
   }
   .ts-starter h2 {
-    font-size: clamp(22px, 3vw, 34px);
+    font-size: 18px;
     font-weight: 600;
-    letter-spacing: -0.03em;
+    letter-spacing: -0.015em;
   }
   .ts-starter p,
   .ts-starter small {
@@ -222,11 +200,6 @@
     color: var(--text-secondary);
   }
   .ts-starter textarea {
-    width: min(100%, 600px);
-    padding: 16px;
-    border: 1px solid var(--line-2);
-    border-radius: 14px;
-    background: var(--background);
     font-size: 14px;
     line-height: 1.65;
   }
@@ -552,27 +525,25 @@
     flex-wrap: wrap;
   }
   .ts-mast h1 {
-    font-size: clamp(23px, 3cqw, 31px);
-    letter-spacing: -0.04em;
-    font-weight: 650;
+    letter-spacing: -0.015em;
+    font: var(--page-title);
   }
   .ts-mast nav {
     padding: 4px;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    background: var(--overlay-03);
-    gap: 3px;
+    border-radius: 8px;
+    background: var(--field-fill);
+    gap: 4px;
   }
   .ts-mast nav button {
-    border-radius: 8px;
-    padding: 7px 12px;
+    border-radius: var(--control-radius);
+    padding: 8px 12px;
     color: var(--text-secondary);
-    font-weight: 550;
+    font-weight: 500;
     cursor: pointer;
   }
   .ts-mast nav button[aria-pressed="true"] {
-    color: var(--sig);
-    background: var(--sig-soft);
+    color: var(--foreground);
+    background: var(--card);
   }
   .ts-mast nav button:hover {
     background: var(--glass-3);
@@ -619,7 +590,7 @@
   .ts-summary {
     display: grid;
     align-items: start;
-    gap: 14px;
+    gap: 12px;
     flex-basis: 100%;
     grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
     border-top: 1px solid var(--line);

@@ -7,14 +7,14 @@
 .capsman-manager {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   padding: 14px 18px;
 }
 .capsman-manager-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   min-width: 0;
 }
 .capsman-manager-name {
@@ -61,7 +61,7 @@
   display: grid;
   grid-template-columns: 96px minmax(0, 1fr);
   align-items: stretch;
-  gap: 14px;
+  gap: 12px;
 }
 .capsman-floor-head {
   display: flex;
@@ -96,7 +96,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
   align-items: start;
-  gap: 14px;
+  gap: 12px;
 }
 .capsman-pair > .monitor-panel {
   align-self: stretch;

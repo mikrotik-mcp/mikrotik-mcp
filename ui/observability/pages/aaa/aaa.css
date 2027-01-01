@@ -3,13 +3,12 @@
   display: grid;
   min-width: 0;
   align-content: start;
-  gap: 18px;
+  gap: 16px;
 }
-/* The header block: page intro over the tab strip, 14px apart. */
 .aaa-head {
   display: grid;
   min-width: 0;
-  gap: 14px;
+  gap: 12px;
 }
 .aaa-head .monitor-head-main,
 .aaa-head .monitor-head[data-layout="verdict"] .monitor-head-main {
@@ -76,7 +75,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   padding: 12px 18px;
   font-size: 13px;
   line-height: 21px;
@@ -210,7 +209,7 @@
 .aaa-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: 12px;
 }
 .aaa-password {
   padding-right: 4px;
@@ -282,12 +281,12 @@
 /* ── Settings tab ──────────────────────────────────────────────────────────── */
 .aaa-settings {
   display: grid;
-  gap: 14px;
+  gap: 12px;
 }
 .aaa-settings-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 14px;
+  gap: 12px;
 }
 .aaa-settings-actions {
   display: flex;
@@ -716,7 +715,7 @@
 .policy-limits {
   grid-column: 1 / -1;
   display: grid;
-  gap: 14px;
+  gap: 12px;
   min-width: 0;
   padding-top: 18px;
   border-top: 1px dashed var(--border);

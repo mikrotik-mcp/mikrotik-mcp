@@ -3,7 +3,7 @@
   --wa-media: var(--chart-4);
 }
 .wa-hero .monitor-head[data-layout="verdict"] {
-  padding: clamp(18px, 3cqw, 34px);
+  padding: 0;
   margin: 0;
 }
 .wa-hero .monitor-head[data-layout="verdict"][data-aside] {

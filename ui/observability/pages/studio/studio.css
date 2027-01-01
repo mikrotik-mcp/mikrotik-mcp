@@ -15,10 +15,9 @@
   width: 100%;
   max-width: 1370px;
   margin: auto;
-  padding: clamp(4px, 1vw, 18px);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 24px;
+  gap: 16px;
   line-height: 1.55;
   font-size: 14px;
   color: var(--foreground);
@@ -29,10 +28,11 @@
   line-height: 1.25;
 }
 .studio h1 {
-  font-size: clamp(24px, 2.4vw, 32px);
   display: flex;
   align-items: center;
   gap: 12px;
+  letter-spacing: -0.015em;
+  font: var(--page-title);
 }
 .studio h1 svg {
   color: var(--trace);
@@ -96,7 +96,7 @@
 .studio section,
 .studio-stack {
   display: grid;
-  gap: 18px;
+  gap: 16px;
   grid-template-columns: minmax(0, 1fr);
 }
 .studio section {
@@ -277,7 +277,7 @@
 }
 .chr-run {
   display: grid;
-  gap: 14px;
+  gap: 12px;
   grid-template-columns: minmax(0, 1fr);
 }
 .studio-json {
@@ -386,7 +386,7 @@
   gap: 7px;
 }
 .lab-key {
-  gap: 18px;
+  gap: 16px;
   color: var(--muted-foreground);
   font-size: 12px;
   flex-wrap: wrap;
@@ -850,7 +850,7 @@ button.lab-row:hover {
   display: grid;
   grid-template-columns: auto auto 1fr auto;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   padding: 12px 0;
   border-bottom: 1px solid var(--border);
   overflow-wrap: anywhere;

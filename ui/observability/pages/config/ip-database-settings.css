@@ -16,14 +16,10 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  padding: 16px 18px;
-  border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent);
+  padding: 16px;
+  border: 1px solid var(--line);
   border-radius: 12px;
-  background: linear-gradient(
-    112deg,
-    color-mix(in srgb, var(--ink) 13%, transparent),
-    color-mix(in srgb, var(--ink) 4%, transparent)
-  );
+  background: var(--card);
 }
 .atlas-file[data-kind="asn"] {
   --ink: var(--entity-3);
@@ -36,19 +32,12 @@
   display: grid;
   place-items: center;
   color: var(--ink);
-  background-image: radial-gradient(currentColor 0.65px, transparent 0.8px);
-  background-size: 9px 9px;
-  mask-image: linear-gradient(90deg, transparent, #000 35%);
-  opacity: 0.48;
+  opacity: 0.6;
   pointer-events: none;
 }
 .atlas-art svg {
-  width: 95px;
-  height: 95px;
-  transform: rotate(-17deg);
-}
-.atlas-file[data-kind="asn"] .atlas-art svg {
-  transform: rotate(-11deg);
+  width: 48px;
+  height: 48px;
 }
 .atlas-file-head,
 .atlas-footer,
@@ -56,7 +45,7 @@
 .atlas-policy legend {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
 }
 .atlas-file-head,
 .atlas-footer {
@@ -73,10 +62,10 @@
   letter-spacing: 0.025em;
 }
 .atlas-file h3 {
-  margin: 19px 0 3px;
-  font-size: clamp(17px, 2.4cqw, 26px);
-  font-weight: 620;
-  letter-spacing: -0.04em;
+  margin: 16px 0 4px;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
 }
 .atlas-size,
 .atlas-transfer small,
@@ -86,7 +75,7 @@
 .atlas-transfer,
 .atlas-detail {
   display: grid;
-  gap: 5px;
+  gap: 6px;
   margin-top: 12px;
   overflow-wrap: anywhere;
 }
@@ -106,11 +95,11 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px 16px;
+  gap: 8px 16px;
   min-width: 0;
   margin: 0;
   padding: 12px;
-  border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  border: 1px solid var(--line);
   border-radius: 10px;
 }
 .atlas-policy legend {
@@ -159,11 +148,6 @@
   overflow: hidden;
   padding: 16px;
   border-radius: 16px;
-  background-image: radial-gradient(
-    ellipse at top left,
-    color-mix(in srgb, var(--sig) 16%, transparent),
-    transparent 70%
-  );
 }
 .atlas-clock-face {
   position: relative;

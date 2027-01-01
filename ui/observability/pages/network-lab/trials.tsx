@@ -186,16 +186,18 @@ export function Trials({ submit }: { submit: (data: unknown, label: string) => v
           </>
         }
       >
-        {pair.map(
-          (j, i) =>
-            j && (
-              <p key={i}>
-                {i ? "B" : "A"} · {j.name} · {j.source} → {j.destination} · {j.sourceInterface} ·{" "}
-                {j.protocol} · {j.direction} · {j.durationSeconds}s · TX {j.localTxBps / 1e6} / RX{" "}
-                {j.remoteTxBps / 1e6} Mbps
-              </p>
-            ),
-        )}
+        <div className="monitor-dialog-body grid gap-3">
+          {pair.map(
+            (j, i) =>
+              j && (
+                <p key={i}>
+                  {i ? "B" : "A"} · {j.name} · {j.source} → {j.destination} · {j.sourceInterface} ·{" "}
+                  {j.protocol} · {j.direction} · {j.durationSeconds}s · TX {j.localTxBps / 1e6} / RX{" "}
+                  {j.remoteTxBps / 1e6} Mbps
+                </p>
+              ),
+          )}
+        </div>
       </MonitorDialog>
     </div>
   );

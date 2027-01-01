@@ -35,9 +35,8 @@
   justify-content: space-between;
 }
 .mset-page > header h2 {
-  font-size: clamp(29px, 3.8cqi, 44px);
-  font-weight: 650;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.015em;
+  font: var(--page-title);
 }
 .mset-tools {
   gap: 20px;
@@ -172,13 +171,13 @@
 .mset-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
+  gap: 16px;
 }
 .mset-grid > div {
   display: grid;
   align-content: start;
   min-width: 0;
-  gap: 18px;
+  gap: 16px;
 }
 .mset-grid > div:empty {
   display: none;

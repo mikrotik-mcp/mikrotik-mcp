@@ -8,13 +8,11 @@
     min-width: 0;
   }
   .jt-head {
-    margin: 0 0 27px;
+    margin: 0 0 16px;
   }
   .jt-head h2 {
-    font-size: 33px;
-    font-weight: 650;
-    line-height: 1.16;
-    letter-spacing: -0.04em;
+    letter-spacing: -0.015em;
+    font: var(--page-title);
   }
   .jt-caption,
   .jt-flow h3 {
@@ -381,9 +379,6 @@
     }
     .jt-head {
       margin-bottom: 20px;
-    }
-    .jt-head h2 {
-      font-size: 28px;
     }
     .jt-density {
       grid-area: 2/1;

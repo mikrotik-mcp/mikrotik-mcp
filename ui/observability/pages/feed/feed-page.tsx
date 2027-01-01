@@ -72,7 +72,7 @@ export function FeedRoute() {
   } = useDashboard();
   const feedSummary = useMemo(() => summarizeCalls(visible), [visible]);
   return (
-    <section className="live-feed-page grid content-start gap-[18px]">
+    <section className="live-feed-page grid content-start gap-4">
       <PageIntro
         eyebrow="Tool call monitor"
         heading={<LiveHeading offline={liveMode === "off"} paused={paused} />}
@@ -110,6 +110,7 @@ export function FeedRoute() {
               ))}
             <MonitorButton
               size="sm"
+              variant="primary"
               icon={paused ? <Play /> : <Pause />}
               onClick={() => setPaused((p) => !p)}
             >
@@ -159,7 +160,7 @@ export function FeedRoute() {
               </span>
             </div>
           </header>
-          <div className="live-feed-filters flex flex-wrap items-center gap-2 px-[18px] py-[14px]">
+          <div className="live-feed-filters flex flex-wrap items-center gap-2 px-5 py-3">
             <label
               className="flex items-center gap-2 text-sm"
               title="Only changes this feed. Veyr monitoring continues."

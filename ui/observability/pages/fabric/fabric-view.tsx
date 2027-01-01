@@ -210,7 +210,7 @@ export function FabricView(): ReactNode {
   const shown = data?.device ?? device ?? routers?.defaultDevice;
 
   return (
-    <section className="fabric grid min-w-0 content-start gap-[18px] max-sm:gap-3.5">
+    <section className="fabric grid min-w-0 content-start gap-4 max-sm:gap-3.5">
       <PageIntro
         eyebrow={
           shown != null

@@ -5,7 +5,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 14px;
+    gap: 12px;
     flex-wrap: wrap;
     font-size: 13px;
   }
@@ -55,7 +55,7 @@
     display: grid;
     min-width: 0;
     align-items: start;
-    gap: 14px;
+    gap: 12px;
     grid-template-columns: 250px minmax(0, 1fr) 300px;
   }
   @media (max-width: 1279px) {
@@ -159,7 +159,7 @@
   .memory-fact-meta {
     display: grid;
     align-items: center;
-    gap: 14px;
+    gap: 12px;
     grid-template-columns: minmax(0, 1fr) 150px 150px 120px;
     color: var(--muted-foreground);
     font-size: 12px;
@@ -243,7 +243,7 @@
     display: flex;
     min-width: 0;
     flex-direction: column;
-    gap: 14px;
+    gap: 12px;
   }
   .memory-detail-content {
     color: var(--foreground);

@@ -15,7 +15,6 @@ import {
 } from "lucide-react";
 import {
   MonitorButton,
-  MonitorSwitch,
   MonitorDialog,
   MonitorEmpty,
   MonitorNote,
@@ -30,7 +29,7 @@ import type { Tone } from "../../components/monitoring-ui";
 import { useOperations } from "../../components/operations-ui";
 import { FlightSignal } from "./flight-signal";
 import type { FlightEvent, FlightRecord } from "../../../../src/flight-recorder/model";
-import { NumberInput, TextInput } from "../../kit";
+import { NumberInput, Switch, TextInput } from "../../kit";
 import "../../styles/monitoring.css";
 import "./flight-recorder.css";
 
@@ -459,16 +458,17 @@ export function FlightRecorderView() {
           </>
         }
       >
-        <div className="flight-dialog-body">
-          <label className="monitor-fl">
-            Adaptive sampling · 30 s during incidents
-            <MonitorSwitch
-              label="Record IP, MAC, Wi-Fi and routes in local history and exports"
-              checked={inventory}
-              onChange={setInventory}
-            />
-            <MonitorSwitch label="Adaptive sampling" checked={adaptive} onChange={setAdaptive} />
-          </label>
+        <div className="monitor-dialog-body flight-dialog-body">
+          <Switch
+            label="Record IP, MAC, Wi-Fi and routes in local history and exports"
+            checked={inventory}
+            onCheckedChange={setInventory}
+          />
+          <Switch
+            label="Adaptive sampling · 30 s during incidents"
+            checked={adaptive}
+            onCheckedChange={setAdaptive}
+          />
           <div className="monitor-fl">
             <span className="monitor-label">Sample interval · seconds</span>
             <NumberInput
@@ -530,7 +530,7 @@ export function FlightRecorderView() {
           </>
         }
       >
-        <div className="flight-dialog-body flight-freeze">
+        <div className="monitor-dialog-body flight-dialog-body flight-freeze">
           <label className="monitor-fl">
             <span className="monitor-label">Incident title</span>
             <TextInput

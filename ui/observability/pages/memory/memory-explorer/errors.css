@@ -29,13 +29,11 @@
 }
 .err-between {
   justify-content: space-between;
-  gap: 14px;
+  gap: 12px;
 }
 .err-page h2 {
-  font-size: 26px;
-  font-weight: 650;
-  letter-spacing: -0.045em;
-  line-height: 1.3;
+  letter-spacing: -0.015em;
+  font: var(--page-title);
 }
 .err-page header p,
 .err-total p,
@@ -47,7 +45,7 @@
 }
 .err-overview,
 .err-list {
-  border-radius: 18px;
+  border-radius: var(--panel-radius);
   background: var(--card);
   border: 1px solid var(--line);
   overflow: clip;
@@ -64,32 +62,9 @@
   position: relative;
   isolation: isolate;
   padding: clamp(24px, 3.8cqi, 50px) var(--err-pad);
-  background:
-    radial-gradient(
-      ellipse 32% 105% at 78% 53%,
-      color-mix(in srgb, var(--err-accent) 15%, transparent),
-      transparent
-    ),
-    radial-gradient(
-      ellipse 20% 40% at 78% 82%,
-      color-mix(in srgb, var(--err-light) 7%, transparent),
-      transparent
-    ),
-    linear-gradient(110deg, color-mix(in srgb, var(--err-accent) 4%, transparent), transparent 40%);
+  background: var(--card);
 }
-.err-hero::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(
-      circle,
-      color-mix(in srgb, var(--err-accent) 33%, transparent) 0.8px,
-      transparent 1px
-    )
-    center / 16px 16px;
-  mask-image: radial-gradient(ellipse 49% 87% at 78% 50%, black, transparent);
-  z-index: -1;
-}
+
 .err-beacon {
   position: absolute;
   width: 44%;
@@ -124,7 +99,7 @@
   color: var(--foreground);
 }
 .err-number strong {
-  font-size: clamp(48px, 6.6cqi, 78px);
+  font-size: clamp(32px, 6cqi, 38px);
   font-weight: 600;
   letter-spacing: -0.065em;
   line-height: 1.06;
@@ -234,7 +209,7 @@
 .err-log {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
+  gap: 12px;
   margin-top: 5px;
 }
 .err-log h3 {
@@ -374,9 +349,7 @@
       transparent
     );
   }
-  .err-hero::before {
-    mask-image: linear-gradient(black, transparent 68%);
-  }
+
   .err-total,
   .err-total p {
     text-align: center;

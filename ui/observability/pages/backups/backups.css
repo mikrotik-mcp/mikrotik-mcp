@@ -52,12 +52,12 @@
 .bk-cols {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-  gap: 14px;
+  gap: 12px;
 }
 .bk-create-row {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
-  gap: 10px;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 12px;
 }
 
 /* Export options: pill toggles. */

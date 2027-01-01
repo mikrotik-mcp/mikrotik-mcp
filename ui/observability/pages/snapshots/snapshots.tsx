@@ -114,7 +114,7 @@ export function SnapshotsView(): ReactNode {
 
   if (snaps.length === 0)
     return (
-      <section className="snaps grid content-start gap-[18px]">
+      <section className="snaps grid content-start gap-4">
         <PageIntro
           eyebrow="Snapshots · config history"
           verdict="No snapshots yet."
@@ -339,7 +339,7 @@ export function SnapshotsView(): ReactNode {
 
   if (diff)
     return (
-      <section className="snaps grid content-start gap-[18px]">
+      <section className="snaps grid content-start gap-4">
         <PageIntro
           eyebrow="Snapshots · time-travel diff"
           verdict={
@@ -434,7 +434,7 @@ export function SnapshotsView(): ReactNode {
     );
 
   return (
-    <section className="snaps grid content-start gap-[18px]">
+    <section className="snaps grid content-start gap-4">
       <PageIntro
         eyebrow="Snapshots · config history"
         verdict={

@@ -117,7 +117,7 @@
 @container (max-width:720px) {
   .mp-route {
     grid-template-columns: 1fr;
-    gap: 14px;
+    gap: 12px;
     padding: 16px 0;
   }
 

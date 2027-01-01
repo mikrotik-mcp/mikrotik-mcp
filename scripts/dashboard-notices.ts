@@ -12,6 +12,8 @@ export function writeDashboardNotices(directory: string) {
       .sort()
       .map((name) => `${name}\n${readFileSync(join(licenses, name), "utf8")}`)
       .concat(
+        readFileSync(join(PROJECT_ROOT, "third-party/GEIST-LICENSE"), "utf8"),
+        readFileSync(join(PROJECT_ROOT, "third-party/unslop-dashboard.LICENSE"), "utf8"),
         readFileSync(join(PROJECT_ROOT, "ui/observability/components/ui/cult-ui.LICENSE"), "utf8"),
       )
       .join("\n\n"),

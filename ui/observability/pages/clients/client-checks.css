@@ -3,7 +3,7 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
 }
 .cc-mono,
 .cc-page .cc-stack input.cc-mono {
@@ -14,7 +14,7 @@
 /* Three steps: a bar over a numbered label. */
 .cc-steps {
   display: flex;
-  gap: 14px;
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -63,19 +63,19 @@
   min-width: 0;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: start;
-  gap: 14px;
+  gap: 12px;
 }
 .cc-column {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 .cc-stack {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
 /* A select that fills its field, optionally in mono. */
@@ -244,7 +244,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: start;
-  gap: 14px;
+  gap: 12px;
 }
 .cc-trace {
   display: flex;

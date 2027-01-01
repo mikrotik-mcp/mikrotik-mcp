@@ -9,7 +9,7 @@
   .files-page {
     display: flex;
     flex-direction: column;
-    gap: 18px;
+    gap: 16px;
     min-height: calc(100dvh - 140px);
     font-size: 14px;
     line-height: 21px;
@@ -38,23 +38,21 @@
     display: flex;
     align-items: flex-end;
     gap: 24px;
-    margin: 0 0 18px;
+    margin: 0 0 16px;
   }
   .fl-head .t {
     flex: 1;
     min-width: 0;
   }
   .fl-eb {
-    margin: 0;
-    font: 500 11px/16px var(--font-mt);
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--success);
+    margin: 0 0 4px;
+    font: 500 13px/18px var(--font-sans);
+    color: var(--muted-foreground);
   }
   .fl-h1 {
     margin: 0;
-    font: 600 30px/36px var(--font-sans);
-    letter-spacing: -0.02em;
+    font: var(--page-title);
+    letter-spacing: -0.015em;
     color: var(--text-emphasis);
   }
   .fl-lead {

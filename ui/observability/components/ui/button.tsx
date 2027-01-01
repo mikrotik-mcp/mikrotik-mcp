@@ -7,19 +7,18 @@ import { Button as BeuiButton } from "../beui/registry/components/motion/button"
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-full text-[13px] font-[510] whitespace-nowrap transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40 disabled:saturate-0 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-sm text-[12.5px] font-medium whitespace-nowrap transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40 disabled:saturate-0 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        // Glass: the everyday action.
-        default:
-          "bg-secondary text-secondary-foreground shadow-[var(--shadow-button)] hover:bg-overlay-08",
+        // Everyday actions.
+        default: "bg-card text-foreground shadow-[var(--shadow-button)] hover:bg-accent",
         // Danger fill with dark ink: white on the pink fails contrast.
         destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
         outline:
           "border border-input bg-transparent text-foreground hover:bg-accent hover:text-accent-foreground",
         // Solid inverse: one decisive action per view.
-        secondary: "bg-primary text-primary-foreground hover:bg-primary/90",
+        secondary: "bg-(--action) text-(--on-action) hover:brightness-95",
         ghost: "font-normal text-muted-foreground hover:bg-accent hover:text-foreground",
         link: "text-brand underline-offset-4 hover:underline",
       },

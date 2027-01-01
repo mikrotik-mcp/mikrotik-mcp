@@ -588,7 +588,7 @@ export function ExplainView(): ReactNode {
   );
 
   return (
-    <section className="explain grid content-start gap-[18px]">
+    <section className="explain grid content-start gap-4">
       <PageIntro
         eyebrow={`Explain · ${device || "no router"} · ${sourceLabel}`}
         verdict={n ? <Verdict n={n} /> : "Explain how a router is built."}

@@ -604,7 +604,7 @@ function Migration({ target, devices }: { target: string; devices: string[] }): 
             </>
           }
         >
-          <div className="mig-dialog flex flex-col gap-4">
+          <div className="monitor-dialog-body mig-dialog flex flex-col gap-4">
             <dl className="monitor-facts">
               <dt>Plan</dt>
               <dd className="mono">

@@ -1,6 +1,6 @@
 import { HelpCircle } from "lucide-react";
 import { Toaster } from "@/components/ui/sonner";
-import { DashboardSidebar, ShellHeader } from "./dashboard-shell";
+import { DashboardSidebar, MobileSectionLinks, ShellHeader } from "./dashboard-shell";
 import { CommandPalette } from "../components/navigation/command-palette";
 import { DashboardMain } from "./dashboard-scroll";
 import { OperationsIsland } from "../components/operations/operations-island";
@@ -127,7 +127,7 @@ export function DashboardLayout() {
             />
           }
         />
-        {/* main content */}
+        {isMobile && <MobileSectionLinks view={view} />}
         <DashboardMain
           view={pageKey}
 

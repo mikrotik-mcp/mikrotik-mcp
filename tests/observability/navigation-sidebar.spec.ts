@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import {
   DashboardSidebar,
+  MobileSectionLinks,
   SIDEBAR_COLLAPSED_KEY,
   useSidebarCollapsed,
 } from "../../ui/observability/app/dashboard-shell";
@@ -97,6 +98,15 @@ test.each(["logs", "overview", "terminal"] as const)(
     expect(viewport?.querySelector("main")?.textContent).toBe("content");
   },
 );
+test("mobile navigation keeps the current section within reach when routes change", async () => {
+  for (const view of ["overview", "devices", "memory/lessons"] as const) {
+    await act(async () => root.render(h(MobileSectionLinks, { view })));
+    const nav = host.querySelector(".shell-mobile-pages [data-slot=scroll-area-viewport] nav")!;
+    expect(nav.querySelectorAll("a").length).toBeGreaterThan(1);
+    expect(nav.querySelector("a[aria-current=page]")?.getAttribute("href")).toBe(`#${view}`);
+  }
+});
+
 async function mount(view: ViewId = "openvpn") {
   await act(async () =>
     root.render(

@@ -1095,7 +1095,7 @@ export function MemoryView({
   );
 
   return (
-    <div ref={shell} className="memory-workspace flex min-w-0 flex-col gap-[18px]">
+    <div ref={shell} className="memory-workspace flex min-w-0 flex-col gap-4">
       <div className="memory-tools">
         {enabled && (
           <MonitorSearch

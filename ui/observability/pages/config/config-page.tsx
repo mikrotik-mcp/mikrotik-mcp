@@ -35,7 +35,7 @@ export function ConfigRoute() {
     setFeedLimit,
   } = useDashboard();
   return config ? (
-    <section className="config-page flex min-w-0 flex-col gap-[18px]">
+    <section className="config-page flex min-w-0 flex-col gap-4">
       <PageIntro
         eyebrow="Server settings"
         heading="Configuration"

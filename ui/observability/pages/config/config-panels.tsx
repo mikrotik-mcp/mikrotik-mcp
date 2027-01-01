@@ -167,6 +167,7 @@ export function ConfigHistoryPanel({ onRestored }: { onRestored: () => void }): 
             <span>Size</span>
             <span>Drift vs current</span>
             <span />
+            <span />
           </div>
           {data.versions.map((v, i) => {
             const latest = i === 0;
@@ -265,7 +266,7 @@ export function ConfigHistoryPanel({ onRestored }: { onRestored: () => void }): 
                     )}
                   </span>
                   <span
-                    className="flex items-center justify-end gap-1"
+                    className="config-history-actions flex items-center justify-end gap-1"
                     onClick={(e) => e.stopPropagation()}
                     onKeyDown={(e) => e.stopPropagation()}
                   >
@@ -571,7 +572,7 @@ export function FieldGuidePanel(): ReactNode {
       {sections.length === 0 ? (
         <div className="text-muted-foreground text-[11px]">No fields match “{q}”.</div>
       ) : (
-        <div className="grid gap-[18px]">
+        <div className="grid gap-4">
           {sections.map(([sec, fs]) => (
             <div key={sec}>
               <h4 className="text-brand m-0 mb-2 font-mono text-[11px] tracking-[0.09em] uppercase">
