@@ -359,6 +359,7 @@ test("each singleton previews its exact field set and emits only the confirmed p
       command.mockResolvedValueOnce("self set cmd\nchild fan-mode arg");
     if (menu === bootMenu) command.mockResolvedValueOnce("self set cmd\nchild auto-upgrade arg");
     command.mockResolvedValueOnce("");
+    if (menu === "/system/clock/manual") command.mockResolvedValueOnce("found\nv=3600");
     if (menu === "/system/health") command.mockResolvedValueOnce("enabled");
     if (menu === "/system/health/settings" || menu === bootMenu || menu === wifiHistoryMenu)
       command.mockResolvedValueOnce(JSON.stringify(properties));
@@ -491,6 +492,7 @@ test("every supported table edit binds exactly one present row and one selected 
           menu.startsWith("/mpls/traffic-eng/") ||
           mplsRules.includes(menu) ||
           menu.startsWith("/interface/mesh") ||
+          menu === "/system/ntp/client/servers" ||
           menu === "/ip/dns/forwarders"
           ? "found\nv=false"
           : snapshot,
@@ -530,7 +532,7 @@ test("every supported table edit binds exactly one present row and one selected 
             menu.startsWith("/routing/filter/community") ||
             menu === "/routing/filter/num-list"
           ? `${check} and !disabled`
-          : menu.startsWith("/interface/mesh")
+          : menu.startsWith("/interface/mesh") || menu === "/system/ntp/client/servers"
             ? expect.stringContaining(`${path} find where .id=*A and !dynamic`)
             : menu === "/ip/dns/forwarders" ||
                 menu.startsWith("/mpls/traffic-eng/") ||
@@ -1280,6 +1282,7 @@ test("all creation menus discover their own fields and check the returned stable
       command.mockResolvedValueOnce("1");
     if (menu === "/ip/dns/forwarders" || menu === "/interface/mesh" || mplsRules.includes(menu))
       command.mockResolvedValueOnce("found\nv=false");
+    if (menu === "/system/ntp/client/servers") command.mockResolvedValueOnce("found\nv=192.0.2.1");
     if (menu === "/interface/mesh/port") command.mockResolvedValueOnce("found\nv=true");
     if (menu === "/mpls/traffic-eng/interface") command.mockResolvedValueOnce("found\nv=ether2");
     if (menu === "/mpls/traffic-eng/path") command.mockResolvedValueOnce("found\nv=stage");
@@ -1362,7 +1365,7 @@ test("all creation menus discover their own fields and check the returned stable
       ...(menu.startsWith("/interface/macsec")
         ? [`${path} print count-only where .id=*F and ${expected.replace(" ", " and ")}`]
         : []),
-      ...(menu.startsWith("/interface/mesh")
+      ...(menu.startsWith("/interface/mesh") || menu === "/system/ntp/client/servers"
         ? [expect.stringContaining(`${path} find where .id=*F and !dynamic`)]
         : []),
       ...(menu === "/ip/dns/forwarders" ||
@@ -9063,6 +9066,67 @@ test.each([
   expect(await run(resetTool, confirmed)).toContain("Reset accepted");
 });
 
+test("manual DST rejects silent calendar rollover and compares signed offsets in seconds", async () => {
+  const menu = "/system/clock/manual";
+  const write = (properties: Record<string, unknown>) =>
+    run("configure_routeros_settings", { menu, confirm_menu: menu, properties });
+  for (const props of [
+    { "dst-start": "2028-02-31 13:00:00" },
+    { "dst-end": "24:00:00" },
+    { "time-zone": "+01:90" },
+    { "dst-delta": "10800" },
+  ] as const)
+    expect(await write(props)).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("found\nv=12600\nv=-3600\nv=1970-01-01 05:00:00");
+  expect(
+    await write({ "time-zone": "+03:30", "dst-delta": "-01:00", "dst-start": "05:00:00" }),
+  ).toContain("verified");
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("found\nv=3600");
+  expect(await write({ "dst-delta": "-01:00" })).toContain("unconfirmed");
+});
+test("NTP snapshots bind the retained server list and check actual reset defaults", async () => {
+  const menu = "/system/ntp/client";
+  const input = { menu, properties: {} };
+  const read = (host: string) =>
+    command
+      .mockResolvedValueOnce("self reset cmd\nchild servers arg")
+      .mockResolvedValueOnce(`found\nv=false\nv=broadcast\nv=blue\nv=${host}`);
+  read("time.example");
+  const plan = JSON.parse((await run(resetTool, input)) as string);
+  expect(plan.warning).toContain("retains");
+  const confirm = { ...input, confirm_target: plan.confirm_target };
+  read("other.example");
+  expect(await run(resetTool, confirm)).toContain("Preview again");
+  for (const [actual, expected] of [
+    ["", "unconfirmed"],
+    ["time.example", "verified"],
+  ]) {
+    read("time.example")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(`found\nv=false\nv=unicast\nv=main\nv=${actual}`);
+    expect(await run(resetTool, confirm)).toContain(expected);
+  }
+});
+test("NTP reset refuses malformed lists, multiple addresses on one source and incomplete VRF names", async () => {
+  for (const [menu, properties] of [
+    ["/system/ntp/client", { servers: "192.0.2.1,,test.invalid" }],
+    ["/system/ntp/client", { servers: "2001:0db8::1 2001:db8::1" }],
+    ["/system/ntp/server", { "broadcast-addresses": "192.0.2.255,example.org" }],
+    ["/system/ntp/client/servers", { address: "one.invalid two.invalid" }],
+  ] as const)
+    expect(
+      await run(resetTool, { menu, properties, id: menu.endsWith("/servers") ? "*2" : undefined }),
+    ).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(
+    await run(resetTool, { menu: "/system/ntp/server", properties: { vrf: "blu" } }),
+  ).toContain("exact VRF");
+  expect(command.mock.calls.map(([c]) => c)).toEqual(["/ip vrf print count-only where name=blu"]);
+});
 test("NTP reset validates the combination of explicit polling intervals and router defaults", async () => {
   for (const properties of [
     { "min-poll": 11 },

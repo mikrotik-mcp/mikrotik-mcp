@@ -8,6 +8,7 @@
  * menus are hardware/version dependent, so reads fall back to a friendly
  * message when `commandUnsupported(result)`.
  */
+import { setNtp } from "./_time-settings";
 import { z } from "zod";
 import { fingerprintOf } from "../core/approvals";
 import { resolveSingleRowId, rowId } from "./_row-operation";
@@ -238,7 +239,13 @@ export const systemConfigTools: ToolModule = [
       multicast: z.boolean().optional(),
       manycast: z.boolean().optional(),
       broadcast_addresses: z.array(z.ipv4()).min(1).optional(),
-      broadcast_address: z.string().optional().describe("Broadcast address for NTP broadcasts"),
+      broadcast_address: z
+        .string()
+        .min(1)
+        .optional()
+        .describe(
+          "IPv4 broadcast address or comma-separated list. Omit when using broadcast_addresses.",
+        ),
       use_local_clock: z
         .boolean()
         .optional()
@@ -255,24 +262,11 @@ export const systemConfigTools: ToolModule = [
       if (a.broadcast_address !== undefined && a.broadcast_addresses)
         return "Error: Choose one broadcast address input.";
       ctx.info("Setting NTP server configuration");
-      const base = "/system ntp server set";
-      const cmd = new Cmd(base)
-        .bool("enabled", a.enabled)
-        .bool("broadcast", a.broadcast)
-        .bool("multicast", a.multicast)
-        .bool("manycast", a.manycast)
-        .opt("broadcast-addresses", a.broadcast_addresses?.join(",") ?? a.broadcast_address)
-        .bool("use-local-clock", a.use_local_clock)
-        .opt("auth-key", a.auth_key)
-        .opt("vrf", a.vrf)
-        .opt("local-clock-stratum", a.local_clock_stratum)
-        .build();
-      if (cmd === base) return "No updates specified.";
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to set NTP server: ${result}`;
-
-      const details = await executeMikrotikCommand("/system ntp server print", ctx);
-      return `NTP server updated successfully:\n\n${details}`;
+      const { broadcast_address, broadcast_addresses, ...other } = a;
+      return setNtp(ctx, "/system/ntp/server", {
+        ...other,
+        broadcast_addresses: broadcast_addresses?.join(",") ?? broadcast_address,
+      });
     },
   }),
 

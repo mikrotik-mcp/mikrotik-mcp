@@ -500,6 +500,27 @@ The first three commands accept `duration` from 20ms through 5s, `freeze_frame_i
 }
 ```
 
+### Set a manual offset and choose NTP sources
+
+Use `configure_routeros_settings` with `menu` and `confirm_menu` both set to [`/system/clock/manual`](https://manual.mikrotik.com/docs/cli-reference/system/clock/manual/). For example, these `properties` describe one local daylight saving period.
+
+```json
+{
+  "time-zone": "+02:00",
+  "dst-delta": "+01:00",
+  "dst-start": "2028-03-26 03:00:00",
+  "dst-end": "2028-10-29 04:00:00"
+}
+```
+
+The offsets apply when `time-zone-name` is `manual`. The start and end dates do not repeat next year. Include both date and time. On RouterOS 7, an omitted date becomes 1970-01-01 and an omitted time becomes midnight. A negative `dst-delta` is valid. The tool checks the calendar before writing and compares offsets in seconds. On 6.49.18 it sends full legacy dates.
+
+Use `set_ntp_client` with `servers` such as `192.0.2.1 time.example.org` or `192.0.2.1,time.example.org`. The [client reference](https://manual.mikrotik.com/docs/cli-reference/system/ntp/client/) describes space separation. In the SSH CLI a quoted space produced one source on CHR 7.17.2, 7.25.3 and 7.26rc4. The tool sends commas and checks the stored list regardless of order. Use the complete VRF name. On the built-in 6.49.18 client, omit `mode` and `vrf`. A replacement writes up to two IP addresses plus the DNS list and clears unused slots.
+
+**Replacing the list removes omitted static rows and their settings.** Omit `servers` to leave them alone. To change one [static source](https://manual.mikrotik.com/docs/cli-reference/system/ntp/client/servers/), use `edit_routeros_item` and its stable ID. A row reset keeps the address but defaults to enabled, no authentication, iburst on, polling limits 6 and 10 and an empty comment. Repeat `disabled` and `auth-key` when needed. Use a numeric key ID or `none`. Never pass key material to these fields.
+
+On CHR 7.25.3 and 7.26rc4 an empty client reset kept the list, disabled the client and restored unicast mode in `main`. An empty [server](https://manual.mikrotik.com/docs/cli-reference/system/ntp/server/) reset cleared the broadcast list and key reference, disabled the service and restored local stratum 5. CHR 7.17.2 offered source row reset only. Check synchronization separately with `get_ntp_client`.
+
 ### Sample NTP peers and dashboard summaries
 
 For [NTP peers](https://manual.mikrotik.com/docs/cli-reference/system/ntp/monitor-peers/), use `describe_routeros_fields` with `menu: "/system/ntp"` and `operation: "monitor-peers"`. The default three-second sample includes address, delay, offset, jitter and stratum. To check poll intervals, use the following input for `invoke_tool`.

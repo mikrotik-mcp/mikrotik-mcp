@@ -124,14 +124,14 @@ No tool-specific parameters.
 
 **Set NTP Client Configuration** · Risk: **write**
 
-Configure the NTP client (`/system ntp client set`) — enable or disable it and set the server list as a comma-separated string (e.g. `'0.pool.ntp.org,1.pool.ntp.org'`). To read current NTP status use `get_ntp_client`; to set the clock manually instead use `set_system_clock`. Returns the updated NTP client configuration after the change.
+Configure the NTP client (`/system ntp client set`) — enable or disable it and optionally replace static servers (e.g. `'0.pool.ntp.org,1.pool.ntp.org'`). A replacement removes omitted sources and their per-server settings. To read current NTP status use `get_ntp_client`; to set the clock manually instead use `set_system_clock`. Returns the updated NTP client configuration after the change.
 
-| Parameter | Required | Definition                                                                                          |
-| --------- | -------- | --------------------------------------------------------------------------------------------------- |
-| `enabled` | No       | Enable or disable the NTP client `{"type":"boolean"}`                                               |
-| `servers` | No       | Comma-separated NTP server list `{"type":"string"}`                                                 |
-| `mode`    | No       | NTP client operating mode `{"type":"string","enum":["unicast","broadcast","multicast","manycast"]}` |
-| `vrf`     | No       | VRF the NTP client operates in (e.g. 'main') `{"type":"string"}`                                    |
+| Parameter | Required | Definition                                                                                                                                                                                                     |
+| --------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `enabled` | No       | Enable or disable the NTP client `{"type":"boolean"}`                                                                                                                                                          |
+| `servers` | No       | Full static NTP server list separated by commas or spaces. Omit to keep existing rows. Built-in RouterOS 6 accepts two IP addresses plus DNS names. Omit mode and vrf there. `{"type":"string","minLength":1}` |
+| `mode`    | No       | NTP client operating mode `{"type":"string","enum":["unicast","broadcast","multicast","manycast"]}`                                                                                                            |
+| `vrf`     | No       | VRF the NTP client operates in (e.g. 'main') `{"type":"string","minLength":1}`                                                                                                                                 |
 
 ## get_installed_packages
 

@@ -31,6 +31,7 @@ export const rowId = z
 export async function readRowValues(
   ctx: ToolContext,
   path:
+    | "/system ntp client servers"
     | "/ip address"
     | "/ipv6 address"
     | "/ip arp"
@@ -69,9 +70,13 @@ export async function readRowValues(
   return readSelectedValues(ctx, read, `${path} get [:pick $ids 0]`, keys);
 }
 
-/** Read resolver configuration without the dynamic counters or wrapped list output of print. */
-export function readDnsValues(ctx: ToolContext, keys: string[]) {
-  return readSelectedValues(ctx, new Cmd(':do { :put "found";'), "/ip dns get", keys);
+/** Read settings without the dynamic counters or wrapped list output of print. */
+export function readSettingsValues(
+  ctx: ToolContext,
+  path: "/ip dns" | "/system clock manual" | "/system ntp client" | "/system ntp server",
+  keys: string[],
+) {
+  return readSelectedValues(ctx, new Cmd(':do { :put "found";'), `${path} get`, keys);
 }
 
 async function readSelectedValues(ctx: ToolContext, read: Cmd, get: string, keys: string[]) {

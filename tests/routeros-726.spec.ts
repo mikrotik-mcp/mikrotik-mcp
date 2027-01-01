@@ -4148,53 +4148,57 @@ test("generic add validates selectors and verifies the inserted position in each
             menu === "/mpls/mangle" ||
             (menu.endsWith("-filter") && menu.startsWith("/mpls/"))
             ? "found\nv=true"
-            : menu === "/ip/dns/forwarders" ||
-                menu === "/interface/mesh" ||
-                menu.startsWith("/mpls/traffic-eng/")
-              ? "found\nv=new-entry"
-              : ["/cmr/alert", "/ip/hotspot/user/profile", "/iot/mqtt/subscriptions"].includes(menu)
-                ? "true"
-                : menu === "/disk/btrfs/transfer"
-                  ? "done"
-                  : menu === "/interface/lte" ||
-                      menu === "/interface/vxlan/vteps" ||
-                      menu === "/interface/list" ||
-                      menu === "/interface/list/member" ||
-                      menu === "/ipv6/nd/proxy" ||
-                      [
-                        "/routing/bgp/instance",
-                        "/routing/bgp/vpn",
-                        "/routing/bgp/evpn",
-                        "/routing/bgp/vpls",
-                      ].includes(menu) ||
-                      menu === "/routing/gmp" ||
-                      menu === "/routing/igmp-proxy/mfc" ||
-                      menu === "/routing/ospf/static-neighbor" ||
-                      menu.startsWith("/routing/filter/community") ||
-                      menu.startsWith("/interface/macsec") ||
-                      menu === "/ip/socks/access" ||
-                      menu === "/ip/reverse-proxy" ||
-                      menu === "/ip/socksify" ||
-                      menu === "/system/keymat-provider" ||
-                      menu.startsWith("/openflow") ||
-                      /^\/dude\/(device|device-type|probe|notification|service)$/.test(menu) ||
-                      menu === "/ip/nat-pmp/interfaces" ||
-                      menu === "/ip/upnp/interfaces" ||
-                      menu.startsWith("/ip/kid-control") ||
-                      menu === "/ip/media" ||
-                      menu === "/ip/hotspot" ||
-                      menu === "/ip/hotspot/ip-binding" ||
-                      menu.startsWith("/ip/hotspot/walled-garden") ||
-                      menu.startsWith("/ip/proxy/") ||
-                      menu === "/ip/firewall/layer7-protocol" ||
-                      menu === "/ip/ipsec/mode-config" ||
-                      menu === "/ip/ipsec/policy/group" ||
-                      menu === "/zerotier" ||
-                      menu === "/iot/lora/servers" ||
-                      menu === "/iot/modbus/security-rules" ||
-                      menu === "/certificate/scep-server/ra"
-                    ? "1"
-                    : "*F\n*A",
+            : menu === "/system/ntp/client/servers"
+              ? "found\nv=192.0.2.156"
+              : menu === "/ip/dns/forwarders" ||
+                  menu === "/interface/mesh" ||
+                  menu.startsWith("/mpls/traffic-eng/")
+                ? "found\nv=new-entry"
+                : ["/cmr/alert", "/ip/hotspot/user/profile", "/iot/mqtt/subscriptions"].includes(
+                      menu,
+                    )
+                  ? "true"
+                  : menu === "/disk/btrfs/transfer"
+                    ? "done"
+                    : menu === "/interface/lte" ||
+                        menu === "/interface/vxlan/vteps" ||
+                        menu === "/interface/list" ||
+                        menu === "/interface/list/member" ||
+                        menu === "/ipv6/nd/proxy" ||
+                        [
+                          "/routing/bgp/instance",
+                          "/routing/bgp/vpn",
+                          "/routing/bgp/evpn",
+                          "/routing/bgp/vpls",
+                        ].includes(menu) ||
+                        menu === "/routing/gmp" ||
+                        menu === "/routing/igmp-proxy/mfc" ||
+                        menu === "/routing/ospf/static-neighbor" ||
+                        menu.startsWith("/routing/filter/community") ||
+                        menu.startsWith("/interface/macsec") ||
+                        menu === "/ip/socks/access" ||
+                        menu === "/ip/reverse-proxy" ||
+                        menu === "/ip/socksify" ||
+                        menu === "/system/keymat-provider" ||
+                        menu.startsWith("/openflow") ||
+                        /^\/dude\/(device|device-type|probe|notification|service)$/.test(menu) ||
+                        menu === "/ip/nat-pmp/interfaces" ||
+                        menu === "/ip/upnp/interfaces" ||
+                        menu.startsWith("/ip/kid-control") ||
+                        menu === "/ip/media" ||
+                        menu === "/ip/hotspot" ||
+                        menu === "/ip/hotspot/ip-binding" ||
+                        menu.startsWith("/ip/hotspot/walled-garden") ||
+                        menu.startsWith("/ip/proxy/") ||
+                        menu === "/ip/firewall/layer7-protocol" ||
+                        menu === "/ip/ipsec/mode-config" ||
+                        menu === "/ip/ipsec/policy/group" ||
+                        menu === "/zerotier" ||
+                        menu === "/iot/lora/servers" ||
+                        menu === "/iot/modbus/security-rules" ||
+                        menu === "/certificate/scep-server/ra"
+                      ? "1"
+                      : "*F\n*A",
         );
       if (
         (menu === "/routing/bgp/evpn" ||
@@ -13127,6 +13131,60 @@ test.each([true, false, undefined])(
   },
 );
 
+test("NTP supports both list formats, preserves scope and checks the full saved set", async () => {
+  const write = (servers: string) => run("set_ntp_client", { servers });
+  for (const servers of [
+    "time.invalid,",
+    ",192.0.2.1",
+    "192.0.2.1,192.0.2.1",
+    "bad/name",
+    "fe80::1%",
+    "   ",
+  ])
+    expect(await write(servers)).toMatch(/^Error:/);
+  expect(await run("set_ntp_client", {})).toContain("No updates");
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("found\nv=time.invalid;2001:db8::1;192.0.2.1");
+  expect(await write("192.0.2.1 2001:0db8::1, time.invalid")).toContain("verified");
+  expect(command.mock.calls[0]?.[0]).toContain("192.0.2.1,2001:0db8::1,time.invalid");
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("found\nv=fe80::1%ether2;192.0.2.1@blue");
+  expect(await write("fe80::1%ether1 192.0.2.1@blue")).toContain("unconfirmed");
+});
+test("RouterOS 6 replaces both IP slots and the DNS list without truncating extra servers", async () => {
+  version.major = 6;
+  try {
+    const write = (servers: string) => run("set_ntp_client", { servers });
+    expect(await write("192.0.2.1 192.0.2.2 192.0.2.3")).toContain("at most two");
+    expect(await run("set_ntp_client", { mode: "unicast" })).toContain("omit");
+    expect(command).not.toHaveBeenCalled();
+    command
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("found\nv=192.0.2.5\nv=0.0.0.0\nv=test.invalid");
+    expect(await write("192.0.2.5 test.invalid")).toContain("verified");
+    expect(command.mock.calls[0]?.[0]).toContain(
+      "primary-ntp=192.0.2.5 secondary-ntp=0.0.0.0 server-dns-names=test.invalid",
+    );
+  } finally {
+    version.major = 7;
+  }
+});
+test("NTP rejects a silently changed authentication reference and an unreadable saved source", async () => {
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("found\nv=none");
+  expect(await run("set_ntp_server", { auth_key: 593 })).toContain("unconfirmed");
+  const menu = "/system/ntp/client/servers";
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("found");
+  expect(
+    await run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      properties: { comment: "kept" },
+    }),
+  ).toContain("unconfirmed");
+  expect(command.mock.calls.at(-1)?.[0]).toContain("find where .id=*A and !dynamic");
+});
 test("NTP sources reference numeric key IDs on creation, read and partial edits", async () => {
   const menu = "/system/ntp/client/servers";
   const properties = {
@@ -13136,21 +13194,30 @@ test("NTP sources reference numeric key IDs on creation, read and partial edits"
     "max-poll": 17,
     disabled: true,
   };
-  command.mockResolvedValueOnce("*F");
+  command
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("found\nv=192.0.2.1\nv=17\nv=3\nv=17\nv=true");
   expect(await run("add_routeros_item", { menu, confirm_menu: menu, properties })).toContain(
     "verified *F",
   );
   expect(command.mock.calls[0]?.[0]).toContain("auth-key=17 min-poll=3 max-poll=17 disabled=yes");
   const edit = { menu, id: "*F", confirm_target: `${menu} *F` };
-  await run("edit_routeros_item", { ...edit, properties: { "auth-key": "none" } });
-  expect(command.mock.calls[3]?.[0]).toBe(
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("found\nv=none");
+  expect(
+    await run("edit_routeros_item", { ...edit, properties: { "auth-key": "none" } }),
+  ).toContain("verified");
+  expect(command.mock.calls[4]?.[0]).toBe(
     "/system ntp client servers set numbers=*F auth-key=none",
   );
   await run("read_routeros_table", { menu, fields: ["auth-key"] });
-  expect(command.mock.calls[5]?.[0]).toContain("proplist=auth-key");
+  expect(command.mock.calls[6]?.[0]).toContain("proplist=auth-key");
   expect(await run("read_routeros_table", { menu, fields: ["key-val"] })).toMatch(/^Error:/);
   await run("set_ntp_server", { auth_key: "65535", local_clock_stratum: 16 });
-  expect(command.mock.calls[6]?.[0]).toContain("auth-key=65535 local-clock-stratum=16");
+  expect(command.mock.calls[7]?.[0]).toContain("auth-key=65535 local-clock-stratum=16");
 });
 
 test("partial NTP copies and edits use the other interval stored on the same row", async () => {
@@ -13169,7 +13236,8 @@ test("partial NTP copies and edits use the other interval stored on the same row
     .mockResolvedValueOnce("12")
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("*F")
-    .mockResolvedValueOnce("1");
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("found\nv=192.0.2.156\nv=11");
   expect(await create({ "min-poll": 11 })).toContain("verified");
   expect(command.mock.calls[0]?.[0]).toBe(
     ":put [/system ntp client servers get number=*A value-name=max-poll]",
@@ -13217,7 +13285,10 @@ test("NTP sources reject invalid addresses, key references and polling intervals
   ).toContain("smaller");
   expect(command).not.toHaveBeenCalled();
   version.minor = 25;
-  command.mockResolvedValueOnce("*2");
+  command
+    .mockResolvedValueOnce("*2")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("found\nv=192.0.2.1\nv=7\nv=7");
   expect(await create({ address: "192.0.2.1", "min-poll": 7, "max-poll": "7" })).toContain(
     "verified *2",
   );

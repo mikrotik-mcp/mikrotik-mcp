@@ -91,9 +91,13 @@ test.each([
     expect(execute).not.toHaveBeenCalled();
     const lookup = name === "set_port" ? 1 : 0;
     if (lookup) execute.mockResolvedValueOnce("*A");
+    if (name === "set_ntp_server")
+      execute
+        .mockResolvedValueOnce("")
+        .mockResolvedValueOnce("found\nv=true\nv=false\nv=true\nv=4");
     expect(await call(name, args)).toContain(success);
     expect(execute.mock.calls[lookup]?.[0]).toContain(menu);
-    expect(execute).toHaveBeenCalledTimes(2 + lookup);
+    expect(execute).toHaveBeenCalledTimes(name === "set_ntp_server" ? 3 : 2 + lookup);
     execute.mockReset();
     if (lookup) execute.mockResolvedValueOnce("*A");
     execute.mockResolvedValueOnce("failure: denied");

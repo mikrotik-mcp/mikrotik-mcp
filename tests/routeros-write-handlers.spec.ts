@@ -237,6 +237,8 @@ const cases = moduleCatalog.flatMap((module) => {
     }
     if (tool.name === "add_routing_filter_num_list") args.range = "10-20";
     if (tool.name === "remove_traffic_flow_target") args.numbers = "*A";
+    if (tool.name === "set_ntp_client")
+      Object.assign(args, { servers: "time.example", vrf: "main" });
     if (tool.name === "add_ipv6_address") args.address = "2001:db8:1::1/64";
     if (tool.name === "add_ipv6_address_list_entry") args.address = "2001:db8::1";
     if (tool.name === "add_ipv6_route")

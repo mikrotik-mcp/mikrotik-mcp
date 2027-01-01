@@ -66,11 +66,15 @@ test.each([
   async (name, args, prefix, read, label) => {
     if (name === "set_system_clock")
       execute.mockResolvedValueOnce("").mockResolvedValueOnce("time-zone-autodetect: no");
+    if (name === "set_ntp_client")
+      execute
+        .mockResolvedValueOnce("")
+        .mockResolvedValueOnce("found\nv=false\nv=time.example\nv=unicast\nv=main");
     expect(((await call(name, args)) as string).toLowerCase()).toContain(
       `${label.toLowerCase()} updated successfully`,
     );
     expect(String(execute.mock.calls[0]?.[0])).toContain(prefix);
-    expect(execute.mock.calls[1]?.[0]).toBe(read);
+    expect(execute.mock.calls.at(-1)?.[0]).toBe(read);
     execute.mockClear();
     execute.mockResolvedValueOnce("failure: denied");
     expect(await call(name, args)).toContain(`Failed to set ${label}`);

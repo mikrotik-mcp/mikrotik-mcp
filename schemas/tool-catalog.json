@@ -71837,7 +71837,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Configure the NTP client (`/system ntp client set`) — enable or disable it and set the server list as a comma-separated string (e.g. `'0.pool.ntp.org,1.pool.ntp.org'`). To read current NTP status use `get_ntp_client`; to set the clock manually instead use `set_system_clock`. Returns the updated NTP client configuration after the change.",
+      "description": "Configure the NTP client (`/system ntp client set`) — enable or disable it and optionally replace static servers (e.g. `'0.pool.ntp.org,1.pool.ntp.org'`). A replacement removes omitted sources and their per-server settings. To read current NTP status use `get_ntp_client`; to set the clock manually instead use `set_system_clock`. Returns the updated NTP client configuration after the change.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -71847,8 +71847,9 @@
             "type": "boolean"
           },
           "servers": {
-            "description": "Comma-separated NTP server list",
-            "type": "string"
+            "description": "Full static NTP server list separated by commas or spaces. Omit to keep existing rows. Built-in RouterOS 6 accepts two IP addresses plus DNS names. Omit mode and vrf there.",
+            "type": "string",
+            "minLength": 1
           },
           "mode": {
             "description": "NTP client operating mode",
@@ -71857,7 +71858,8 @@
           },
           "vrf": {
             "description": "VRF the NTP client operates in (e.g. 'main')",
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           }
         }
       }
@@ -72985,8 +72987,9 @@
             }
           },
           "broadcast_address": {
-            "description": "Broadcast address for NTP broadcasts",
-            "type": "string"
+            "description": "IPv4 broadcast address or comma-separated list. Omit when using broadcast_addresses.",
+            "type": "string",
+            "minLength": 1
           },
           "use_local_clock": {
             "description": "Serve time from the device's local clock as reference",

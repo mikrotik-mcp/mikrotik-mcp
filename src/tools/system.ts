@@ -5,6 +5,7 @@
  * high-blast-radius lifecycle tools (reboot / shutdown), which require an
  * explicit `confirm=true` guard before they touch the device.
  */
+import { setNtp } from "./_time-settings";
 import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { backupDir } from "../backups/vault";
@@ -437,32 +438,33 @@ export const systemTools: ToolModule = [
     annotations: WRITE,
     description:
       "Configure the NTP client (`/system ntp client set`) — enable or disable it " +
-      "and set the server list as a comma-separated string (e.g. `'0.pool.ntp.org,1.pool.ntp.org'`). " +
+      "and optionally replace static servers (e.g. `'0.pool.ntp.org,1.pool.ntp.org'`). A replacement removes omitted sources and their per-server settings. " +
       "To read current NTP status use `get_ntp_client`; " +
       "to set the clock manually instead use `set_system_clock`. " +
       "Returns the updated NTP client configuration after the change.",
     inputSchema: {
       enabled: z.boolean().optional().describe("Enable or disable the NTP client"),
-      servers: z.string().optional().describe("Comma-separated NTP server list"),
+      servers: z
+        .string()
+        .min(1)
+        .optional()
+        .describe(
+          "Full static NTP server list separated by commas or spaces. Omit to keep existing rows. Built-in RouterOS 6 accepts two IP addresses plus DNS names. Omit mode and vrf there.",
+        ),
       mode: z
         .enum(["unicast", "broadcast", "multicast", "manycast"])
         .optional()
         .describe("NTP client operating mode"),
-      vrf: z.string().optional().describe("VRF the NTP client operates in (e.g. 'main')"),
+      vrf: z
+        .string()
+        .trim()
+        .min(1)
+        .optional()
+        .describe("VRF the NTP client operates in (e.g. 'main')"),
     },
     async handler(a, ctx) {
       ctx.info("Setting NTP client configuration");
-      const cmd = new Cmd("/system ntp client set")
-        .bool("enabled", a.enabled)
-        .opt("servers", a.servers)
-        .opt("mode", a.mode)
-        .opt("vrf", a.vrf)
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to set NTP client: ${result}`;
-
-      const details = await executeMikrotikCommand("/system ntp client print", ctx);
-      return `NTP client updated successfully:\n\n${details}`;
+      return setNtp(ctx, "/system/ntp/client", a);
     },
   }),
 

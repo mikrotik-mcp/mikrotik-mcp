@@ -235,6 +235,7 @@ import {
   lteHardwareFields,
 } from "../core/routeros-config-fields";
 import type { BondMembers } from "./_interface-refs";
+import { ntpSource, timeMenu, timeInputError, timeState, verifyTime } from "./_time-settings";
 import { dnsTimers, dnsTtl, resolverError, staticDnsReset, verifyDns } from "./dns";
 import { forwarderError } from "./_dns-forwarders";
 import { exactIsisInstance } from "./routing-isis";
@@ -663,6 +664,26 @@ const attachmentResets = {
 const linkResets: Readonly<Record<string, { required: readonly string[]; warning: string }>> = {
   ...attachmentResets,
   ...addressResets,
+  "/system/clock/manual": {
+    required: [],
+    warning:
+      "Manual offsets apply with time-zone-name=manual. Supply full DST timestamps. The range does not repeat and omitted parts reset to the epoch date or midnight.",
+  },
+  "/system/ntp/client": {
+    required: [],
+    warning:
+      "Reset retains the server list unless supplied. Replacing it removes omitted static rows and their settings. Reset defaults to disabled, unicast and main.",
+  },
+  "/system/ntp/server": {
+    required: [],
+    warning:
+      "Reset disables the server and clears broadcast addresses and the authentication key reference unless specified.",
+  },
+  [ntpSource]: {
+    required: [],
+    warning:
+      "Reset retains the address unless changed. Repeat auth-key and disabled to avoid enabling an unauthenticated source. Omitted polling limits return to 6 and 10.",
+  },
   "/interface/vxlan/vteps": {
     required: ["interface", "remote-ip"],
     warning:
@@ -5068,6 +5089,10 @@ async function applyFields(
         ? "Error: Include weekdays in time, e.g. 8h-18h,mon,tue."
         : "Error: RouterOS 7.21+ WiFi takes weekdays in days, separately from time.";
   }
+  if (timeMenu(menu)) {
+    const error = await timeInputError(ctx, menu, changes);
+    if (error) return error;
+  }
   const checked = fieldChecks[menu]?.safeParse(changes);
   if (checked && !checked.success) {
     const issue = checked.error.issues[0]!;
@@ -8089,6 +8114,7 @@ export const routerConfigTools: ToolModule = [
           .raw("and")
           .set("user", properties.user!);
       const snapshot = async () => {
+        if (timeMenu(menu)) return JSON.stringify(await timeState(ctx, menu, id));
         if (menu === databaseMenu) return inactiveManagerPath(ctx);
         if (guarded) return guarded.snapshot();
         if (firewall && id) return firewallSnapshot(ctx, path, id);
@@ -8456,6 +8482,11 @@ export const routerConfigTools: ToolModule = [
         if (reply.trim() === "skipped" && dhcpAllocationRules[menu])
           return "Error: Static DHCP row changed. Reset skipped.";
         const after = reply.trim() ? undefined : await snapshot();
+        if (timeMenu(menu))
+          return after
+            ? ((await verifyTime(ctx, menu, properties, id, before, after)) ??
+                "Time settings reset verified. Check clock operation and synchronization separately.")
+            : "Error: Time settings reset unconfirmed. Verify state before retrying.";
         if (after && menu === "/mpls/settings") {
           const current = parseKeyValues(after);
           const expected = {
@@ -9017,6 +9048,11 @@ export const routerConfigTools: ToolModule = [
         verifySnmp || cmr
           ? await executeMikrotikCommand(actual, ctx).catch(() => "failed")
           : await executeMikrotikCommand(actual, ctx);
+      if (menu === "/system/clock/manual" && !looksLikeError(result))
+        return (
+          (await verifyTime(ctx, menu, changes)) ??
+          "Settings accepted. Manual clock values verified. Check time-zone-name and the DST range."
+        );
       if (menu === "/routing/settings" && !looksLikeError(result))
         return verifyRoutingSettings(ctx, changes);
       if (cmr && result.trim())
@@ -9785,6 +9821,11 @@ export const routerConfigTools: ToolModule = [
           (await verifyRowSettings(ctx, path, id, changes)) ??
           `Edit accepted. The Dude object settings verified.${dudeServiceNote(menu)}`
         );
+      if (menu === ntpSource)
+        return (
+          (await verifyTime(ctx, menu, changes, id)) ??
+          "Edit accepted. NTP source settings verified."
+        );
       if (menu === "/ip/dns/forwarders")
         return (
           (await verifyDns(ctx, menu, changes, id)) ??
@@ -10347,26 +10388,28 @@ export const routerConfigTools: ToolModule = [
           copy_from: typeof source === "string" ? source : undefined,
           place_before: typeof before === "string" ? before : undefined,
         },
-        Object.hasOwn(bgpWarnings, menu)
-          ? (id) => verifyBgpRow(ctx, path, id, changes)
-          : isMplsRule(menu)
-            ? (id) => verifyMpls(ctx, menu, id, changes)
-            : isTeMenu(menu)
-              ? (id) => verifyTe(ctx, menu, id, changes)
-              : menu === "/interface/mesh" || menu === "/interface/mesh/port"
-                ? (id) => verifyMesh(ctx, menu, id, changes)
-                : menu === "/ip/dns/forwarders"
-                  ? (id) => verifyDns(ctx, menu, changes, id)
-                  : menu === ipsecMode || menu === ipsecGroup
-                    ? (id) => verifyIpsecRow(ctx, path, id, changes)
-                    : menu === openflow ||
-                        menu === openflowPort ||
-                        verifiedIpRows.has(menu) ||
-                        Object.hasOwn(dudeResetFields, menu)
-                      ? (id) => verifyRowSettings(ctx, path, id, changes)
-                      : menu === "/routing/ospf/static-neighbor"
-                        ? (id) => verifyOspfRow(ctx, path, id, changes)
-                        : (verifyScripts ?? verifyOverrides ?? verifyTarget),
+        menu === ntpSource
+          ? (id) => verifyTime(ctx, menu, changes, id)
+          : Object.hasOwn(bgpWarnings, menu)
+            ? (id) => verifyBgpRow(ctx, path, id, changes)
+            : isMplsRule(menu)
+              ? (id) => verifyMpls(ctx, menu, id, changes)
+              : isTeMenu(menu)
+                ? (id) => verifyTe(ctx, menu, id, changes)
+                : menu === "/interface/mesh" || menu === "/interface/mesh/port"
+                  ? (id) => verifyMesh(ctx, menu, id, changes)
+                  : menu === "/ip/dns/forwarders"
+                    ? (id) => verifyDns(ctx, menu, changes, id)
+                    : menu === ipsecMode || menu === ipsecGroup
+                      ? (id) => verifyIpsecRow(ctx, path, id, changes)
+                      : menu === openflow ||
+                          menu === openflowPort ||
+                          verifiedIpRows.has(menu) ||
+                          Object.hasOwn(dudeResetFields, menu)
+                        ? (id) => verifyRowSettings(ctx, path, id, changes)
+                        : menu === "/routing/ospf/static-neighbor"
+                          ? (id) => verifyOspfRow(ctx, path, id, changes)
+                          : (verifyScripts ?? verifyOverrides ?? verifyTarget),
       );
       if (menu === "/dude/service") return (await result) + dudeServiceNote(menu);
       if (menu === "/routing/bgp/vpls" && changes["local-pref"] !== undefined) {

@@ -48,8 +48,9 @@
       }
     },
     "broadcast_address": {
-      "description": "Broadcast address for NTP broadcasts",
-      "type": "string"
+      "description": "IPv4 broadcast address or comma-separated list. Omit when using broadcast_addresses.",
+      "type": "string",
+      "minLength": 1
     },
     "use_local_clock": {
       "description": "Serve time from the device's local clock as reference",

@@ -30,7 +30,7 @@ import { projectedRecords } from "./_projected-rows";
 import {
   canonicalAddress,
   interfaceNameError,
-  readDnsValues,
+  readSettingsValues,
   readRowValues,
   referenceCondition,
   rowId,
@@ -303,7 +303,7 @@ export async function verifyDns(
   if (!keys.length && menu === "/ip/dns") return;
   const saved =
     menu === "/ip/dns"
-      ? await readDnsValues(ctx, keys)
+      ? await readSettingsValues(ctx, "/ip dns", keys)
       : id
         ? await readRowValues(ctx, path, find, keys)
         : undefined;
