@@ -42,7 +42,8 @@
       "enum": ["bridge", "private"]
     },
     "mac_address": {
-      "type": "string"
+      "type": "string",
+      "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
     },
     "mtu": {
       "type": "integer",

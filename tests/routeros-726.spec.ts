@@ -279,10 +279,17 @@ test("MDB reset validates the native ports argument before preview on 7.17.2", a
   version.minor = 17;
   version.patch = 2;
   const menu = "/interface/bridge/mdb";
-  const input = { menu, id: "*A", properties: { interface: "ether1", disabled: true } };
+  const input = {
+    menu,
+    id: "*A",
+    properties: { bridge: "br", group: "239.1.1.1", interface: "ether1", disabled: true },
+  };
   command
     .mockResolvedValueOnce("1")
-    .mockResolvedValueOnce("self reset cmd\nchild numbers arg\nchild ports arg\nchild disabled arg")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce(
+      "self reset cmd\nchild numbers arg\nchild bridge arg\nchild group arg\nchild ports arg\nchild disabled arg",
+    )
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("0 X ports=ether1 disabled=yes");
   const plan = await run("reset_routeros_properties", input);
@@ -5529,7 +5536,8 @@ test.each([
   ["create_lte_apn_profile", { name: "apn", apn: "example.test" }, "use-peer-dns"],
   ["add_bridge_vlan", { bridge: "br", vlan_ids: "200,202-204" }, "tagged"],
 ] as const)("%s copies without default overrides", async (tool, input, key) => {
-  if (tool === "add_bridge_vlan") command.mockResolvedValueOnce("1");
+  if (tool === "add_bridge_vlan" || tool === "create_macvlan_interface")
+    command.mockResolvedValueOnce("1");
   if (tool === "create_bonding_interface")
     command.mockResolvedValueOnce("1").mockResolvedValueOnce("*1"); // Free MLAG ID and exact slave.
   command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
@@ -6065,6 +6073,127 @@ test.each([17, 19, 20, 26])(
     await run("read_routeros_table", { menu, filters: [{ field: present, value: "fabric" }] });
     expect(command.mock.calls[0]?.[0]).toContain(`where ${present}="fabric"`);
     expect(command.mock.calls[0]?.[0]).not.toContain(absent);
+  },
+);
+
+test("MACVLAN refuses shortened parent names on create, update and reset", async () => {
+  command.mockResolvedValue("0");
+  const input = { name: "mv", interface: "ethe" };
+  for (const tool of ["create_macvlan_interface", "update_macvlan_interface"])
+    expect(await run(tool, input)).toContain("exact");
+  expect(
+    await run("reset_routeros_properties", {
+      menu: "/interface/macvlan",
+      id: "*A",
+      properties: { ...input, disabled: true },
+    }),
+  ).toContain("exact");
+  expect(
+    command.mock.calls.every(([cmd]) => cmd.startsWith("/interface print count-only where")),
+  ).toBe(true);
+});
+
+test("VETH resets validate address families and MACs before writing", async () => {
+  for (const [key, value] of [
+    ["gateway", "2001:db8::1"],
+    ["gateway6", "192.0.2.1"],
+    ["address", "192.0.2.1/24,bad"],
+    ["container-mac-address", "bad"],
+  ] as const) {
+    expect(
+      await run("reset_routeros_properties", {
+        menu: "/interface/veth",
+        id: "*A",
+        properties: { disabled: true, [key]: value },
+      }),
+    ).toContain(key);
+  }
+  expect(command).not.toHaveBeenCalled();
+});
+
+test.each(["vlan", "macvlan", "veth"])(
+  "7.17.2 guards the %s name but omits it from reset",
+  async (kind) => {
+    version.minor = 17;
+    version.patch = 2;
+    const input = {
+      menu: `/interface/${kind}`,
+      id: "*A",
+      properties: { name: "lab", disabled: true },
+    };
+    command
+      .mockResolvedValueOnce(
+        "self reset cmd\nchild numbers arg\nchild name arg\nchild disabled arg",
+      )
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("*A name=lab");
+    const plan = JSON.parse(z.string().parse(await run("reset_routeros_properties", input)));
+    expect(plan.command).toBe(`/interface ${kind} reset numbers=*A disabled=yes`);
+    expect(command.mock.calls.at(-2)?.[0]).toContain("and name=lab");
+  },
+);
+
+test("VTEP reset requires disabled only where supported and retains legacy port and comment", async () => {
+  const input = {
+    menu: "/interface/vxlan/vteps",
+    id: "*A",
+    properties: { interface: "vx1", "remote-ip": "192.0.2.31", comment: "keep" },
+  };
+  const listing =
+    "self reset cmd\nchild numbers arg\nchild interface arg\nchild remote-ip arg\nchild comment arg\n";
+  command.mockResolvedValueOnce("ipv4").mockResolvedValueOnce(`${listing}child disabled arg`);
+  expect(await run("reset_routeros_properties", input)).toContain("Repeat disabled");
+  version.minor = 17;
+  version.patch = 2;
+  command
+    .mockResolvedValueOnce("ipv4")
+    .mockResolvedValueOnce(`${listing}child port arg`)
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*A interface=vx1");
+  const plan = JSON.parse(
+    z.string().parse(
+      await run("reset_routeros_properties", {
+        ...input,
+        properties: { ...input.properties, port: 8500 },
+      }),
+    ),
+  );
+  expect(plan.command).toContain(
+    "port=8500 ; /interface vxlan vteps set numbers=*A remote-ip=192.0.2.31 comment=keep",
+  );
+});
+
+test.each(["192.0.2.31", "2001:db8::31"])(
+  "VTEP reset restores %s and checks the stored destination",
+  async (remote) => {
+    const menu = "/interface/vxlan/vteps",
+      tool = "reset_routeros_properties";
+    const ipv4 = !remote.includes(":");
+    const input = {
+      menu,
+      id: "*A",
+      properties: { interface: "vx1", "remote-ip": remote, disabled: true, comment: "test row" },
+    };
+    let saved = false;
+    command.mockImplementation(async (cmd) => {
+      if (cmd.includes("vteps-ip-version")) return ipv4 ? "ipv4" : "ipv6";
+      if (cmd.includes("/console inspect"))
+        return "self reset cmd\nchild numbers arg\nchild interface arg\nchild remote-ip arg\nchild comment arg\nchild disabled arg";
+      if (cmd.includes("print detail")) return "*A interface=vx1";
+      if (cmd.includes("print count-only")) return cmd.includes("remote-ip=") && !saved ? "0" : "1";
+      return "";
+    });
+    const plan = JSON.parse(z.string().parse(await run(tool, input)));
+    if (ipv4)
+      expect(plan.command).toContain(
+        '; /interface vxlan vteps set numbers=*A remote-ip=192.0.2.31 comment="test row"',
+      );
+    else expect(plan.command).not.toContain("vteps set");
+    const approved = { ...input, confirm_target: plan.confirm_target };
+    expect(await run(tool, approved)).toContain("unconfirmed");
+    saved = true;
+    expect(await run(tool, approved)).toContain("verified");
+    expect(command.mock.calls.at(-1)?.[0]).toContain(`remote-ip=${remote}`);
   },
 );
 

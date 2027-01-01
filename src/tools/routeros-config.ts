@@ -624,7 +624,43 @@ const dnsResets: Readonly<Record<string, { required: string[]; warning: string }
       "Reset can clear servers, stop answering clients and disable DoH. Specify verify-doh-cert=true with use-doh-server. Check upstream routing before confirming.",
   },
 };
+const attachmentResets = {
+  "/interface/bridge/host": {
+    required: ["bridge", "interface", "mac-address", "disabled"],
+    warning:
+      "Repeat bridge, interface, mac-address and disabled. Reset clears an omitted VID and comment.",
+  },
+  "/interface/bridge/mdb": {
+    required: ["bridge", "interface", "group", "disabled"],
+    warning:
+      "Repeat bridge, interface, group and disabled. Reset clears an omitted VID and comment.",
+  },
+  "/interface/bridge/vlan": {
+    required: ["bridge", "vlan-ids", "disabled"],
+    warning:
+      "Repeat bridge, vlan-ids and disabled. Omitted tagged, untagged and mvrp-forbidden lists are cleared.",
+  },
+  "/interface/vlan": {
+    required: ["disabled"],
+    warning: "Specify disabled. Reset can remove the forced MAC, service tag and MVRP settings.",
+  },
+  "/interface/macvlan": {
+    required: ["disabled"],
+    warning: "Specify disabled. Reset restores bridge mode and can replace the MAC address.",
+  },
+  "/interface/veth": {
+    required: ["disabled"],
+    warning:
+      "Specify disabled. Reset can retain addresses, gateways and the container MAC while replacing the router MAC.",
+  },
+};
 const linkResets: Readonly<Record<string, { required: string[]; warning: string }>> = {
+  ...attachmentResets,
+  "/interface/vxlan/vteps": {
+    required: ["interface", "remote-ip"],
+    warning:
+      "Repeat interface and remote-ip. Include disabled where available. IPv4 reset sets the destination again because RouterOS otherwise stores ::. Verify the destination after any interruption.",
+  },
   "/interface/mesh": {
     required: ["disabled"],
     warning:
@@ -3454,8 +3490,35 @@ async function verifyRowSettings(
       check.raw("and").switch(key, false);
     else matchSettings(check, { [key]: defaults[key] });
   }
+  const attachment = Object.hasOwn(attachmentResets, path.replaceAll(" ", "/"));
   for (const [key, value] of Object.entries(changes)) {
     if (key === "copy-from" || key === "place-before") continue;
+    if (attachment) {
+      const field =
+        path === "/interface bridge mdb" && key === "interface"
+          ? mdbPortField(await routerOSVersion(ctx.device))
+          : key;
+      const saved = `[:tostr [${path} get number=$".id" value-name=${quoted(field)} as-string]]`;
+      // 7.17.2 never matches arp-timeout=2m in a print filter. Zero reads back as auto.
+      if (key === "arp-timeout") {
+        const auto = value === "auto" || routerOSDurationNanos(String(value)) === 0n;
+        check.raw(
+          auto
+            ? `and (${saved}="auto")`
+            : `and ([:totime ${saved}]=[:totime ${quoted(String(value))}])`,
+        );
+        continue;
+      }
+      // get as-string retains IPv6 host bits on VETH and comma separators on legacy bridge lists.
+      if (
+        ["address", "tagged", "untagged", "mvrp-forbidden", "vlan-ids", "comment"].includes(key) ||
+        (key === "interface" && path === "/interface bridge mdb") ||
+        ((key === "gateway" || key === "gateway6") && value === "")
+      ) {
+        check.raw(`and (${saved}=${quoted(String(value))})`);
+        continue;
+      }
+    }
     if (path === "/interface list" && (key === "include" || key === "exclude")) {
       check.raw("and").raw(listCondition(key, String(value)));
       continue;
@@ -3544,17 +3607,19 @@ async function verifyRowSettings(
     if (changes["start-time"] === "startup") check.raw("and !start-date");
   }
   if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
-    return Object.hasOwn(guardedRowLabels, path.replaceAll(" ", "/"))
-      ? "Error: Settings unconfirmed. Verify the selected row before retrying."
-      : path === "/system scheduler" || path === "/tool traffic-monitor"
-        ? "Error: Event settings unconfirmed. Check the row before enabling."
-        : path.startsWith("/iot ")
-          ? "Error: IoT settings unconfirmed. Verify the selected row before retrying."
-          : path === "/tool netwatch"
-            ? "Error: Netwatch settings unconfirmed. Verify the probe before retrying."
-            : path.startsWith("/ip ")
-              ? "Error: IP settings unconfirmed. Verify the selected row before retrying."
-              : "Error: OpenFlow settings unconfirmed. Read the row before retrying. RouterOS may ignore unset. Supply explicit settings instead.";
+    return path.startsWith("/interface ")
+      ? "Error: Interface settings unconfirmed. Verify the selected row before retrying."
+      : Object.hasOwn(guardedRowLabels, path.replaceAll(" ", "/"))
+        ? "Error: Settings unconfirmed. Verify the selected row before retrying."
+        : path === "/system scheduler" || path === "/tool traffic-monitor"
+          ? "Error: Event settings unconfirmed. Check the row before enabling."
+          : path.startsWith("/iot ")
+            ? "Error: IoT settings unconfirmed. Verify the selected row before retrying."
+            : path === "/tool netwatch"
+              ? "Error: Netwatch settings unconfirmed. Verify the probe before retrying."
+              : path.startsWith("/ip ")
+                ? "Error: IP settings unconfirmed. Verify the selected row before retrying."
+                : "Error: OpenFlow settings unconfirmed. Read the row before retrying. RouterOS may ignore unset. Supply explicit settings instead.";
 }
 async function verifySocksify(
   ctx: ToolContext,
@@ -4235,7 +4300,32 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
       "forced-mac-address": vlanForcedMac,
     })
     .partial(),
-  "/interface/macvlan": z.object({ mtu: numericField(mtuBytes()).optional() }),
+  "/interface/macvlan": z
+    .object({
+      mtu: numericField(mtuBytes()),
+      "mac-address": adapterMac,
+    })
+    .partial(),
+  "/interface/veth": z
+    .object({
+      address: z
+        .string()
+        .refine(
+          (value) =>
+            !value ||
+            value
+              .split(",")
+              .every(
+                (item) => z.cidrv4().safeParse(item).success || z.cidrv6().safeParse(item).success,
+              ),
+          "Use comma-separated IPv4 or IPv6 addresses with prefixes, or empty text to clear.",
+        ),
+      gateway: z.ipv4().or(z.literal("")),
+      gateway6: z.ipv6().or(z.literal("")),
+      "mac-address": adapterMac,
+      "container-mac-address": adapterMac,
+    })
+    .partial(),
   "/interface/vxlan": z
     .object({
       vni: integer(1, 16777215),
@@ -7585,6 +7675,9 @@ export const routerConfigTools: ToolModule = [
           (menu === "/interface/wifi" ||
             menu === "/interface/bridge" ||
             menu === "/interface/mesh" ||
+            menu === "/interface/vlan" ||
+            menu === "/interface/macvlan" ||
+            menu === "/interface/veth" ||
             menu === "/interface/vxlan" ||
             menu === "/interface/vpls") &&
           isRouterOS7172(await routerOSVersion(ctx.device))
@@ -7745,6 +7838,17 @@ export const routerConfigTools: ToolModule = [
       if (verifiedIpRows.has(menu)) {
         const error = await ipRowError(ctx, menu, "reset", properties, id);
         if (error) return error;
+        // CHR 7.17.2 through 7.26rc4 store :: for IPv4 on reset. A legacy set also clears an omitted comment.
+        const remote = properties["remote-ip"];
+        if (
+          menu === vteps &&
+          id &&
+          typeof remote === "string" &&
+          z.ipv4().safeParse(remote).success
+        ) {
+          cmd.raw("; /interface vxlan vteps set").set("numbers", id).set("remote-ip", remote);
+          if (properties.comment !== undefined) cmd.set("comment", String(properties.comment));
+        }
       }
       if (dhcp) {
         const error =
@@ -7875,6 +7979,8 @@ export const routerConfigTools: ToolModule = [
       const args = resetArgs ?? (await inspectArguments(`${menu}/reset`, ctx, true));
       if (!args?.size || args.has("numbers") !== row || keys.some((k) => !args.has(k)))
         return "Error: Cannot verify reset and its arguments on this router.";
+      if (menu === vteps && args.has("disabled") && properties.disabled === undefined)
+        return "Error: Repeat disabled explicitly to avoid enabling a remote VTEP.";
       if (menu === databaseMenu && args.size !== 1)
         return "Error: Unexpected database reset fields. Check this RouterOS version.";
       if (menu === routerBootMenu || Object.hasOwn(switchResetFields, menu)) {
@@ -8362,6 +8468,11 @@ export const routerConfigTools: ToolModule = [
               properties,
               fieldsOf(rowSetFields[menu]!).unset.filter((key) => !Object.hasOwn(properties, key)),
             )) ?? "MPLS TE reset verified. Check path selection and reservations separately."
+          );
+        if (after && id && Object.hasOwn(attachmentResets, menu))
+          return (
+            (await verifyRowSettings(ctx, path, id, properties)) ??
+            "Interface reset verified. Check omitted settings and forwarding before enabling."
           );
         if (after && id && (menu === "/interface/mesh" || menu === "/interface/mesh/port"))
           return (

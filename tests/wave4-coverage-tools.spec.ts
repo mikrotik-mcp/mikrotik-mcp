@@ -483,7 +483,10 @@ describe("IP VRF, IPv4 DHCP Relay, Back to Home, E-mail, User AAA, MACVLAN & Det
   });
 
   test("MACVLAN CRUD and Detect-Internet", async () => {
-    command.mockResolvedValueOnce("").mockResolvedValueOnce('name="mvlan1"');
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce('name="mvlan1"');
     expect(
       await getTool(macvlanTools, "create_macvlan_interface").handler(
         { name: "mvlan1", interface: "ether1", mode: "private", disabled: false } as never,

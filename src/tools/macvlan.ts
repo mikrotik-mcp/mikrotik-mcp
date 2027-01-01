@@ -1,5 +1,6 @@
 /** MACVLAN interfaces and Detect Internet — `/interface macvlan` & `/interface detect-internet`. */
 import { listField, detectInterval, detectionMatches } from "./_interface-list";
+import { linkMemberError } from "./_interface-refs";
 import { Arp, bridgePortFields } from "./_interface-options";
 import { cliOptions } from "./_cli-options";
 import { z } from "zod";
@@ -8,7 +9,7 @@ import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
-import { interfaceName, mtuBytes, unsetProperties } from "../core/schema";
+import { adapterMac, interfaceName, mtuBytes, unsetProperties } from "../core/schema";
 
 const MacvlanMode = z.enum(["bridge", "private"]);
 
@@ -35,8 +36,7 @@ export const macvlanTools: ToolModule = [
       mode: MacvlanMode.optional().describe(
         "New interfaces use private for isolation. RouterOS defaults to bridge. Copies inherit the source mode.",
       ),
-      mac_address: z
-        .string()
+      mac_address: adapterMac
         .optional()
         .describe("Explicit MAC address (auto-generated if omitted)"),
       mtu: mtuBytes().optional(),
@@ -44,6 +44,8 @@ export const macvlanTools: ToolModule = [
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
+      const problem = await linkMemberError(ctx, "/interface/macvlan", a);
+      if (problem) return problem;
       ctx.info(`Creating MACVLAN interface: name=${a.name}, parent=${a.interface}`);
       const builder = new Cmd("/interface macvlan add")
         .set("name", a.name)
@@ -96,13 +98,15 @@ export const macvlanTools: ToolModule = [
       new_name: interfaceName("Optional new name").optional(),
       interface: z.string().optional(),
       mode: MacvlanMode.optional(),
-      mac_address: z.string().optional(),
+      mac_address: adapterMac.optional(),
       mtu: mtuBytes().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
       unset: unsetProperties,
     },
     async handler(a, ctx) {
+      const problem = await linkMemberError(ctx, "/interface/macvlan", a, a.unset);
+      if (problem) return problem;
       ctx.info(`Updating MACVLAN interface: name=${a.name}`);
       const base = `/interface macvlan set [find name=${quoted(a.name)}]`;
       const builder = new Cmd(base)

@@ -1531,7 +1531,10 @@ export const inventoryTools: ToolModule = [
           )
             return listCondition(field, value, operator);
           if (
-            ((link === "/interface/vlan" || link === "/interface/vrrp") && key === "interface") ||
+            ((link === "/interface/vlan" ||
+              link === "/interface/macvlan" ||
+              link === "/interface/vrrp") &&
+              key === "interface") ||
             (link === "/interface/vrrp" && (key === "group-master" || key === "group-authority"))
           )
             return namedReferenceCondition(

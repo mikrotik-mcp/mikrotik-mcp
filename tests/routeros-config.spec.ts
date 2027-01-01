@@ -8883,8 +8883,17 @@ test.each(["host", "mdb", "port"])("bridge %s rejects reserved VLAN IDs on edit"
   expect(command).not.toHaveBeenCalled();
 });
 
+test("bridge and virtual interface resets cannot erase attachments or silently enable a row", async () => {
+  for (const name of ["bridge/host", "bridge/mdb", "bridge/vlan", "vlan", "macvlan", "veth"]) {
+    expect(
+      await run(resetTool, { menu: `/interface/${name}`, id: "*A", properties: {} }),
+    ).toContain("disabled");
+  }
+  expect(command).not.toHaveBeenCalled();
+});
+
 test("reset checks the interface's current name but permits independent list renames", async () => {
-  const listing = "self reset cmd\nchild numbers arg\nchild name arg";
+  const listing = "self reset cmd\nchild numbers arg\nchild name arg\nchild disabled arg";
   const props = { id: "*A", properties: { name: "new name" } };
   for (const menu of [
     "/interface/bridge",
@@ -8893,7 +8902,9 @@ test("reset checks the interface's current name but permits independent list ren
     "/interface/vxlan",
   ]) {
     command.mockResolvedValueOnce(listing).mockResolvedValueOnce("0");
-    expect(await run(resetTool, { ...props, menu })).toContain("Rename the interface separately");
+    expect(
+      await run(resetTool, { ...props, menu, properties: { ...props.properties, disabled: true } }),
+    ).toContain("Rename the interface separately");
     expect(command.mock.calls.at(-1)?.[0]).toContain('and name="new name"');
   }
   command

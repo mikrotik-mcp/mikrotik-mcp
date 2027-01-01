@@ -263,6 +263,7 @@ export function tePath<T extends TeMenu>(menu: T, legacy: boolean): (typeof tePa
 }
 
 const linkMenus = [
+  "/interface/macvlan",
   "/interface/vlan",
   "/interface/vrrp",
   "/interface/bridge/port",
@@ -304,6 +305,7 @@ export function missingLinkFields(
   version: Awaited<ReturnType<typeof routerOSVersion>>,
 ) {
   if (!version || version.major > 7 || (version.major === 7 && version.minor >= 26)) return [];
+  if (menu === "/interface/macvlan") return isRouterOS6Or7172(version) ? ["arp-accept"] : [];
   if (menu === "/interface/vlan") {
     const missing: string[] = [];
     if (version.major === 6 || version.minor < 25) missing.push("forced-mac-address");

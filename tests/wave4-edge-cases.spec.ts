@@ -333,7 +333,10 @@ describe("Worst-case: RouterOS error strings surface as explicit failures", () =
       const checkInstance = name === "add_isis_interface_template";
       const relay = name === "add_ip_dhcp_relay";
       const checkMember =
-        relay || name === "create_bonding_interface" || name === "create_vrrp_interface";
+        relay ||
+        name === "create_macvlan_interface" ||
+        name === "create_bonding_interface" ||
+        name === "create_vrrp_interface";
       const mpls = name === "add_mpls_interface" || name === "add_mpls_ldp_interface";
       if (mpls) command.mockResolvedValueOnce('{"*1":"ether1"}');
       const bond = name === "create_bonding_interface";

@@ -126,6 +126,7 @@ export async function linkMemberError(
     "/interface/bridge/mdb": ["bridge", "interface"],
     "/interface/bonding": ["slaves", "primary"],
     "/interface/vlan": ["interface"],
+    "/interface/macvlan": ["interface"],
     "/interface/vrrp": ["interface", "group-authority", "group-master"],
   }[menu];
   for (const key of refs) {
