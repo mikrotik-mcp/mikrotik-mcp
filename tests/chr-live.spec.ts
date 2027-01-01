@@ -866,9 +866,18 @@ describe.runIf(process.env.CHR_TEST === "1")("RouterOS CHR over SSH", () => {
   }, 30000);
   it("services Wi-Fi access list returns implicit IDs without a radio", async () => {
     const mac = "02:00:00:00:00:01";
-    await call("create_wireless_access_list", { mac, action: "reject", disabled: true });
+    await call("create_wireless_access_list", {
+      mac,
+      action: "reject",
+      disabled: true,
+      time: "08:00-17:30",
+      days: "tue,mon",
+    });
     const result = await call("list_wireless_access_list", { mac });
     expect(result).toContain(mac);
+    expect(result).toContain("time=8h-17h30m");
+    expect(result).toContain("mon");
+    expect(result).toContain("tue");
     const entry_id = result.match(/\.id=(\*[0-9a-f]+)/i)?.[1];
     expect(entry_id).toBeTruthy();
     await call("remove_wireless_access_list_entry", { entry_id });

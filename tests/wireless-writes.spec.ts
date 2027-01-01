@@ -514,6 +514,35 @@ test("Wi-Fi list projections include the effective mask without exposing a key",
   expect(command.mock.calls.at(-1)?.[0]).not.toContain("passphrase");
 });
 
+test("validates the access window before a router can round or normalize its boundaries", async () => {
+  const create = (time: string, days?: string) =>
+    run("create_wireless_access_list", {
+      ...accessInput,
+      driver: "wireless",
+      preview: true,
+      time,
+      days,
+    });
+  for (const value of [
+    "8h",
+    "8h-",
+    "-18h",
+    "8h-18h-1d",
+    "1.5s-9s",
+    "00:00-24:00:01",
+    "08:70-09:00",
+    "0s-1d,mo",
+  ]) {
+    await expect(create(value)).rejects.toThrow();
+  }
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValue("1");
+  expect(await create("8h-18h")).toContain("weekdays");
+  expect(await create("8h-18h,mon", "tue")).toContain("only once");
+  for (const time of ["0s-1d", "20h-06:00", "1.5h-2.5h", "08:00:01-17:30:59"]) {
+    expect(await create(time, "fri,sat")).toContain(`time=${time},fri,sat`);
+  }
+});
 test("preview resolves the access rule position and keeps radius and signal settings", async () => {
   command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F\n*2");
   const response = await run("create_wireless_access_list", {

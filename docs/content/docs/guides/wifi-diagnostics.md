@@ -144,20 +144,32 @@ RouterOS has two wireless drivers. The legacy `wireless` package uses
 `plan_wireless_to_wifi_migration` reads the legacy configuration and returns the
 commands for the new driver. It changes nothing.
 
-| Legacy (`wireless`)                      | New (`wifi`)                     |
-| ---------------------------------------- | -------------------------------- |
-| `ssid`                                   | `configuration.ssid`             |
-| `mode=ap-bridge`                         | `configuration.mode=ap`          |
-| `band=2ghz-b/g/n`, `5ghz-a/n/ac`         | `channel.band=2ghz-n`, `5ghz-ac` |
-| `channel-width=20/40/80mhz-Ceee`         | `channel.width=20/40/80mhz`      |
-| `frequency=2437`                         | `channel.frequency=2437`         |
-| `hide-ssid`                              | `configuration.hide-ssid`        |
-| `default-forwarding=no`                  | `datapath.client-isolation=yes`  |
-| `vlan-mode=use-tag` + `vlan-id`          | `datapath.vlan-id`               |
-| security profile, `authentication-types` | `security.authentication-types`  |
-| security profile, pre-shared key         | `security.passphrase`            |
-| `wlan1`, `wlan2`                         | `wifi1`, `wifi2`                 |
-| access-list `authentication=no`          | access-list `action=reject`      |
+| Legacy (`wireless`)                      | New (`wifi`)                        |
+| ---------------------------------------- | ----------------------------------- |
+| `ssid`                                   | `configuration.ssid`                |
+| `mode=ap-bridge`                         | `configuration.mode=ap`             |
+| `band=2ghz-b/g/n`, `5ghz-a/n/ac`         | `channel.band=2ghz-n`, `5ghz-ac`    |
+| `channel-width=20/40/80mhz-Ceee`         | `channel.width=20/40/80mhz`         |
+| `frequency=2437`                         | `channel.frequency=2437`            |
+| `hide-ssid`                              | `configuration.hide-ssid`           |
+| `default-forwarding=no`                  | `datapath.client-isolation=yes`     |
+| `vlan-mode=use-tag` + `vlan-id`          | `datapath.vlan-id`                  |
+| security profile, `authentication-types` | `security.authentication-types`     |
+| security profile, pre-shared key         | `security.passphrase`               |
+| `wlan1`, `wlan2`                         | `wifi1`, `wifi2`                    |
+| access-list `authentication=no`          | access-list `action=reject`         |
+| access-list `forwarding=no`              | access-list `client-isolation=yes`  |
+| access-list `00:00:00:00:00:00`          | no MAC restriction                  |
+| access-list `time=8h-18h,mon,tue`        | `time=8h-18h days=mon,tue` on 7.21+ |
+
+A disabled rule stays disabled. The planner also preserves the grace period
+for an explicit signal range. Review the rule order before applying a plan.
+If the planner cannot interpret a schedule, it reports a blocker and skips
+that rule. Resolve the schedule before moving the router.
+
+Save a new plan while the legacy package is still installed. Older saved
+plans can lack hours, days and disabled flags. New plans retain both schedule
+formats so the apply step can use the target router's version after a reboot.
 
 The plan also lists **blockers**: things the new driver cannot do. An Nv2 or
 Nstreme link, a WDS link, and modes with no equivalent are named, not dropped
@@ -303,6 +315,25 @@ Supply `action` as `accept` or `reject`. Modern WiFi also accepts `query-radius`
 Limit scope with `interface`. On WiFi, `ssid_regexp` matches SSIDs and `days`
 accepts a list such as `mon,tue`. Use whole seconds or `always` for
 `allow_signal_out_of_range`.
+
+For a scheduled rule, supply `time="08:00-17:30"` and `days="mon,tue"` to
+`create_wireless_access_list`. Check the stored schedule with
+`list_wireless_access_list`. Both ends use router-local time from midnight
+through `24:00`. Use whole seconds. A window can cross midnight.
+
+For native properties in `add_routeros_item`, `edit_routeros_item` and
+`reset_routeros_properties`, use the syntax for the selected menu.
+
+| Menu                                                                                         | Example properties                      |
+| -------------------------------------------------------------------------------------------- | --------------------------------------- |
+| [WiFi from 7.21](https://forum.mikrotik.com/t/v7-21-stable-is-released/267773)               | `time="8h-17h30m"` and `days="mon,tue"` |
+| WiFi before 7.21                                                                             | `time="8h-17h30m,mon,tue"`              |
+| Wireless and [CAPsMAN](https://manual.mikrotik.com/docs/cli-reference/caps-man/access-list/) | `time="8h-17h30m,mon,tue"`              |
+
+Where the days are part of `time`, include all applicable weekdays on every
+change. Unsetting `time` clears the combined schedule. On WiFi 7.21 and later,
+`days` is a separate property. An accepted client can be disconnected when
+the rule's time window ends.
 
 To apply a rule to any MAC, supply `mac=any` and `confirm_group=true`.
 [Legacy Wireless](https://manual.mikrotik.com/docs/cli-reference/interface/wireless/access-list/)

@@ -16,7 +16,7 @@ import {
 import { addSelectors, addVerifiedRow, executeRuleCreate, rulePreview } from "./_create-rule";
 import { resolveSingleRowId, rowId } from "./_row-operation";
 import { projectedRows } from "./_projected-rows";
-import { isRouterOS6, legacyPrint } from "../core/routeros-v6";
+import { isRouterOS6, legacyPrint, routerOSVersion } from "../core/routeros-v6";
 import {
   DANGEROUS,
   WRITE_IDEMPOTENT,
@@ -45,7 +45,6 @@ import {
   wifiGroupError,
   wirelessRate,
   wifiSignalRange,
-  wifiDays,
   virtualWireless,
   virtualApProtocol,
   virtualApParent,
@@ -58,6 +57,7 @@ import {
   managementKey,
   mac,
 } from "./_wifi-options";
+import { combinedWifiTime, wifiAccessTime, wifiDays } from "../core/wifi-access";
 import { cliOptions } from "./_cli-options";
 import { interfaceName, routerUint32, unsetProperties } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
@@ -201,7 +201,6 @@ const wifiAccess = cliOptions({
   ),
   "client-isolation": z.boolean(),
   "radius-accounting": z.boolean(),
-  days: wifiDays,
   "ssid-regexp": z.string().min(1),
   "multi-passphrase-group": z.string().min(1),
 });
@@ -214,7 +213,6 @@ const legacyAccess = cliOptions({
 const accessOptions = cliOptions({
   "signal-range": wifiSignalRange,
   "allow-signal-out-of-range": wifiSignalGrace,
-  time: z.string().min(1),
   "vlan-id": z.union([z.number().int().min(1).max(4095), z.literal("none")]),
 });
 export const wirelessTools: ToolModule = [
@@ -1069,6 +1067,8 @@ For legacy systems:
       ...legacyAccess.schema,
       management_protection_key: managementKey,
       ...accessOptions.schema,
+      time: wifiAccessTime.optional(),
+      days: wifiDays.optional(),
       place_before: z
         .string()
         .regex(/^(?:\*[0-9a-fA-F]+|\d+)$/)
@@ -1125,9 +1125,17 @@ For legacy systems:
         (wifiAccess.supplied(a) || a.action === "query-radius" || a.vlan_id === "none")
       )
         return "Error: Modern access options require Wi-Fi.";
-      if (modern && a.days !== undefined) {
-        const unsupported = await wifiVersionError(ctx, a, [], "/interface/wifi/access-list");
-        if (unsupported) return unsupported;
+      if (a.time !== undefined || a.days !== undefined) {
+        const [range, ...inline] = a.time?.split(",") ?? [];
+        if (inline.length && a.days) return "Error: Supply weekdays only once.";
+        const days = a.days ?? (inline.length ? inline.join(",") : undefined);
+        const version = modern ? await routerOSVersion(ctx.device) : undefined;
+        if (!modern || combinedWifiTime(version)) {
+          if (!range || !days)
+            return `Error: ${version ? `RouterOS ${version.major}.${version.minor}.${version.patch} WiFi` : "Wireless"} requires both time and weekdays. Use time=8h-18h and days=mon,tue.`;
+          cmd.set("time", `${range},${days}`);
+        } else if (!version && inline.length) cmd.set("time", a.time!);
+        else cmd.opt("time", range).opt("days", days);
       }
       accessOptions.append(cmd, a);
       (modern ? wifiAccess : legacyAccess).append(cmd, a);
@@ -1212,15 +1220,16 @@ For legacy systems:
     async handler(a, ctx) {
       const path = await detectWirelessInterfaceType(ctx, a.driver);
       if (!path) return "Error: No wireless interface support detected on this device.";
-      const fields = V7_WIFI.includes(path)
-        ? "action,interface,mac-address,disabled,signal-range,comment,mac-address-mask"
-        : "authentication,forwarding,interface,mac-address,disabled,signal-range,comment";
+      const modern = V7_WIFI.includes(path);
+      const fields = modern
+        ? `action,interface,mac-address,disabled,signal-range,comment,mac-address-mask,time${combinedWifiTime(await routerOSVersion(ctx.device)) ? "" : ",days"}`
+        : "authentication,forwarding,interface,mac-address,disabled,signal-range,comment,time";
       const cmd = new Cmd(`${path} access-list print as-value`);
       const legacy = await isRouterOS6(ctx);
       if (!legacy) cmd.set("proplist", fields);
       if (a.mac || a.interface) {
         cmd.raw("where");
-        if (a.mac === "any" && V7_WIFI.includes(path))
+        if (a.mac === "any" && modern)
           cmd.raw(
             "(!mac-address or (mac-address=00:00:00:00:00:00 and mac-address-mask=00:00:00:00:00:00))",
           );

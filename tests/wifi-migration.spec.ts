@@ -71,6 +71,38 @@ const accessList: Record<string, string>[] = [
   },
 ];
 
+test("preserves access scope, schedules and disabled flags across WiFi versions", () => {
+  const plan = planWifiMigration(
+    [{ name: "wlan1", flags: "XR" }],
+    [],
+    [
+      {
+        flags: "X",
+        "mac-address": "00:00:00:00:00:00",
+        authentication: "no",
+        time: "8h-17h30m,mon,tue",
+        "signal-range": "-80..0",
+        forwarding: "no",
+        "allow-signal-out-of-range": "15s",
+        comment: "time=2h-4h days=fri",
+      },
+    ],
+  );
+  expect(plan.commands[0]).toContain("disabled=yes");
+  const rule = plan.commands[1]!;
+  expect(rule).toContain("action=reject disabled=yes client-isolation=yes");
+  expect(rule).not.toContain("mac-address");
+  expect(rule).toContain("allow-signal-out-of-range=15s");
+  expect(rule).toContain("time=8h-17h30m days=mon,tue");
+  expect(plan.combinedAccess?.[rule]).toContain("time=8h-17h30m,mon,tue");
+  expect(plan.combinedAccess?.[rule]).toContain('comment="time=2h-4h days=fri"');
+  expect(plan.secretFor).toHaveLength(plan.commands.length);
+});
+test("an unreadable time window cannot silently migrate to an unrestricted rule", () => {
+  const plan = planWifiMigration([], [], [{ ...accessList[0], time: "8h-18h,unknown" }]);
+  expect(plan.blockers.join(" ")).toContain("schedule");
+  expect(plan.commands).toEqual([]);
+});
 test("each setting moves to its new name, radios are renamed, virtual APs follow their master", () => {
   const plan = planWifiMigration(interfaces, profiles, accessList);
   expect(plan.blockers).toEqual([]);

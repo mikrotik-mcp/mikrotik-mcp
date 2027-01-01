@@ -25,6 +25,8 @@ import {
   planWifiMigration,
 } from "../core/wifi-migration";
 import type { WifiMigrationPlan } from "../core/wifi-migration";
+import { routerOSVersion } from "../core/routeros-v6";
+import { combinedWifiTime } from "../core/wifi-access";
 import { captureSnapshot } from "../snapshots/capture";
 import { applyWritesSafely } from "../utils/safe-mode-apply";
 
@@ -43,6 +45,16 @@ const fileOf = (device: string): string =>
 interface SavedPlan extends WifiMigrationPlan {
   device: string;
   savedAt: string;
+}
+
+/** Select the schedule syntax after a possible RouterOS upgrade. A v6 source needs a v7 target. */
+async function accessCommands(plan: WifiMigrationPlan, device?: string) {
+  const alternate = plan.combinedAccess;
+  if (!alternate || !Object.keys(alternate).length) return plan.commands;
+  const version = await routerOSVersion(device);
+  return version?.major === 7 && combinedWifiTime(version)
+    ? plan.commands.map((command) => alternate[command] ?? command)
+    : plan.commands;
 }
 
 /** Hide a password in a command that is shown to a person or the model. */
@@ -113,9 +125,10 @@ export const wifiMigrationTools: ToolModule = [
         commands: [...caps.commands, ...radios.commands],
         secretFor: [...caps.secretFor, ...radios.secretFor],
         blockers: [...radios.blockers, ...caps.blockers],
+        combinedAccess: radios.combinedAccess,
         notes: Array.from(new Set([...radios.notes, ...caps.notes])),
       };
-      if (plan.commands.length === 0)
+      if (plan.commands.length === 0 && plan.blockers.length === 0)
         return "The `wireless` package is installed, but this router has no wireless interface and no CAPsMAN configuration. Nothing to migrate.";
 
       const device = resolveDeviceName(ctx.device);
@@ -131,6 +144,7 @@ export const wifiMigrationTools: ToolModule = [
         );
       }
       const secrets = Array.from(new Set(plan.secretFor.filter(Boolean)));
+      const preview = await accessCommands(plan, ctx.device);
       return [
         `WIRELESS TO WIFI — plan for ${interfaces.length} interface(s)` +
           `${caps.commands.length > 0 ? ` and CAPsMAN (${caps.commands.length} command(s))` : ""}. Nothing was changed.`,
@@ -140,7 +154,7 @@ export const wifiMigrationTools: ToolModule = [
           : "No blocker found.",
         "",
         "Commands for the new driver:",
-        ...plan.commands.map((command) => `  ${command}`),
+        ...preview.map((command) => `  ${command}`),
         "",
         secrets.length > 0
           ? `Passwords needed at apply time, one for each of: ${secrets.join(", ")}`
@@ -200,6 +214,8 @@ export const wifiMigrationTools: ToolModule = [
         } catch (error) {
           return `Not applied: the password of '${profile}' could not be read: ${error instanceof Error ? error.message : String(error)}`;
         }
+      // Resolve the target again after the package change, which can include a firmware upgrade.
+      plan.commands = await accessCommands(plan, ctx.device);
       const { commands, missing } = fillSecrets(plan, secrets);
       if (missing.length > 0)
         return `Not applied: no password reference for: ${missing.join(", ")}. Add each to passwords_from.`;

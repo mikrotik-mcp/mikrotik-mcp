@@ -265,6 +265,7 @@ import {
 import ipaddr from "ipaddr.js";
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
+import { combinedWifiTime, wifiAccessTime, wifiDays } from "../core/wifi-access";
 import { bondError, bondTimers, bondTargets, bondMtu, bondPriority, bondMlagId } from "./bonding";
 import { vrrpInterval, vrrpTimingError } from "./vrrp";
 import { wireguardKeepalive, wireguardMtu, clientMtu, preservePeerPort } from "./wireguard";
@@ -425,7 +426,6 @@ import {
   mac as wifiClientMac,
   wifiSignalRange,
   wifiBeacon,
-  wifiDays,
   provisioningBands,
   provisioningCapabilities,
   wifiCredentials,
@@ -551,6 +551,9 @@ function preview(menu: string, spec: FieldList, creating = false) {
     }),
     ...(menu === databaseMenu && { warning: databaseWarning }),
     ...(menu === netinstallRule && !creating && { warning: netinstallClearHint }),
+    ...((menu === "/interface/wifi/access-list" ||
+      menu === "/interface/wireless/access-list" ||
+      menu === "/caps-man/access-list") && { schedule: wifiAccessTime.description }),
     ...(!creating &&
       (menu === "/interface/wifi/access-list" || menu === "/interface/wireless/access-list") && {
         clientScope: accessGroupHint,
@@ -2205,12 +2208,14 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
   },
   "/interface/wifi/access-list": {
     ...accessSignal,
+    time: wifiAccessTime,
     "mac-address": wifiClientMac,
     "mac-address-mask": wifiClientMac,
     days: wifiDays,
   },
   "/caps-man/access-list": {
     ...accessSignal,
+    time: wifiAccessTime,
     "ap-tx-limit": scaledUint32,
     "client-tx-limit": scaledUint32,
   },
@@ -2227,6 +2232,7 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
   "/caps-man/actual-interface-configuration": capsInterfaceFields,
   "/interface/wireless/access-list": {
     ...accessSignal,
+    time: wifiAccessTime,
     "mac-address": wifiClientMac,
     "ap-tx-limit": numericField(wirelessRate).describe(wirelessRate.description!),
     "client-tx-limit": numericField(wirelessRate).describe(wirelessRate.description!),
@@ -4257,6 +4263,26 @@ async function applyFields(
       !/^(?:[a-fA-F0-9]{2}){2,}$/.test(data)
     )
       return "Error: Supply at least two complete hexadecimal bytes for the service UUID or company ID.";
+  }
+  if (
+    (menu === "/interface/wifi/access-list" ||
+      menu === "/interface/wireless/access-list" ||
+      menu === "/caps-man/access-list") &&
+    (changes.time !== undefined || changes.days !== undefined || unset.includes("days"))
+  ) {
+    const modern = menu === "/interface/wifi/access-list";
+    const version = modern ? await routerOSVersion(ctx.device) : undefined;
+    const combined = !modern || combinedWifiTime(version);
+    if (combined && (changes.days !== undefined || unset.includes("days")))
+      return "Error: This driver has no separate days field. Supply time=8h-18h,mon,tue or unset time.";
+    if (
+      typeof changes.time === "string" &&
+      (version || !modern) &&
+      changes.time.includes(",") !== combined
+    )
+      return combined
+        ? "Error: Include weekdays in time, e.g. 8h-18h,mon,tue."
+        : "Error: RouterOS 7.21+ WiFi takes weekdays in days, separately from time.";
   }
   const checked = fieldChecks[menu]?.safeParse(changes);
   if (checked && !checked.success) {

@@ -24,11 +24,6 @@
     "radius_accounting": {
       "type": "boolean"
     },
-    "days": {
-      "type": "string",
-      "minLength": 1,
-      "description": "Comma-separated values from sun, mon, tue, wed, thu, fri, sat"
-    },
     "ssid_regexp": {
       "type": "string",
       "minLength": 1
@@ -73,10 +68,6 @@
       "type": "string",
       "description": "Use always or a RouterOS duration in whole seconds (0..4294967295)."
     },
-    "time": {
-      "type": "string",
-      "minLength": 1
-    },
     "vlan_id": {
       "anyOf": [
         {
@@ -89,6 +80,15 @@
           "const": "none"
         }
       ]
+    },
+    "time": {
+      "type": "string",
+      "description": "Use start-end within 0s..1d in whole seconds, e.g. 08:00-17:30. Wireless, CAPsMAN and pre-7.21 WiFi require weekdays, e.g. 8h-18h,mon,tue."
+    },
+    "days": {
+      "type": "string",
+      "pattern": "^(?:sun|mon|tue|wed|thu|fri|sat)(?:,(?:sun|mon|tue|wed|thu|fri|sat))*$",
+      "description": "Comma-separated weekdays, e.g. mon,tue. On Wireless or WiFi before RouterOS 7.21, also supply time."
     },
     "place_before": {
       "description": "Insert before this stable ID or row position",

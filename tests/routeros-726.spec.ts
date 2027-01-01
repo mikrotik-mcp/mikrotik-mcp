@@ -5740,6 +5740,28 @@ test("Wi-Fi profiles validate array indices and installation before writing", as
   }
   expect(command.mock.calls.some(([c]) => / (add|set) /.test(c))).toBe(false);
 });
+test.each([17, 20, 21, 26])("WiFi access schedules use the 7.%s weekday syntax", async (minor) => {
+  version.minor = minor;
+  command.mockResolvedValue("1");
+  const input = { driver: "wifi", mac: "02:00:00:00:11:22", action: "reject", preview: true };
+  const expected = minor < 21 ? "time=08:30-1d,mon,tue" : "time=08:30-1d days=mon,tue";
+  for (const fields of [{ time: "08:30-1d", days: "mon,tue" }, { time: "08:30-1d,mon,tue" }]) {
+    expect(await run("create_wireless_access_list", { ...input, ...fields })).toContain(expected);
+  }
+  const menu = "/interface/wifi/access-list";
+  const request = { menu, id: "*A", confirm_target: `${menu} *A` };
+  const bad = minor < 21 ? "08:30-1d" : "08:30-1d,mon,tue";
+  expect(await run("edit_routeros_item", { ...request, properties: { time: bad } })).toContain(
+    "Error:",
+  );
+  if (minor < 21) {
+    expect(await run("edit_routeros_item", { ...request, unset: ["days"] })).toContain("Error:");
+    expect(await run("edit_routeros_item", { ...request, properties: { days: "mon" } })).toContain(
+      "Error:",
+    );
+  }
+  expect(command.mock.calls.every(([c]) => !c.includes(" set "))).toBe(true);
+});
 test("7.17.2 guards Wi-Fi profile, interface and access overrides before sending any changes", async () => {
   version.minor = 17;
   version.patch = 2;

@@ -100,7 +100,6 @@ function list(choices: string[], allowEmpty = false) {
     )
     .describe(`Comma-separated values from ${choices.join(", ")}`);
 }
-export const wifiDays = list(["sun", "mon", "tue", "wed", "thu", "fri", "sat"]);
 export const wifiChains = list(["0", "1", "2", "3", "4", "5", "6", "7"], true).describe(
   "Comma-separated radio chain indices 0..7. An empty string stores an empty list. Use unset to inherit.",
 );
@@ -895,7 +894,6 @@ const missingWifi7172: Record<string, string[]> = {
   ],
   cap: ["mld-datapath", "mld-static"],
   provisioning: ["multi-link-mode", "supported-hw-caps"],
-  "access-list": ["days"],
 };
 
 /** Match both dedicated input aliases and native CLI properties before changing a radio. */

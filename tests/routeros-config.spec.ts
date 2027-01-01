@@ -7232,7 +7232,7 @@ test.each(Object.keys(wifiListResetFields))(
       "mac-address-mask": "FF:FF:FF:FF:FF:FF",
       "signal-range": "-90..-35",
       "allow-signal-out-of-range": "60s",
-      time: "8h-18h",
+      time: menu === "/interface/wifi/access-list" ? "8h-18h" : "8h-18h,mon,tue",
       days: "mon,tue",
       "vlan-id": 21,
       "client-tx-limit": 12344,
@@ -7337,6 +7337,36 @@ test("rejects a masked client edit with missing or inconsistent MAC before writi
   expect(await edit({ "mac-address": "02:00:00:00:00:00", disabled: false })).toContain("disabled");
   expect(command).not.toHaveBeenCalled();
 });
+test.each(["/interface/wireless/access-list", "/caps-man/access-list"])(
+  "%s checks the whole schedule on edits and reset previews",
+  async (menu) => {
+    const id = "*A";
+    for (const time of [
+      "8h-18h",
+      "8h,mon",
+      "08:70-18:00,mon",
+      "1.5s-1d,mon",
+      "8h-25h,mon",
+      "8h-12h,m",
+    ]) {
+      const properties = {
+        time,
+        disabled: true,
+        "mac-address": clientMac,
+        ...(menu.startsWith("/caps") ? { action: "reject" } : { authentication: false }),
+      };
+      expect(
+        await run("edit_routeros_item", { menu, id, properties, confirm_target: `${menu} ${id}` }),
+      ).toMatch(/^Error:.*time/);
+      expect(await run(resetTool, { menu, id, properties })).toMatch(/^Error:.*time/);
+      if (menu.startsWith("/caps"))
+        expect(await run("add_routeros_item", { menu, properties, confirm_menu: menu })).toMatch(
+          /^Error:.*time/,
+        );
+    }
+    expect(command).not.toHaveBeenCalled();
+  },
+);
 test("client reset rejects broad keys, wrong decisions and rounded legacy limits", async () => {
   const base = { disabled: true, "mac-address": clientMac };
   const wifi = "/interface/wifi/access-list",

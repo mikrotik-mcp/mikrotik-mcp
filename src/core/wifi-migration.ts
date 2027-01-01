@@ -11,6 +11,7 @@
  * the move needs another package and a reboot, and wireless clients drop.
  */
 import { Cmd, quoteValue } from "./routeros";
+import { wifiAccessTime } from "./wifi-access";
 
 type Row = Record<string, string>;
 
@@ -20,6 +21,8 @@ export const PLACEHOLDER = "CHANGE-ME";
 export interface WifiMigrationPlan {
   /** Commands for `/interface wifi`, in order. */
   commands: string[];
+  /** Equivalent access rules with weekdays embedded in time for targets before 7.21. */
+  combinedAccess?: Record<string, string>;
   /**
    * For a command that holds the CHANGE-ME placeholder: the name of the legacy
    * security profile whose password belongs there. Same order as `commands`.
@@ -65,7 +68,7 @@ const MODE: Record<string, string | null> = {
 const width = (legacy: string): string => legacy.replace(/-[A-Za-z]+$/, "");
 
 const yes = (value: string | undefined): boolean => value === "yes" || value === "true";
-
+const disabled = (row: Row) => yes(row.disabled) || row.flags?.includes("X");
 export function planWifiMigration(
   interfaces: Row[],
   profiles: Row[],
@@ -144,23 +147,44 @@ export function planWifiMigration(
         notes.push(`${name}: WPA (version 1) is dropped. Very old clients will not connect.`);
     } else if (profile && profile.mode === "none")
       notes.push(`${name}: the network is open (no security), as before.`);
-    cmd.set("disabled", yes(row.disabled) ? "yes" : "no");
+    cmd.set("disabled", disabled(row) ? "yes" : "no");
     const built = cmd.build();
     commands.push(built);
     secretFor.push(built.includes(PLACEHOLDER) ? profile?.name : undefined);
   }
 
+  const combinedAccess: Record<string, string> = {};
   for (const entry of accessList) {
     if (!entry["mac-address"]) continue;
-    const cmd = new Cmd("/interface wifi access-list add")
-      .set("mac-address", entry["mac-address"])
-      .set("action", entry.authentication === "no" ? "reject" : "accept");
+    const cmd = new Cmd("/interface wifi access-list add");
+    if (entry["mac-address"] !== "00:00:00:00:00:00") cmd.set("mac-address", entry["mac-address"]);
+    cmd.set(
+      "action",
+      entry.authentication === "no" || entry.authentication === "false" ? "reject" : "accept",
+    );
+    if (disabled(entry)) cmd.bool("disabled", true);
+    if (entry.forwarding === "no" || entry.forwarding === "false")
+      cmd.bool("client-isolation", true);
     const iface = entry.interface && entry.interface !== "any" ? entry.interface : undefined;
     if (iface) cmd.set("interface", newName.get(iface) ?? iface);
-    if (entry["signal-range"] && entry["signal-range"] !== "-120..120")
+    if (entry["signal-range"] && entry["signal-range"] !== "-120..120") {
       cmd.set("signal-range", entry["signal-range"]);
+      cmd.opt("allow-signal-out-of-range", entry["allow-signal-out-of-range"]);
+    }
     if (entry.comment) cmd.set("comment", entry.comment);
-    commands.push(cmd.build());
+    if (entry.time) {
+      const [range, ...days] = entry.time.split(",");
+      if (!days.length || !wifiAccessTime.safeParse(entry.time).success) {
+        blockers.push(
+          `Access rule ${entry["mac-address"]} has an unreadable schedule. Rebuild the rule with its original hours and weekdays.`,
+        );
+        continue;
+      }
+      const base = cmd.build();
+      const split = new Cmd(base).set("time", range!).set("days", days.join(",")).build();
+      combinedAccess[split] = new Cmd(base).set("time", entry.time).build();
+      commands.push(split);
+    } else commands.push(cmd.build());
     secretFor.push(undefined);
   }
 
@@ -172,7 +196,7 @@ export function planWifiMigration(
       "Bridge ports, the DHCP server and firewall rules name the old interfaces (wlan1). After the " +
         "move, point them at the new names (wifi1).",
     );
-  return { commands, secretFor, blockers, notes: Array.from(new Set(notes)) };
+  return { commands, secretFor, blockers, combinedAccess, notes: Array.from(new Set(notes)) };
 }
 
 /** Legacy CAPsMAN `hw-supported-modes` to the new `supported-bands`. */

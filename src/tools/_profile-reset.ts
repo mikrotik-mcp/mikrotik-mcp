@@ -38,7 +38,8 @@ function matches(key: string, value: unknown, want: Values[string]) {
     );
   if (typeof want === "boolean") return value === want;
   if (Array.isArray(value)) {
-    const requested = String(want).split(",");
+    const requested =
+      key === "days" ? [...new Set(String(want).split(","))] : String(want).split(",");
     if (
       key === "days" ||
       key.endsWith("authentication-types") ||
@@ -68,7 +69,7 @@ function matches(key: string, value: unknown, want: Values[string]) {
     return (
       times.length === expected.length &&
       times.every((n, i) => n !== null && n === expected[i]) &&
-      days.sort().join(",") === requested.sort().join(",")
+      days.sort().join(",") === [...new Set(requested)].sort().join(",")
     );
   }
   if (
