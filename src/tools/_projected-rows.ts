@@ -1,6 +1,6 @@
 import type { ToolContext } from "../core/context";
 import { executeMikrotikCommand } from "../core/connector";
-import { looksLikeError } from "../core/routeros";
+import { commandRejection, looksLikeError } from "../core/routeros";
 import type { Cmd } from "../core/routeros";
 import { legacyProjection, legacyRows } from "../core/routeros-v6";
 
@@ -36,8 +36,20 @@ export async function projectedText(
 
 // RouterOS can add implicit properties (including .id) even with proplist.
 export async function projectedRows(cmd: Cmd, fields: string[], ctx: ToolContext, where?: Cmd) {
+  const result = await projectedRowsResult(cmd, fields, ctx, where);
+  return Array.isArray(result) ? result : undefined;
+}
+
+// Keep device output and transport exception text out of user-facing diagnostics.
+export async function projectedRowsResult(
+  cmd: Cmd,
+  fields: string[],
+  ctx: ToolContext,
+  where?: Cmd,
+) {
+  let raw: string;
   try {
-    const raw = await executeMikrotikCommand(
+    raw = await executeMikrotikCommand(
       cmd
         .raw("as-value")
         .set("proplist", fields.filter((k) => k !== ".id").join(","))
@@ -46,12 +58,21 @@ export async function projectedRows(cmd: Cmd, fields: string[], ctx: ToolContext
       ctx,
       { maxMs: 10000 },
     );
-    if (looksLikeError(raw)) return;
+  } catch (error) {
+    const reply = commandRejection(error);
+    if (!reply) return "transport";
+    return /^input does not match any value of value-name/i.test(reply.trim())
+      ? "unsupported-field"
+      : "rejected";
+  }
+  if (/^input does not match any value of value-name/i.test(raw.trim())) return "unsupported-field";
+  if (looksLikeError(raw) && !/^\s*[[{]/.test(raw)) return "rejected";
+  try {
     const value: unknown = JSON.parse(raw);
     if (value === null) return [];
     const rows: Record<string, string>[] = [];
     for (const row of Array.isArray(value) ? value : [value]) {
-      if (!row || typeof row !== "object") return;
+      if (!row || typeof row !== "object" || Array.isArray(row)) return "malformed";
       const selected: Record<string, string> = {};
       for (const key of fields) {
         const v: unknown = row[key];
@@ -60,12 +81,12 @@ export async function projectedRows(cmd: Cmd, fields: string[], ctx: ToolContext
         else if (Array.isArray(v) && v.every((x) => typeof x === "string" || typeof x === "number"))
           selected[key] = v.join(",");
       }
-      if (!Object.keys(selected).length) return;
+      if (!Object.keys(selected).length) return "malformed";
       rows.push(selected);
     }
     return rows;
   } catch {
     // Drop device output and exception text, which may contain unselected fields.
-    return undefined;
+    return "malformed";
   }
 }

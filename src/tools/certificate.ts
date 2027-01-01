@@ -9,13 +9,21 @@ import { rowId } from "./_row-operation";
 import { resolveSecret } from "../core/secret-ref";
 import { getDevice } from "../core/runtime";
 import { isMacTelnetDevice } from "../core/transport";
-import { projectedRecords, projectedRows } from "./_projected-rows";
+import { projectedRecords, projectedRows, projectedRowsResult } from "./_projected-rows";
 import type { ToolContext } from "../core/context";
 import { DANGEROUS, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
-import { extractCreatedId, looksLikeError, Cmd, quoted, quoteValue } from "../core/routeros";
+import {
+  commandRejection,
+  commandUnsupported,
+  extractCreatedId,
+  looksLikeError,
+  Cmd,
+  quoted,
+  quoteValue,
+} from "../core/routeros";
 
 const certLabel = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$/);
 const digest = z.enum(["sha256", "sha384", "sha512"]);
@@ -208,22 +216,31 @@ const enrollmentInput = {
 };
 const publicFields = [".id", "common-name", "issuer", "invalid-before", "invalid-after"];
 async function installedCertificates(ctx: ToolContext, where?: Cmd) {
-  const rows = await projectedRows(
-    new Cmd("/certificate print"),
-    [
-      ...publicFields,
-      "name",
-      "serial-number",
-      "fingerprint",
-      "trusted",
-      "key-usage",
-      "subject-alt-name",
-    ],
-    ctx,
-    where,
-  );
-  if (!rows || rows.some((row) => !/^\*[0-9a-f]+$/i.test(row[".id"] ?? "")))
-    return "Error: Cannot read public certificate metadata with stable IDs on this device.";
+  const fields = [
+    ...publicFields,
+    "name",
+    "serial-number",
+    "fingerprint",
+    "trusted",
+    "key-usage",
+    "subject-alt-name",
+    "private-key",
+  ];
+  const read = (extra: string[]) =>
+    projectedRowsResult(new Cmd("/certificate print"), [...fields, ...extra], ctx, where);
+  // Older releases reject the entire proplist when even one property is unknown.
+  let rows = await read(["trust-store", "acme-status"]);
+  if (rows === "unsupported-field") rows = await read(["trust-store"]);
+  if (rows === "unsupported-field") rows = await read([]);
+  if (rows === "transport")
+    return "Error: Certificate read failed during transport. Check connectivity and SSH timeouts.";
+  if (rows === "malformed") return "Error: Malformed certificate metadata response.";
+  if (typeof rows === "string") return "Error: RouterOS rejected the certificate metadata command.";
+  for (const row of rows) {
+    if (!/^\*[0-9a-f]+$/i.test(row[".id"] ?? ""))
+      return "Error: Certificate metadata is missing a valid stable ID.";
+    if (!["true", "false", "yes", "no"].includes(row["private-key"])) delete row["private-key"];
+  }
   return rows.length ? JSON.stringify(rows) : "No certificates found matching the criteria.";
 }
 
@@ -490,7 +507,7 @@ export const certificateTools: ToolModule = [
       "Use to browse all installed certificates — CA, TLS server, client, and self-signed — " +
       "along with their validity, fingerprint, and key-usage flags. " +
       "Returns all entries or those matching an optional partial `name_filter` on the certificate name. " +
-      "Includes stable .id values. For public details on a single certificate use `get_certificate`.",
+      "Includes stable .id values, private-key presence, trust-store and acme-status when available. Omitted fields are unavailable. For public details on a single certificate use `get_certificate`.",
     inputSchema: {
       name_filter: z.string().optional().describe("Partial name match"),
     },
@@ -509,10 +526,15 @@ export const certificateTools: ToolModule = [
       "Read global built-in trust store defaults and CRL settings (/certificate settings print).",
     inputSchema: {},
     async handler(_a, ctx) {
-      const unavailable =
-        "Error: Certificate settings are unsupported or unavailable on this device.";
+      const raw = await readSettings(ctx).catch(commandRejection);
+      if (raw === undefined)
+        return "Error: Certificate settings read failed during transport. Check connectivity and SSH timeouts.";
+      if (commandUnsupported(raw))
+        return "Error: Certificate settings are unsupported on this device.";
+      if (looksLikeError(raw)) return "Error: RouterOS rejected the certificate settings command.";
+      const unavailable = "Error: Malformed certificate settings response.";
       try {
-        const settings = JSON.parse(await readSettings(ctx));
+        const settings = JSON.parse(raw);
         const result = JSON.stringify(settings, [
           "builtin-trust-store",
           "current-defaults",
@@ -757,11 +779,27 @@ export const certificateTools: ToolModule = [
           .opt("subject-alt-name", a.subject_alt_name)
           .bool("trusted", a.trusted);
       }
-      const unverified =
-        "Error: Certificate addition unconfirmed. Check list_certificates before retrying.";
-      const result = await executeMikrotikCommand(`:put [${cmd.build()}]`, ctx).catch(() => "");
+      const reconcile =
+        "Check get_certificate with the exact name before retrying. Do not repeat the addition automatically.";
+      const result = await executeMikrotikCommand(`:put [${cmd.build()}]`, ctx).catch(
+        commandRejection,
+      );
+      if (result === undefined)
+        return `Error: Certificate addition unconfirmed after transport failure. ${reconcile}`;
+      if (looksLikeError(result)) {
+        const reason = result
+          .trim()
+          .match(
+            /^(?:failure:\s*)?(name exists|not enough permissions|permission denied|invalid value|input does not match|bad parameter|syntax error|expected end of command|denied|invalid common name|invalid key size|invalid days-valid)\b/i,
+          )?.[1];
+        return reason
+          ? `Error: RouterOS rejected the certificate addition (${reason}).`
+          : "Error: RouterOS rejected the certificate addition.";
+      }
       const id = extractCreatedId(result);
-      if (!id || looksLikeError(result) || id === source?.[".id"]) return unverified;
+      if (!id || id === source?.[".id"])
+        return `Error: Certificate addition unconfirmed. No new ID verified. ${reconcile}`;
+      const unverified = `Error: Certificate addition unconfirmed. Readback failed for ${id}. ${reconcile}`;
       const row = await certificateRow(id, ctx);
       const scope = store ?? source?.["trust-store"];
       if (

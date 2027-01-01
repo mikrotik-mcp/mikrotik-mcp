@@ -23,7 +23,7 @@ description: "X.509 certificate management (`/certificate`)."
 
 **List Certificates** · Risk: **read**
 
-Lists certificates from the device certificate store (`/certificate`). Use to browse all installed certificates — CA, TLS server, client, and self-signed — along with their validity, fingerprint, and key-usage flags. Returns all entries or those matching an optional partial `name_filter` on the certificate name. Includes stable .id values. For public details on a single certificate use `get_certificate`.
+Lists certificates from the device certificate store (`/certificate`). Use to browse all installed certificates — CA, TLS server, client, and self-signed — along with their validity, fingerprint, and key-usage flags. Returns all entries or those matching an optional partial `name_filter` on the certificate name. Includes stable .id values, private-key presence, trust-store and acme-status when available. Omitted fields are unavailable. For public details on a single certificate use `get_certificate`.
 
 | Parameter     | Required | Definition                             |
 | ------------- | -------- | -------------------------------------- |

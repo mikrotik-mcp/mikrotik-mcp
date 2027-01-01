@@ -452,6 +452,12 @@ export function readBackUnavailable(details: string): boolean {
 export const SERIAL_READY = "[Ctrl-A is the prefix key]";
 
 // Require the whole line so log records and exported comments stay data.
+/** A non-zero SSH exit carries device output. Use only for classification, never echo it. */
+export function commandRejection(error: unknown): string | undefined {
+  if (error instanceof Error)
+    return /^MikroTik command failed \(exit code [1-9]\d*\):\s*([\s\S]+)$/.exec(error.message)?.[1];
+}
+
 const RUNTIME_DIAGNOSTIC =
   /^[ \t]*(?:action cancelled, serial-terminal cannot be scripted in interactive mode|(?:missing values|no such item|error - contact MikroTik support and send a supout file|item referred by '[\w.-]+' does not exist) \(\d+\)|Script Error: missing value\(s\) of argument\(s\) [\w.-]+(?: [\w.-]+)*|value of [\w.-]+ (?:(?:is )?out of range \([^()\r\n]+\)|contains invalid trailing characters))(?: \(\/[^;\r\n]+; line \d+\))?[ \t]*$/im;
 

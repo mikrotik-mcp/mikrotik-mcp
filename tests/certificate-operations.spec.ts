@@ -975,3 +975,62 @@ test("native OTP and card output cannot release secrets or prove a card is attac
   expect(out).not.toContain("3456");
   expect(command).toHaveBeenCalledTimes(3);
 });
+
+test.each(["list_certificates", "get_certificate_settings"])(
+  "%s distinguishes transport, rejection and malformed data without echoes",
+  async (name) => {
+    command
+      .mockRejectedValueOnce(new Error("timeout hidden"))
+      .mockResolvedValueOnce("failure: hidden")
+      .mockResolvedValueOnce("broken hidden");
+    for (const reason of ["transport", "rejected", "Malformed"]) {
+      const result = await run(name);
+      expect(result).toContain(reason);
+      expect(result).not.toContain("hidden");
+    }
+  },
+);
+test("certificate projection preserves scope, status and key presence on exact and list reads", async () => {
+  const row = {
+    ".id": "*C",
+    "trust-store": "vpn",
+    "acme-status": "generating private key",
+    "private-key": "false",
+  };
+  for (const name of ["list_certificates", "get_certificate"]) {
+    command.mockResolvedValueOnce(
+      JSON.stringify([{ ...row, "private-key": false, pem: "hidden" }]),
+    );
+    expect(publicRows(await run(name, { name: "site" }))).toEqual([row]);
+  }
+  command
+    .mockRejectedValueOnce(
+      new Error(
+        "MikroTik command failed (exit code 1): input does not match any value of value-name",
+      ),
+    )
+    .mockResolvedValueOnce('[{".id":"*C","trust-store":""}]');
+  expect(publicRows(await run("list_certificates"))).toEqual([{ ".id": "*C", "trust-store": "" }]);
+  command.mockResolvedValueOnce('[{"name":"site"}]');
+  expect(await run("list_certificates")).toContain("stable ID");
+});
+test("certificate write diagnostics separate definite rejection, lost response and failed verification", async () => {
+  const input = { name: "site", common_name: "example.test" };
+  command
+    .mockRejectedValueOnce(
+      new Error("MikroTik command failed (exit code 1): failure: Name exists, hidden"),
+    )
+    .mockRejectedValueOnce(new Error("timeout hidden"))
+    .mockResolvedValueOnce("*A")
+    .mockResolvedValueOnce("");
+  for (const reason of [
+    /rejected.*Name exists/,
+    /transport.*get_certificate/,
+    /Readback failed.*get_certificate/,
+  ]) {
+    const result = await run("create_certificate", input);
+    expect(result).toMatch(reason);
+    expect(result).not.toContain("hidden");
+  }
+  expect(command).toHaveBeenCalledTimes(4);
+});
