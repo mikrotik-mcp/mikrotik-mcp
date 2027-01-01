@@ -17407,6 +17407,97 @@ test("WPA3-PSK-GD needs 7.26 in security profiles, interfaces and generic edits"
   expect(command.mock.calls.at(-2)?.[0]).toContain("authentication-types=wpa3-psk-gd");
 });
 
+test("CHR rejects hardware radio settings before writing, including explicit false", async () => {
+  const menu = "/interface/wifi/radio/settings";
+  command.mockResolvedValue("CHR QEMU");
+  for (const properties of [{ "external-antenna": false }, { "wifi-band": "5GHz" }])
+    expect(
+      await run("configure_routeros_settings", { menu, confirm_menu: menu, properties }),
+    ).toContain("CHR");
+  expect(command).toHaveBeenCalledTimes(2);
+  for (const [line] of command.mock.calls)
+    expect(line).toBe(":put [/system resource get board-name]");
+});
+
+test("Radio overrides are confirmed only against saved values", async () => {
+  const menu = "/interface/wifi/radio/settings";
+  for (const value of ["5GHz", "2.4GHz"]) {
+    command
+      .mockResolvedValueOnce("LtAP ax")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(`found\nv=${value}`);
+    expect(
+      await run("configure_routeros_settings", {
+        menu,
+        confirm_menu: menu,
+        properties: { "wifi-band": "5GHz" },
+      }),
+    ).toContain(value === "5GHz" ? "verified" : "unconfirmed");
+  }
+});
+
+test("Wi-Fi and CAPsMAN require the complete OpenFlow switch name before editing", async () => {
+  for (const menu of [
+    "/interface/wifi/datapath",
+    "/interface/wifi/network",
+    "/interface/wifi/configuration",
+    "/caps-man/datapath",
+    "/caps-man/configuration",
+    "/caps-man/interface",
+    "/caps-man/actual-interface-configuration",
+  ]) {
+    const key = menu.endsWith("datapath") ? "openflow-switch" : "datapath.openflow-switch";
+    command.mockResolvedValueOnce("0");
+    expect(
+      await run("edit_routeros_item", {
+        menu,
+        id: "*A",
+        confirm_target: `${menu} *A`,
+        properties: { [key]: "sw60" },
+      }),
+      menu,
+    ).toContain("exact existing name for openflow-switch");
+  }
+  expect(
+    command.mock.calls.every(([c]) => c === "/openflow print count-only where name=sw60"),
+  ).toBe(true);
+});
+
+test("An OpenFlow unset on CAPsMAN reads the saved field without console inspect or JSON", async () => {
+  const menu = "/caps-man/datapath";
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("found\nv=sw604");
+  expect(
+    await run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      unset: ["openflow-switch"],
+    }),
+  ).toContain("unconfirmed");
+  expect(command.mock.calls.at(-1)?.[0]).toContain("/caps-man datapath find where .id=*A");
+});
+
+test("OpenFlow readback checks the switch on the same datapath without echoing unexpected data", async () => {
+  const menu = "/interface/wifi/datapath";
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("found\nv=different");
+  const result = await run("edit_routeros_item", {
+    menu,
+    id: "*A",
+    confirm_target: `${menu} *A`,
+    properties: { "openflow-switch": "sw604" },
+  });
+  expect(result).toContain("unconfirmed");
+  expect(result).not.toContain("different");
+  expect(command.mock.calls.at(-1)?.[0]).toContain("/interface wifi datapath find where .id=*A]");
+});
+
 test("7.25 rejects new Wi-Fi properties before writing through either entry point", async () => {
   version.minor = 25;
   const channel = "/interface/wifi/channel",

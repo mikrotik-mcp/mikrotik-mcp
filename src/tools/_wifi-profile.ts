@@ -100,6 +100,25 @@ export async function wifiReferenceError(
     }
     return;
   }
+  if (
+    menu === wifiRadioSettings &&
+    (p["external-antenna"] !== undefined || p["wifi-band"] !== undefined)
+  ) {
+    // CHR advertises both settings in completion but rejects even external-antenna=no.
+    const board = await executeMikrotikCommand(":put [/system resource get board-name]", ctx);
+    if (/^CHR\b/i.test(board.trim()))
+      return "Error: CHR has no switchable Wi-Fi band or external antenna. Omit wifi-band and external-antenna.";
+  }
+  const flow = p["openflow-switch"] ?? p["datapath.openflow-switch"] ?? p.datapath_openflow_switch;
+  if (flow !== undefined) {
+    const error =
+      "Error: Supply an exact existing name for openflow-switch. Check the OpenFlow package.";
+    if (typeof flow !== "string" || !flow.trim()) return error;
+    const find = new Cmd("/openflow print count-only where").set("name", flow);
+    if ((await executeMikrotikCommand(find.build(), ctx).catch(() => "")).trim() !== "1")
+      return error;
+  }
+  if (menu.startsWith("/caps-man/") || menu === "/interface/wifiwave2") return;
   const country = p["configuration.country"] ?? p.country ?? p["default-country"];
   if (country !== undefined) {
     const countries = await wifiCountries(ctx, menu === wifiRadioSettings);

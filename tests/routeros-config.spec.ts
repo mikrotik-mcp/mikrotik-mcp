@@ -371,6 +371,7 @@ test("each singleton previews its exact field set and emits only the confirmed p
     }
     if (menu === "/system/health/settings")
       command.mockResolvedValueOnce("self set cmd\nchild fan-mode arg");
+    if (menu === "/interface/wifi/radio/settings") command.mockResolvedValueOnce("LtAP ax");
     if (menu === bootMenu) command.mockResolvedValueOnce("self set cmd\nchild auto-upgrade arg");
     if (menu === "/interface/lte/settings")
       command.mockResolvedValueOnce("self set cmd\nchild esim-channel arg");
@@ -379,7 +380,8 @@ test("each singleton previews its exact field set and emits only the confirmed p
       command.mockResolvedValueOnce(expected.replace("=", ": "));
     if (menu === "/iot/lora/traffic/options" || menu === "/iot/wiliot/options")
       command.mockResolvedValueOnce(`found\nv=${Object.values(properties)[0]}`);
-    if (menu === "/interface/wireless/align") command.mockResolvedValueOnce("found\nv=false");
+    if (menu === "/interface/wireless/align" || menu === "/interface/wifi/radio/settings")
+      command.mockResolvedValueOnce("found\nv=false");
     if (menu === "/tool/graphing") command.mockResolvedValueOnce("page-refresh: 1");
     if (menu === "/system/clock/manual") command.mockResolvedValueOnce("found\nv=3600");
     if (["/system/package/update", "/console/settings", "/system/console/screen"].includes(menu))
@@ -429,6 +431,7 @@ test("each singleton previews its exact field set and emits only the confirmed p
       command.mock.calls[
         menu === "/system/health/settings" ||
         menu === bootMenu ||
+        menu === "/interface/wifi/radio/settings" ||
         menu === "/interface/lte/settings"
           ? 1
           : 0

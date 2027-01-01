@@ -326,8 +326,8 @@ export const wirelessTools: ToolModule = [
       if (error) return error;
       const unsupported = await wifiVersionError(ctx, a);
       if (unsupported) return unsupported;
-      if (interfaceType === "/interface wifi") {
-        const issue = await wifiReferenceError(ctx, "/interface/wifi", a);
+      if (V7_WIFI.includes(interfaceType)) {
+        const issue = await wifiReferenceError(ctx, interfaceType.replace(" ", "/"), a);
         if (issue) return issue;
       }
       const verify = await prepareWifiOverrides(ctx, interfaceType, "add", a);
@@ -1418,8 +1418,8 @@ For legacy systems:
       if (error) return error;
       const unsupported = await wifiVersionError(ctx, a, a.unset);
       if (unsupported) return unsupported;
-      if (interfaceType === "/interface wifi") {
-        const issue = await wifiReferenceError(ctx, "/interface/wifi", a);
+      if (V7_WIFI.includes(interfaceType)) {
+        const issue = await wifiReferenceError(ctx, interfaceType.replace(" ", "/"), a);
         if (issue) return issue;
       }
       if (nv2Key) nv2Credentials.append(builder, a);

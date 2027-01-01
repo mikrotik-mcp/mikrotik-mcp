@@ -596,7 +596,6 @@ export async function profileReset(
       ["slave-configurations", "/caps-man configuration"],
       ["bridge", "/interface bridge"],
       ["interface-list", "/interface list"],
-      ["openflow-switch", "/openflow"],
     ] as const) {
       const value = values[field];
       if (value === undefined || (field === "slave-configurations" && value === "")) continue;

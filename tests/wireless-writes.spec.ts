@@ -318,6 +318,21 @@ test("modern creation preserves false, zero, custom interface lists and masks re
     expect(add).toContain(part);
   expect(response).not.toMatch(/hidden|second/);
 });
+test.each(["wifi", "wifiwave2"])(
+  "Check the exact OpenFlow switch before creating a %s interface",
+  async (driver) => {
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+    expect(
+      await run("create_wireless_interface", {
+        driver,
+        name: "guest",
+        master_interface: "wifi1",
+        datapath_openflow_switch: "sw60",
+      }),
+    ).toContain("exact existing name for openflow-switch");
+    expect(command.mock.calls.at(-1)?.[0]).toBe("/openflow print count-only where name=sw60");
+  },
+);
 test("modern updates and unsets use the same dotted properties", async () => {
   command.mockResolvedValue("1");
   await run("update_wireless_interface", {

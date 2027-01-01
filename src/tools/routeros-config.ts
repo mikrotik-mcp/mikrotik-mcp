@@ -6130,6 +6130,7 @@ async function applyFields(
     typeof changes["tls-version"] === "string"
   )
     return tlsVersionError(ctx, changes["tls-version"], "vpn");
+  if (menu.startsWith("/caps-man/")) return wifiReferenceError(ctx, menu, changes);
   if (
     menu === "/interface/wifi" ||
     menu === "/interface/wireless" ||
@@ -9618,6 +9619,14 @@ export const routerConfigTools: ToolModule = [
           : await executeMikrotikCommand(actual, ctx);
       if ((menu === loraOptions || menu === wiliotOptions) && !looksLikeError(result))
         return verifyRadioSettings(ctx, menu, changes);
+      if (menu === wifiRadioSettings && !looksLikeError(result)) {
+        const keys = [...Object.keys(changes), ...(unset ?? [])];
+        const state = await wifiRadioState(ctx, keys);
+        const current = state && JSON.parse(state);
+        return current && keys.every((key) => current[key] === String(changes[key] ?? ""))
+          ? "Settings accepted. Radio overrides verified."
+          : "Error: Radio settings unconfirmed. Check the saved overrides before retrying.";
+      }
       if (menu === wirelessAlign && !looksLikeError(result))
         return (
           (await verifyLegacyWireless(ctx, changes)) ??

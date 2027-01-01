@@ -1,3 +1,4 @@
+import { readRowValues } from "./_row-operation";
 import { z } from "zod";
 import { mac } from "../core/wifi-access";
 import { dedicatedUnset, wifiInputNames } from "../core/routeros-config-fields";
@@ -1012,9 +1013,32 @@ export async function prepareWifiOverrides(
   unset: string[] = [],
 ) {
   const profile = path === "/interface wifi configuration";
-  if (!profile && path !== "/interface wifi" && path !== "/interface wifiwave2") return;
+  if (!profile && path !== "/interface wifi" && path !== "/interface wifiwave2") {
+    const source =
+      path === "/caps-man actual-interface-configuration" ? "/caps-man interface" : path;
+    const datapath = source === "/interface wifi datapath" || source === "/caps-man datapath";
+    if (
+      !datapath &&
+      source !== "/caps-man configuration" &&
+      source !== "/caps-man interface" &&
+      source !== "/interface wifi network"
+    )
+      return;
+    const key = datapath ? "openflow-switch" : "datapath.openflow-switch";
+    if (fields[key] === undefined && !unset.includes(key)) return;
+    // These rows lack values=config. RouterOS 6 also lacks console inspect and JSON serialization.
+    return async (id: string) => {
+      const find = new Cmd(`${source} find where`).set(".id", id);
+      const saved = await readRowValues(ctx, source, find, [key]);
+      if (saved?.[0] !== (fields[key] ?? ""))
+        return "Error: OpenFlow switch unconfirmed. Check the row before retrying.";
+    };
+  }
   const expected = new Map<string, unknown>();
-  for (const key of Object.keys(profile ? wifiDriverFields : wifiDriverOverrides)) {
+  for (const key of [
+    ...Object.keys(profile ? wifiDriverFields : wifiDriverOverrides),
+    "datapath.openflow-switch",
+  ]) {
     const alias = key.replaceAll(/[.-]/g, "_");
     const value = fields[key] ?? fields[alias];
     if (
