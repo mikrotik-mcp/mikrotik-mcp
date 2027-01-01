@@ -51,6 +51,7 @@ export async function readRowValues(
     | "/interface wifi channel"
     | "/interface wifi datapath"
     | "/interface wifi interworking"
+    | "/interface wireless interworking-profiles"
     | "/interface wifi provisioning"
     | "/interface wifi steering"
     | "/ip address"
@@ -96,6 +97,7 @@ export function readSettingsValues(
   ctx: ToolContext,
   path:
     | "/interface wifi radio settings"
+    | "/interface wireless align"
     | "/ip dns"
     | "/system clock manual"
     | "/system ntp client"

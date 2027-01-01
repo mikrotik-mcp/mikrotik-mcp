@@ -363,6 +363,7 @@ test("each singleton previews its exact field set and emits only the confirmed p
       command.mockResolvedValueOnce("self set cmd\nchild fan-mode arg");
     if (menu === bootMenu) command.mockResolvedValueOnce("self set cmd\nchild auto-upgrade arg");
     command.mockResolvedValueOnce("");
+    if (menu === "/interface/wireless/align") command.mockResolvedValueOnce("found\nv=false");
     if (menu === "/tool/graphing") command.mockResolvedValueOnce("page-refresh: 1");
     if (menu === "/system/clock/manual") command.mockResolvedValueOnce("found\nv=3600");
     if (["/system/package/update", "/console/settings", "/system/console/screen"].includes(menu))
@@ -500,6 +501,7 @@ test("every supported table edit binds exactly one present row and one selected 
         irq
           ? "found\nv=1"
           : menu === "/system/console" ||
+              menu === "/interface/wireless/interworking-profiles" ||
               port ||
               menu.startsWith("/mpls/traffic-eng/") ||
               mplsRules.includes(menu) ||
@@ -551,6 +553,7 @@ test("every supported table edit binds exactly one present row and one selected 
             ? expect.stringContaining(`${path} find where .id=*A and !dynamic`)
             : irq ||
                 menu === "/system/console" ||
+                menu === "/interface/wireless/interworking-profiles" ||
                 menu === "/ip/dns/forwarders" ||
                 menu.startsWith("/mpls/traffic-eng/") ||
                 mplsRules.includes(menu)
@@ -1310,6 +1313,8 @@ test("all creation menus discover their own fields and check the returned stable
     if (menu === "/mpls/traffic-eng/path") command.mockResolvedValueOnce("found\nv=stage");
     if (menu === "/mpls/traffic-eng/tunnel")
       command.mockResolvedValueOnce("found\nv=east\nv=192.0.2.1");
+    if (menu === "/interface/wireless/interworking-profiles")
+      command.mockResolvedValueOnce(`found\nv=${Object.values(properties).join("\nv=")}`);
     if (transfer) command.mockResolvedValueOnce("done");
     expect(await run("add_routeros_item", { menu, confirm_menu: menu, properties })).toContain(
       "verified *F",
@@ -1391,6 +1396,7 @@ test("all creation menus discover their own fields and check the returned stable
         ? [expect.stringContaining(`${path} find where .id=*F and !dynamic`)]
         : []),
       ...(menu === "/system/console" ||
+      menu === "/interface/wireless/interworking-profiles" ||
       menu === "/ip/dns/forwarders" ||
       menu.startsWith("/mpls/traffic-eng/") ||
       mplsRules.includes(menu)

@@ -5,6 +5,19 @@ import { executeMikrotikCommand } from "../core/connector";
 import { routerOSDurationNanos } from "../core/routeros-time";
 import { readRowValues, readSettingsValues } from "./_row-operation";
 
+export const legacyInterworking = "/interface/wireless/interworking-profiles";
+export const wirelessAlign = "/interface/wireless/align";
+export const alignDefaults = {
+  "active-mode": true,
+  "receive-all": false,
+  "ssid-all": false,
+  "audio-monitor": "00:00:00:00:00:00",
+  "filter-mac": "00:00:00:00:00:00",
+  "audio-min": -100,
+  "audio-max": -20,
+  "frame-size": 300,
+  "frames-per-second": 25,
+};
 export const wifiRadioSettings = "/interface/wifi/radio/settings";
 const provisioningMenu = "/interface/wifi/provisioning";
 const wifiProfiles = {
@@ -119,7 +132,8 @@ function profileValue(key: string, text: string) {
     ].includes(key)
   )
     return routerOSDurationNanos(text) ?? text;
-  if (key === "radio-mac" || key === "hessid") return text.toUpperCase();
+  if (["radio-mac", "hessid", "audio-monitor", "filter-mac"].includes(key))
+    return text.toUpperCase();
   if (key === "preamble-puncturing")
     return text === "true" ? "yes" : text === "false" ? "no" : text;
   return text;
@@ -136,10 +150,29 @@ export async function verifyWifiProfile(
     keys = Object.keys(p);
   const find = new Cmd(`${path} find where`).set(".id", id).raw("and disabled=yes");
   const saved = await readRowValues(ctx, path, find, keys);
+  return matchesProfile(keys, saved, p);
+}
+
+function matchesProfile(keys: string[], saved: string[] | undefined, p: Record<string, unknown>) {
   return (
     saved &&
     keys.every((key, i) => profileValue(key, saved[i]!) === profileValue(key, String(p[key])))
   );
+}
+
+/** Legacy Interworking rows have no disabled flag. Compare the saved overrides on the same ID. */
+export async function verifyLegacyWireless(
+  ctx: ToolContext,
+  p: Record<string, unknown>,
+  id?: string,
+) {
+  const keys = Object.keys(p).filter((k) => k !== "copy-from");
+  const path = "/interface wireless interworking-profiles";
+  const saved = id
+    ? await readRowValues(ctx, path, new Cmd(`${path} find where`).set(".id", id), keys)
+    : await readSettingsValues(ctx, "/interface wireless align", keys);
+  if (!matchesProfile(keys, saved, p))
+    return "Error: Wireless settings unconfirmed. Read the saved values before retrying.";
 }
 
 /** Empty radio overrides print no lines. Read them by key so the default state can be previewed. */

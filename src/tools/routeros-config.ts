@@ -578,6 +578,10 @@ import {
   appendWifiCredentials,
 } from "./_wifi-options";
 import {
+  alignDefaults,
+  legacyInterworking,
+  wirelessAlign,
+  verifyLegacyWireless,
   wifiProfileResets,
   wifiRadioSettings,
   wifiProfileMenu,
@@ -713,6 +717,16 @@ const linkResets: Readonly<Record<string, { required: readonly string[]; warning
   ...addressResets,
   ...deviceResets,
   ...wifiProfileResets,
+  [wirelessAlign]: {
+    required: [],
+    warning:
+      "Reset restores active-mode=true unless overridden. Use active-mode=false to keep alignment passive. This does not start the monitor.",
+  },
+  [legacyInterworking]: {
+    required: ["name"],
+    warning:
+      "Supply a nonempty name. Reset can erase the name but retain realms, operator names, 3gpp-info and connection capabilities. Inspect the profile and its access points afterward.",
+  },
   "/tool/graphing/interface": {
     required: [...graphRule, "interface"],
     warning: `${graphWarning} Repeat the current interface.`,
@@ -2087,7 +2101,9 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
     port: listenPort,
     "proxy-port": listenPort,
   },
-  "/interface/wireless/align": {
+  [wirelessAlign]: {
+    "audio-monitor": wifiClientMac.describe("Use a six-byte MAC address."),
+    "filter-mac": wifiClientMac.describe("Use a six-byte MAC address."),
     "audio-min": signedField,
     "audio-max": signedField,
     "frame-size": scaledInteger(200, 1500),
@@ -2802,7 +2818,7 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
   "/interface/wifi/interworking": wifiInterworking,
   "/interface/wifi/steering": wifiSteering,
   "/interface/wifi/security": saeFields,
-  "/interface/wireless/interworking-profiles": wanRates,
+  [legacyInterworking]: wanRates,
   "/cmr/wifi": wifiTiming,
   "/interface/wifi/network": wifiProfile,
   "/interface/wifi/configuration": {
@@ -4585,8 +4601,9 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
   "/interface/wifi/security/multi-passphrase": z
     .object({ group: label, "vlan-id": wifiVlan, expires: routerDateTime })
     .partial(),
-  "/interface/wireless/interworking-profiles": z
+  [legacyInterworking]: z
     .object({
+      hessid: wifiClientMac,
       "wan-downlink-load": integer(0, 255),
       "wan-uplink-load": integer(0, 255),
       "wan-measurement-duration": integer(0, 65535),
@@ -5085,6 +5102,21 @@ async function applyFields(
     )
       return "Error: This RouterOS build does not save tunnel priorities, affinities, record-route or reoptimize-interval. Configure them on /mpls/traffic-eng/path and reference it with primary-path.";
   }
+  if (menu === legacyInterworking) {
+    if (changes.name !== undefined && (typeof changes.name !== "string" || !changes.name.trim()))
+      return "Error: Supply a nonempty Interworking profile name.";
+    if (changes["wan-symmetric"] === true || changes["wan-at-capacity"] === true) {
+      // On these builds either true flag sets the low bit of wan-status instead.
+      const version = await routerOSVersion(ctx.device);
+      if (!version || ["6.49.18", "7.17.2", "7.25.3", "7.26rc4"].includes(version.raw))
+        return "Error: Cannot safely enable wan-symmetric or wan-at-capacity on this wireless build. RouterOS may change wan-status and leave the flag off.";
+    }
+  }
+  if (menu === wirelessAlign) {
+    const thresholds = reset ? { ...alignDefaults, ...changes } : changes;
+    if (Number(thresholds["audio-min"]) > Number(thresholds["audio-max"]))
+      return "Error: audio-min must not exceed audio-max. Reset defaults are -100 and -20.";
+  }
   if (menu === wirelessSniffer) {
     if (
       changes["only-headers"] === false ||
@@ -5361,7 +5393,8 @@ async function applyFields(
         continue;
       }
       if (
-        (menu === "/interface/wifi/interworking" && key === "authentication-types") ||
+        ((menu === "/interface/wifi/interworking" || menu === legacyInterworking) &&
+          key === "authentication-types") ||
         ((menu === "/interface/wifi" || menu.startsWith("/interface/wifi/")) &&
           key === "interworking.authentication-types")
       ) {
@@ -8759,6 +8792,18 @@ export const routerConfigTools: ToolModule = [
             return "Radio settings reset verified. Check local regulatory requirements before enabling radios.";
           return "Error: Radio reset unconfirmed. Check the hardware and regulatory settings.";
         }
+        if (after && menu === wirelessAlign) {
+          const expected = { ...alignDefaults, ...properties };
+          return (
+            (await verifyLegacyWireless(ctx, expected)) ??
+            `Alignment reset verified. active-mode=${expected["active-mode"]}. Monitor not started.`
+          );
+        }
+        if (after && id && menu === legacyInterworking)
+          return (
+            (await verifyLegacyWireless(ctx, properties, id)) ??
+            "Requested wireless reset settings verified. Review omitted fields before use."
+          );
         if (after && id && wifiProfileMenu(menu))
           return (await verifyWifiProfile(ctx, menu, id, properties))
             ? "Disabled Wi-Fi settings verified. Review omitted values and references before enabling."
@@ -9354,6 +9399,11 @@ export const routerConfigTools: ToolModule = [
         verifySnmp || cmr
           ? await executeMikrotikCommand(actual, ctx).catch(() => "failed")
           : await executeMikrotikCommand(actual, ctx);
+      if (menu === wirelessAlign && !looksLikeError(result))
+        return (
+          (await verifyLegacyWireless(ctx, changes)) ??
+          "Settings accepted. Wireless alignment values verified."
+        );
       if (systemSettingsMenu(menu) && !looksLikeError(result))
         return (await systemSettingsMatch(ctx, menu, changes))
           ? "Settings accepted. System settings verified."
@@ -10222,6 +10272,11 @@ export const routerConfigTools: ToolModule = [
           (await verifyRowSettings(ctx, path, id, changes, unset)) ??
           "Edit accepted. Requested OpenFlow settings verified."
         );
+      if (menu === legacyInterworking)
+        return (
+          (await verifyLegacyWireless(ctx, changes, id)) ??
+          "Edit accepted. Interworking settings verified."
+        );
       if (appNetworkChange || netinstallChange) {
         const check = new Cmd(`${path} print count-only where`)
           .set(".id", id)
@@ -10747,7 +10802,9 @@ export const routerConfigTools: ToolModule = [
                           ? (id) => verifyRowSettings(ctx, path, id, changes)
                           : menu === "/routing/ospf/static-neighbor"
                             ? (id) => verifyOspfRow(ctx, path, id, changes)
-                            : (verifyScripts ?? verifyOverrides ?? verifyTarget),
+                            : menu === legacyInterworking
+                              ? (id) => verifyLegacyWireless(ctx, changes, id)
+                              : (verifyScripts ?? verifyOverrides ?? verifyTarget),
       );
       if (menu === "/dude/service") return (await result) + dudeServiceNote(menu);
       if (menu === "/routing/bgp/vpls" && changes["local-pref"] !== undefined) {

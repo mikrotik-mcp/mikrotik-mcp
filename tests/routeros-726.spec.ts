@@ -1347,6 +1347,8 @@ test.each([
     expect(await set(invalid)).toContain(key);
     expect(command).not.toHaveBeenCalled();
     command.mockResolvedValue("");
+    if (menu === "/interface/wireless/align")
+      command.mockResolvedValueOnce("").mockResolvedValueOnce(`found\nv=${valid}`);
     if (menu === "/ipv6/nd/settings" || menu === "/console/settings")
       command.mockResolvedValueOnce("").mockResolvedValueOnce("true");
     expect(await set(valid)).toContain("accepted");
@@ -4482,6 +4484,7 @@ test("generic add validates selectors and verifies the inserted position in each
                 ? "found\nv=192.0.2.156"
                 : menu === "/ip/dns/forwarders" ||
                     menu === "/interface/mesh" ||
+                    menu === "/interface/wireless/interworking-profiles" ||
                     menu.startsWith("/mpls/traffic-eng/")
                   ? "found\nv=new-entry"
                   : ["/cmr/alert", "/ip/hotspot/user/profile", "/iot/mqtt/subscriptions"].includes(
@@ -16927,7 +16930,11 @@ test.each([
       });
     expect(await edit(invalid)).toMatch(/^Error:/);
     expect(command).not.toHaveBeenCalled();
-    if (menu === "/interface/bridge/port" || menu === "/mpls/interface")
+    if (
+      menu === "/interface/bridge/port" ||
+      menu === "/mpls/interface" ||
+      menu === "/interface/wireless/interworking-profiles"
+    )
       command
         .mockResolvedValueOnce("1")
         .mockResolvedValueOnce("")
@@ -17007,6 +17014,70 @@ test("WDS accepts extended bridge costs only on RouterOS 6", async () => {
   } finally {
     version.major = 7;
   }
+});
+
+test("Legacy Interworking prevents WAN status changes and unnamed resets", async () => {
+  const menu = "/interface/wireless/interworking-profiles";
+  const reset = (properties: Record<string, unknown>) =>
+    run("reset_routeros_properties", { menu, id: "*A", properties });
+  expect(await reset({})).toContain("name");
+  expect(await reset({ name: " " })).toContain("nonempty");
+  const saved = { ...version };
+  try {
+    for (const raw of ["6.49.18", "7.17.2", "7.25.3", "7.26rc4"]) {
+      Object.assign(version, { raw });
+      for (const field of ["wan-at-capacity", "wan-symmetric"]) {
+        const properties = { name: "lab", [field]: true };
+        expect(await run("add_routeros_item", { menu, properties, confirm_menu: menu })).toContain(
+          "wan-status",
+        );
+        expect(await reset(properties)).toContain("wan-status");
+      }
+    }
+  } finally {
+    Reflect.deleteProperty(version, "raw");
+    Object.assign(version, saved);
+  }
+  expect(command.mock.calls.some(([c]) => / (add|reset|set) /.test(c))).toBe(false);
+});
+
+test("Legacy Interworking quotes empty URLs and confirms lists by row ID", async () => {
+  const menu = "/interface/wireless/interworking-profiles";
+  const edit = () =>
+    run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      properties: {
+        "authentication-types": "online-enrollment",
+        "domain-names": "a.example,b.example",
+      },
+    });
+  for (const domains of ["a.example;b.example", "a.example"]) {
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(`found\nv=online-enrollment\nv=${domains}`);
+    expect(await edit()).toContain(domains.includes(";") ? "verified" : "unconfirmed");
+  }
+  expect(command.mock.calls[1]?.[0]).toContain('authentication-types=online-enrollment:""');
+  expect(command.mock.calls[2]?.[0]).toContain("find where .id=*A");
+});
+
+test("Alignment validates reset thresholds against defaults and checks saved MACs", async () => {
+  const menu = "/interface/wireless/align";
+  expect(
+    await run("reset_routeros_properties", { menu, properties: { "audio-min": -10 } }),
+  ).toContain("audio-max");
+  const configure = (properties: Record<string, unknown>) =>
+    run("configure_routeros_settings", { menu, confirm_menu: menu, properties });
+  expect(await configure({ "audio-min": -10, "audio-max": -11 })).toContain("audio-max");
+  expect(await configure({ "audio-monitor": "bad" })).toContain("audio-monitor");
+  expect(command.mock.calls.some(([c]) => c.includes(" set "))).toBe(false);
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("found\nv=02:00:00:00:00:AA");
+  expect(await configure({ "filter-mac": "02:00:00:00:00:aa" })).toContain("verified");
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("found\nv=true");
+  expect(await configure({ "active-mode": false })).toContain("unconfirmed");
 });
 
 test("Interworking checks use the device version for both Wi-Fi entry points", async () => {

@@ -3052,6 +3052,12 @@ Use `reset_routeros_properties` for the [CMR controller](https://manual.mikrotik
 - Treat `local-id` as a [pairing credential](https://manual.mikrotik.com/docs/management-tools/cmr/). Reset preserves an existing identity on the router. To restore a trusted backup, disable the role first and pass its 128 hexadecimal digits as `cmr_identity_secret` outside `properties`. Use this input alone for a partial change or include `enabled=false` in reset properties. Clearing `local-id` with `unset` can invalidate pairings and requires a disabled role.
 - For a [CMR WiFi network](https://manual.mikrotik.com/docs/cli-reference/cmr/wifi/), choose a disabled row by its stable ID. Repeat `disabled=true`, its SSID and any existing label expression in the same order. Supply replacement credentials separately as `wifi_passphrase` or `wifi_eap_password`. Check VLAN and security settings before enabling. Omitted overrides can disappear while comments can persist.
 
+## Check legacy wireless profiles and alignment
+
+- For [Interworking profiles](https://manual.mikrotik.com/docs/cli-reference/interface/wireless/interworking-profiles/), supply a nonempty `name` on reset. Inspect omitted fields afterward. On CHR, realms, 3GPP information, operator names and connection capabilities could survive a reset. For `authentication-types`, pass a comma-separated list such as `online-enrollment,terms-and-conditions:https://example.org`. The tool quotes empty URLs.
+- On CHR 6.49.18, 7.17.2, 7.25.3 and 7.26rc4, enabling either `wan-symmetric` or `wan-at-capacity` under `/interface/wireless/interworking-profiles` could change `wan-status` from `down` to `test` while leaving the flag off. The tool refuses those requests on the affected builds and when the version is unknown. This guard does not apply to `/interface/wifi/interworking`.
+- Use `configure_routeros_settings` for [alignment](https://manual.mikrotik.com/docs/cli-reference/interface/wireless/align/). Keep `audio-min` at or below `audio-max`. Reset defaults are `-100` and `-20`. Reset also restores `active-mode=true` unless you specify `false`. No monitor starts during these writes. CHR 6.49.18 and 7.17.2 supported the setter only.
+
 ## Reset legacy wireless management or EasyMesh
 
 Use `reset_routeros_properties` without a row ID. Set `enabled` explicitly. Review the preview before repeating it with `confirm_target`. Resetting a controller can disconnect access points. Use `configure_routeros_settings` for a partial change that keeps the other settings.
