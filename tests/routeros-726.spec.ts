@@ -1022,6 +1022,8 @@ test.each([
   ["/caps-man/configuration", "hw-retries", "15", "16"],
   ["/caps-man/interface", "configuration.max-sta-count", "1k", "2008"],
   ["/interface/wifi/steering", "transition-threshold", "-125", "2147483648"],
+  ["/ip/dhcp-server/network", "address", "192.0.2.0/255.255.255.0", "192.0.2.1/24"],
+  ["/ip/dhcp-server/network", "gateway", "192.0.2.1,192.0.2.2", "192.0.2.1,host"],
   ["/ip/dhcp-server/network", "netmask", "255.255.128.0", "255.0.255.0"],
   ["/ipv6/dhcp-client", "custom-iana-id", "0xFFFFFFFF", "0x100000000"],
   ["/ipv6/dhcp-server", "preference", "255", "256"],
@@ -3836,6 +3838,121 @@ test.each([
     expect(command.mock.calls[2]?.[0]).toBe(`:put [${commandText} copy-from=*A]`);
   },
 );
+test("DHCP subnet creation requires an aligned prefix and reads back the new ID", async () => {
+  const network = "192.0.2.0/255.255.255.0";
+  for (const args of [
+    { network: "192.0.2.1/24" },
+    { network: "192.0.2.0" },
+    { network: "192.0.2.0/255.0.255.0" },
+    { network, dns_servers: ["host"] },
+    { network, next_server: "::1" },
+  ]) {
+    await expect(run("create_dhcp_network", args)).rejects.toThrow();
+  }
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("");
+  expect(await run("create_dhcp_network", { network })).toContain("read-back unverified");
+  expect(command.mock.calls[1]?.[0]).toBe(
+    '/ip dhcp-server network print detail where .id=*F and address="192.0.2.0/24"',
+  );
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*C").mockResolvedValueOnce("1");
+  expect(
+    await run("create_dhcp_network", {
+      network,
+      copy_from: "*A",
+      gateway: [],
+      dns_servers: [],
+      ntp_servers: [],
+      dhcp_option: [],
+      dns_none: false,
+    }),
+  ).toContain("verified");
+  expect(command.mock.calls[3]?.[0]).toBe(
+    ':put [/ip dhcp-server network add address=192.0.2.0/24 gateway="" dns-server="" ntp-server="" dhcp-option="" dns-none=no copy-from=*A]',
+  );
+  await run("list_dhcp_networks", { network, gateway: "192.0.2.1" });
+  expect(command.mock.calls.at(-1)?.[0]).toContain(
+    'where address="192.0.2.0/24" and gateway=192.0.2.1',
+  );
+  expect(
+    printSelection(`/ip dhcp-server network print detail where address=${network}`)?.tool,
+  ).toBe("list_dhcp_networks");
+});
+
+test("DHCP network filters preserve order and compare complete IP addresses", async () => {
+  const menu = "/ip/dhcp-server/network";
+  await run("read_routeros_table", {
+    menu,
+    count_only: true,
+    filters: [
+      { field: "gateway", value: "192.0.2.1,192.0.2.2" },
+      { field: "dns-server", operator: "contains", value: "192.0.2.2" },
+      { field: "address", value: "192.0.2.0/255.255.255.0" },
+    ],
+  });
+  const filter = command.mock.calls[0]?.[0];
+  expect(filter).toContain('[:tostr [:toarray $"gateway"]]="192.0.2.1;192.0.2.2"');
+  expect(filter).toContain('[:find (";" . [:tostr [:toarray $"dns-server"]] . ";") ";192.0.2.2;"]');
+  expect(filter).toContain('address="192.0.2.0/24"');
+  expect(
+    await run("read_routeros_table", {
+      menu,
+      filters: [{ field: "gateway", operator: "contains", value: "192.0.2.1;192.0.2.2" }],
+    }),
+  ).toContain("Error:");
+  expect(command).toHaveBeenCalledOnce();
+});
+
+test("old DHCP network, matcher, lease and option menus reject unavailable fields before writing", async () => {
+  const menu = "/ip/dhcp-server/network",
+    network = "192.0.2.0/24";
+  version.minor = 25;
+  expect(await run("create_dhcp_network", { network, cmr_none: false })).toContain("cmr-none");
+  version.minor = 17;
+  version.patch = 2;
+  expect(await run("create_dhcp_network", { network, ntp_none: false })).toContain("ntp-none");
+  expect(
+    await run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      properties: { "ntp-none": true },
+    }),
+  ).toContain("ntp-none");
+  expect(
+    await run("read_routeros_table", {
+      menu: "/ip/dhcp-server/lease",
+      fields: ["reconfigure-status"],
+    }),
+  ).toContain("reconfigure-status");
+  try {
+    version.major = 6;
+    expect(
+      await run("read_routeros_table", { menu: "/ip/dhcp-server/matcher", fields: ["name"] }),
+    ).toContain("RouterOS 6");
+    expect(
+      await run("read_routeros_table", { menu: "/ip/dhcp-server/option", fields: ["force"] }),
+    ).toContain("force");
+    expect(
+      await run("update_dhcp_lease", {
+        id: "*A",
+        confirm: true,
+        server: "all",
+        unset: ["parent_queue"],
+      }),
+    ).toContain("parent-queue");
+    expect(command).not.toHaveBeenCalled();
+    await run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      unset: ["next-server"],
+    });
+    expect(command.mock.calls.some(([s]) => s.includes("next-server=0.0.0.0"))).toBe(true);
+  } finally {
+    version.major = 7;
+  }
+});
 test("ND requires an interface for a fresh prefix, DHCP allows no gateway and FIB defaults to enabled", async () => {
   expect(await run("add_ipv6_nd_prefix", { prefix: "2001:db8::/64" })).toContain("interface");
   expect(command).not.toHaveBeenCalled();
@@ -3850,7 +3967,9 @@ test("ND requires an interface for a fresh prefix, DHCP allows no gateway and FI
   expect(command.mock.calls[1]?.[0]).toBe(":put [/ipv6 nd prefix add interface=lab disabled=yes]");
   command.mockClear();
   await run("create_dhcp_network", { network: "192.0.2.0/24" });
-  expect(command.mock.calls[0]?.[0]).toBe("/ip dhcp-server network add address=192.0.2.0/24");
+  expect(command.mock.calls[0]?.[0]).toBe(
+    ":put [/ip dhcp-server network add address=192.0.2.0/24]",
+  );
   command.mockClear();
   await run("add_routing_table", { name: "lab" });
   expect(command.mock.calls[0]?.[0]).toBe("/routing table add name=lab fib");

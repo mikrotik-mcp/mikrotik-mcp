@@ -12,16 +12,17 @@
       "type": "boolean"
     },
     "network": {
-      "type": "string"
+      "type": "string",
+      "description": "IPv4 network with zero host bits and a prefix length or contiguous dotted mask."
     },
     "gateway": {
       "description": "One gateway, comma-separated addresses, or a list of IPv4 gateways. Omit for no gateway or to inherit.",
       "anyOf": [
         {
-          "type": "string"
+          "type": "string",
+          "description": "Comma-separated IPv4 addresses or an empty string to clear the list."
         },
         {
-          "minItems": 1,
           "type": "array",
           "items": {
             "type": "string",
@@ -53,7 +54,9 @@
     "dns_servers": {
       "type": "array",
       "items": {
-        "type": "string"
+        "type": "string",
+        "format": "ipv4",
+        "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
       }
     },
     "domain": {
@@ -62,19 +65,24 @@
     "wins_servers": {
       "type": "array",
       "items": {
-        "type": "string"
+        "type": "string",
+        "format": "ipv4",
+        "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
       }
     },
     "ntp_servers": {
       "type": "array",
       "items": {
-        "type": "string"
+        "type": "string",
+        "format": "ipv4",
+        "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
       }
     },
     "dhcp_option": {
       "type": "array",
       "items": {
-        "type": "string"
+        "type": "string",
+        "minLength": 1
       }
     },
     "dhcp_option_set": {
@@ -95,7 +103,9 @@
     },
     "next_server": {
       "description": "Next-server (siaddr) address for PXE/TFTP boot",
-      "type": "string"
+      "type": "string",
+      "format": "ipv4",
+      "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
     },
     "boot_file_name": {
       "description": "Boot file name (option 67) for PXE/TFTP boot",
@@ -105,7 +115,9 @@
       "description": "CAPsMAN address(es) advertised to CAPs via DHCP",
       "type": "array",
       "items": {
-        "type": "string"
+        "type": "string",
+        "format": "ipv4",
+        "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
       }
     },
     "comment": {

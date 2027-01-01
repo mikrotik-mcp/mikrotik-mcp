@@ -562,6 +562,7 @@ test.each(optionalCases)(
       tool.name.includes("_dot1x_") ||
       tool.name.endsWith("_ipv6_pool") ||
       tool.name === "add_ipv6_address" ||
+      tool.name === "create_dhcp_network" ||
       dhcpAdds.has(tool.name) ||
       tool.name === "add_ipv6_nd_prefix"
     )

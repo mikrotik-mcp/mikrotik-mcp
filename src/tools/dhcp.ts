@@ -3,6 +3,9 @@ import { exactRouterOSDurationSeconds } from "../core/routeros-time";
 import {
   dhcpClientMacLimit,
   dhcpNetworkMask,
+  dhcpNetworkPrefix,
+  dhcpAddressList,
+  dhcpSubnet,
   dhcpLeaseStatus,
   dhcpLeaseTime,
   dhcpBootpTime,
@@ -32,7 +35,14 @@ import { z } from "zod";
 import { addVerifiedRow, addSelectors } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
-import { looksLikeError, Cmd, quoted } from "../core/routeros";
+import { missingAddressFields, routerOSVersion } from "../core/routeros-v6";
+import {
+  extractCreatedId,
+  readBackUnavailable,
+  looksLikeError,
+  Cmd,
+  quoted,
+} from "../core/routeros";
 
 const validServer = z
   .string()
@@ -206,24 +216,24 @@ export const dhcpTools: ToolModule = [
       "This is the network/scope record, NOT the server process; to create the server process itself use `create_dhcp_server`. " +
       "To define the IP range the server assigns use `create_dhcp_pool`. " +
       "dns_servers, wins_servers, and ntp_servers accept arrays of IP address strings; dhcp_option accepts an array of DHCP option names. " +
-      "Returns the created network entry's full detail.",
+      "On copy, omit lists to inherit or pass [] to clear. Set dns_none or ntp_none to true to suppress even router defaults, false to resume sending. Returns details for a new network or the verified ID for a copy.",
     inputSchema: {
       copy_from: addSelectors.copy_from,
       ntp_none: z.boolean().optional(),
 
-      network: z.string(),
+      network: dhcpSubnet,
       gateway: z
-        .union([z.string(), z.array(z.ipv4()).min(1)])
+        .union([dhcpAddressList, z.array(z.ipv4())])
         .optional()
         .describe(
           "One gateway, comma-separated addresses, or a list of IPv4 gateways. Omit for no gateway or to inherit.",
         ),
       netmask: dhcpNetworkMask.optional(),
-      dns_servers: z.array(z.string()).optional(),
+      dns_servers: z.array(z.ipv4()).optional(),
       domain: z.string().optional(),
-      wins_servers: z.array(z.string()).optional(),
-      ntp_servers: z.array(z.string()).optional(),
-      dhcp_option: z.array(z.string()).optional(),
+      wins_servers: z.array(z.ipv4()).optional(),
+      ntp_servers: z.array(z.ipv4()).optional(),
+      dhcp_option: z.array(z.string().trim().min(1)).optional(),
       dhcp_option_set: z
         .string()
         .optional()
@@ -234,13 +244,13 @@ export const dhcpTools: ToolModule = [
         .boolean()
         .optional()
         .describe("Do not send any DNS server to clients (overrides dns_servers)"),
-      next_server: z.string().optional().describe("Next-server (siaddr) address for PXE/TFTP boot"),
+      next_server: z.ipv4().optional().describe("Next-server (siaddr) address for PXE/TFTP boot"),
       boot_file_name: z
         .string()
         .optional()
         .describe("Boot file name (option 67) for PXE/TFTP boot"),
       caps_manager: z
-        .array(z.string())
+        .array(z.ipv4())
         .optional()
         .describe("CAPsMAN address(es) advertised to CAPs via DHCP"),
       comment: z.string().optional(),
@@ -248,15 +258,27 @@ export const dhcpTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Creating DHCP network: network=${a.network}, gateway=${a.gateway}`);
 
-      const builder = new Cmd("/ip dhcp-server network add")
-        .set("address", a.network)
-        .opt("gateway", Array.isArray(a.gateway) ? a.gateway.join(",") : a.gateway)
+      const unsupported = missingAddressFields(
+        "/ip/dhcp-server/network",
+        await routerOSVersion(ctx.device),
+      ).find((key) => a[key.replaceAll("-", "_") as keyof typeof a] !== undefined);
+      if (unsupported) return `Error: This RouterOS version lacks ${unsupported} on DHCP networks.`;
+      const network = dhcpNetworkPrefix(a.network)!;
+      const builder = new Cmd("/ip dhcp-server network add").set("address", network);
+      // An omitted list inherits the source row. An explicit empty list clears it.
+      for (const [key, items] of [
+        ["gateway", a.gateway],
+        ["dns-server", a.dns_servers],
+        ["wins-server", a.wins_servers],
+        ["ntp-server", a.ntp_servers],
+        ["caps-manager", a.caps_manager],
+        ["dhcp-option", a.dhcp_option],
+      ] as const) {
+        if (items !== undefined) builder.set(key, Array.isArray(items) ? items.join(",") : items);
+      }
+      builder
         .opt("netmask", a.netmask)
-        .opt("dns-server", a.dns_servers?.length ? a.dns_servers.join(",") : undefined)
         .opt("domain", a.domain)
-        .opt("wins-server", a.wins_servers?.length ? a.wins_servers.join(",") : undefined)
-        .opt("ntp-server", a.ntp_servers?.length ? a.ntp_servers.join(",") : undefined)
-        .opt("dhcp-option", a.dhcp_option?.length ? a.dhcp_option.join(",") : undefined)
         .opt("dhcp-option-set", a.dhcp_option_set)
         .bool("ntp-none", a.ntp_none)
         .bool("dns-none", a.dns_none)
@@ -264,18 +286,20 @@ export const dhcpTools: ToolModule = [
         .opt("cmr-server", a.cmr_server)
         .opt("next-server", a.next_server)
         .opt("boot-file-name", a.boot_file_name)
-        .opt("caps-manager", a.caps_manager?.length ? a.caps_manager.join(",") : undefined)
         .opt("comment", a.comment);
       if (a.copy_from) return addVerifiedRow("/ip dhcp-server network", builder, ctx, a);
-      const cmd = builder.build();
-
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to create DHCP network: ${result}`;
-
-      const details = await executeMikrotikCommand(
-        `/ip dhcp-server network print detail where address=${quoted(a.network)}`,
-        ctx,
-      );
+      const result = await executeMikrotikCommand(`:put [${builder.build()}]`, ctx);
+      if (looksLikeError(result)) return "Error: RouterOS rejected the DHCP network.";
+      const id = extractCreatedId(result);
+      const unconfirmed =
+        "Error: DHCP network creation unconfirmed. Check the network list before retrying.";
+      if (!id) return unconfirmed;
+      const check = new Cmd("/ip dhcp-server network print detail where")
+        .set(".id", id)
+        .raw(`and address=${quoted(network)}`);
+      const details = await executeMikrotikCommand(check.build(), ctx).catch(() => "");
+      if (readBackUnavailable(details) || !details.split(/\s+/).includes(`address=${network}`))
+        return `Error: DHCP network ${id} read-back unverified. Inspect the network list before retrying.`;
       return `DHCP network created successfully:\n\n${details}`;
     },
   }),
@@ -326,13 +350,16 @@ export const dhcpTools: ToolModule = [
     description:
       "Read IPv4 DHCP subnet options, gateways, DNS and stable IDs from /ip dhcp-server network print. Optionally select an exact network prefix or gateway. Does not list leases or DHCP clients.",
     inputSchema: {
-      network: z.cidrv4().optional(),
+      network: dhcpSubnet.optional(),
       gateway: z.ipv4().optional(),
       print_mode: addressPrintInput.print_mode,
       show_ids: addressPrintInput.show_ids,
     },
     async handler(a, ctx) {
-      const where = new Cmd("where").opt("address", a.network).opt("gateway", a.gateway);
+      const where = new Cmd("where");
+      if (a.network) where.raw(`address=${quoted(dhcpNetworkPrefix(a.network)!)}`);
+      if (a.network && a.gateway) where.raw("and");
+      where.opt("gateway", a.gateway);
       return printDhcp("/ip dhcp-server network", where, a, ctx);
     },
   }),
@@ -516,5 +543,13 @@ export const dhcpTools: ToolModule = [
     },
     staticOnly: true,
     serverSelector: true,
+    async validate(a, _op, ctx) {
+      const unset = Array.isArray(a.unset) ? a.unset.map((key) => key.replaceAll("_", "-")) : [];
+      const unsupported = missingAddressFields(
+        "/ip/dhcp-server/lease",
+        await routerOSVersion(ctx.device),
+      ).find((key) => a[key.replaceAll("-", "_")] !== undefined || unset.includes(key));
+      if (unsupported) return `This RouterOS version lacks ${unsupported} on DHCP leases.`;
+    },
   }),
 ];

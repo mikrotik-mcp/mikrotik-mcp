@@ -36206,7 +36206,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates an IPv4 DHCP network entry (`/ip dhcp-server network`) that defines the subnet parameters pushed to DHCP clients — including gateway, DNS servers, domain, WINS servers, NTP servers, and DHCP options for a given address prefix. This is the network/scope record, NOT the server process; to create the server process itself use `create_dhcp_server`. To define the IP range the server assigns use `create_dhcp_pool`. dns_servers, wins_servers, and ntp_servers accept arrays of IP address strings; dhcp_option accepts an array of DHCP option names. Returns the created network entry's full detail.",
+      "description": "Creates an IPv4 DHCP network entry (`/ip dhcp-server network`) that defines the subnet parameters pushed to DHCP clients — including gateway, DNS servers, domain, WINS servers, NTP servers, and DHCP options for a given address prefix. This is the network/scope record, NOT the server process; to create the server process itself use `create_dhcp_server`. To define the IP range the server assigns use `create_dhcp_pool`. dns_servers, wins_servers, and ntp_servers accept arrays of IP address strings; dhcp_option accepts an array of DHCP option names. On copy, omit lists to inherit or pass [] to clear. Set dns_none or ntp_none to true to suppress even router defaults, false to resume sending. Returns details for a new network or the verified ID for a copy.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -36220,16 +36220,17 @@
             "type": "boolean"
           },
           "network": {
-            "type": "string"
+            "type": "string",
+            "description": "IPv4 network with zero host bits and a prefix length or contiguous dotted mask."
           },
           "gateway": {
             "description": "One gateway, comma-separated addresses, or a list of IPv4 gateways. Omit for no gateway or to inherit.",
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "description": "Comma-separated IPv4 addresses or an empty string to clear the list."
               },
               {
-                "minItems": 1,
                 "type": "array",
                 "items": {
                   "type": "string",
@@ -36261,7 +36262,9 @@
           "dns_servers": {
             "type": "array",
             "items": {
-              "type": "string"
+              "type": "string",
+              "format": "ipv4",
+              "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
             }
           },
           "domain": {
@@ -36270,19 +36273,24 @@
           "wins_servers": {
             "type": "array",
             "items": {
-              "type": "string"
+              "type": "string",
+              "format": "ipv4",
+              "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
             }
           },
           "ntp_servers": {
             "type": "array",
             "items": {
-              "type": "string"
+              "type": "string",
+              "format": "ipv4",
+              "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
             }
           },
           "dhcp_option": {
             "type": "array",
             "items": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             }
           },
           "dhcp_option_set": {
@@ -36303,7 +36311,9 @@
           },
           "next_server": {
             "description": "Next-server (siaddr) address for PXE/TFTP boot",
-            "type": "string"
+            "type": "string",
+            "format": "ipv4",
+            "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
           },
           "boot_file_name": {
             "description": "Boot file name (option 67) for PXE/TFTP boot",
@@ -36313,7 +36323,9 @@
             "description": "CAPsMAN address(es) advertised to CAPs via DHCP",
             "type": "array",
             "items": {
-              "type": "string"
+              "type": "string",
+              "format": "ipv4",
+              "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
             }
           },
           "comment": {
@@ -36395,8 +36407,7 @@
         "properties": {
           "network": {
             "type": "string",
-            "format": "cidrv4",
-            "pattern": "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\/([0-9]|[1-2][0-9]|3[0-2])$"
+            "description": "IPv4 network with zero host bits and a prefix length or contiguous dotted mask."
           },
           "gateway": {
             "type": "string",

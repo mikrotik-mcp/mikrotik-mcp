@@ -60,6 +60,14 @@ export function isDhcpServiceMenu(menu: string) {
   return /^\/ip(?:v6)?\/dhcp-(?:client|relay|server)$/.test(menu);
 }
 
+export const dhcpServerTables = new Set([
+  "/ip/dhcp-server/network",
+  "/ip/dhcp-server/lease",
+  "/ip/dhcp-server/option",
+  "/ip/dhcp-server/matcher",
+  "/ip/dhcp-server/alert",
+]);
+
 /** Columns missing from older address tables can silently match all rows or none. */
 export function missingAddressFields(
   menu: string,
@@ -69,6 +77,7 @@ export function missingAddressFields(
   if (!isRouterOS6Or7172(version)) {
     if (version?.major === 7 && version.minor < 26) {
       if (menu === "/ipv6/dhcp-server") return ["dns-none"];
+      if (menu === "/ip/dhcp-server/network") return ["cmr-none", "cmr-server"];
       if (menu === "/ip/dhcp-client") return ["cmr-address"];
     }
     return [];
@@ -108,6 +117,16 @@ export function missingAddressFields(
       return v6 ? ["dhcp-server-vrf", "local-address-as-src-ip"] : [];
     case "/ipv6/dhcp-relay":
       return ["dhcp-options", "store-relayed-bindings"];
+    case "/ip/dhcp-server/network":
+      return ["cmr-none", "cmr-server", "ntp-none"];
+    case "/ip/dhcp-server/lease":
+      return [
+        "reconfigure-last-sent",
+        "reconfigure-status",
+        ...(v6 ? ["queue-type", "parent-queue", "age", "routes"] : []),
+      ];
+    case "/ip/dhcp-server/option":
+      return v6 ? ["force"] : [];
     case "/ip/dhcp-server":
       return [
         "add-dns-entries",

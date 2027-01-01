@@ -169,7 +169,7 @@ test("filters DHCP networks by exact prefix", async () => {
   command.mockResolvedValueOnce("address=192.0.2.0/24");
   expect(await run("list_dhcp_networks", { network: "192.0.2.0/24" })).toContain("192.0.2.0/24");
   expect(command.mock.calls[0]?.[0]).toBe(
-    "/ip dhcp-server network print detail show-ids where address=192.0.2.0/24",
+    '/ip dhcp-server network print detail show-ids where address="192.0.2.0/24"',
   );
 });
 test("does not mistake a denied DHCP query for an empty list", async () => {

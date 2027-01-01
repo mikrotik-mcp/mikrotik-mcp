@@ -87,7 +87,9 @@ export const setupDhcpServer = defineTool({
           .set("network", a.network.split("/")[0])
           .raw("and !disabled");
     const hasPool = new Cmd("/ip pool find where").set("name", poolName);
-    const hasNet = new Cmd("/ip dhcp-server network find where").set("address", a.network);
+    const hasNet = new Cmd("/ip dhcp-server network find where").raw(
+      `address=${quoted(a.network)}`,
+    );
     const hasServer = new Cmd("/ip dhcp-server find where")
       .set("name", a.name)
       .raw("or (")
@@ -108,7 +110,7 @@ export const setupDhcpServer = defineTool({
       :local dhcpSetup do={
         :if ([:len [${check.build()}]] = 0) do={ :return "interface" };
         :if (([:len [${hasPool.build()}]] + [:len [${hasNet.build()}]] + [:len [${hasServer.build()}]]) > 0) do={ :return "conflict" };
-        :foreach row in=[/ip address print as-value proplist=address] do={
+        :foreach row in=[/ip address print as-value] do={
           :local host [:tostr ($row->"address")];
           :local ownIp [:toip [:pick $host 0 [:find $host "/"]]];
           :if (${reserved}) do={ :return "reserved" };

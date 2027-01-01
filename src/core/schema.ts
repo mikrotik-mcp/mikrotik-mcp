@@ -634,6 +634,30 @@ export function hostOrNetwork(family: 4 | 6) {
 
 const network4 = hostOrNetwork(4);
 const network6 = hostOrNetwork(6);
+
+/** RouterOS prints a prefix length even when a DHCP subnet was added with a dotted mask. */
+export function dhcpNetworkPrefix(raw: string) {
+  const [address, mask, extra] = raw.split("/");
+  if (!mask || extra !== undefined) return;
+  const length = ipv4Netmask.safeParse(mask).success
+    ? ipaddr.IPv4.parse(mask).prefixLengthFromSubnetMask()
+    : mask;
+  const prefix = `${address}/${length}`;
+  if (network4.safeParse(prefix).success) return prefix;
+}
+
+export const dhcpSubnet = z
+  .string()
+  .refine((value) => !!dhcpNetworkPrefix(value), "Use an aligned IPv4 subnet.")
+  .describe("IPv4 network with zero host bits and a prefix length or contiguous dotted mask.");
+export const dhcpAddressList = z
+  .string()
+  .refine(
+    (value) =>
+      value === "" || value.split(",").every((address) => z.ipv4().safeParse(address).success),
+    "Use IPv4 addresses.",
+  )
+  .describe("Comma-separated IPv4 addresses or an empty string to clear the list.");
 export const bfdAddresses = z
   .string()
   .trim()

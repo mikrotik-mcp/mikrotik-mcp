@@ -104,6 +104,10 @@ test("preserves device outcomes and never retries ambiguous writes", async () =>
   expect(command.mock.calls[0][0]).toContain(
     '/ip address find where ([:tostr $"interface"]="guest bridge") and network=192.0.2.0 and !disabled',
   );
+  expect(command.mock.calls[0][0]).toContain(
+    '/ip dhcp-server network find where address="192.0.2.0/24"',
+  );
+  expect(command.mock.calls[0][0]).toContain("[/ip address print as-value]");
   expect(command).toHaveBeenCalledTimes(7);
 });
 

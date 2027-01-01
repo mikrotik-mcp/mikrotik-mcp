@@ -5,8 +5,7 @@
   "properties": {
     "network": {
       "type": "string",
-      "format": "cidrv4",
-      "pattern": "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\/([0-9]|[1-2][0-9]|3[0-2])$"
+      "description": "IPv4 network with zero host bits and a prefix length or contiguous dotted mask."
     },
     "gateway": {
       "type": "string",

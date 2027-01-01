@@ -22,6 +22,7 @@ import {
   missingPoolFields,
   missingAddressFields,
   isDhcpServiceMenu,
+  dhcpServerTables,
   modbusTimingFields,
   isRouterOS7172,
   ripAfi,
@@ -53,6 +54,8 @@ import {
 } from "./_row-operation";
 import {
   inventoryItemName,
+  dhcpNetworkPrefix,
+  dhcpAddressList,
   accountingStatus,
   validDhcpStatus,
   dhcpClientWireStatus,
@@ -162,7 +165,6 @@ const since726: Partial<Record<Menu, readonly string[]>> = {
   "/cmr/upgrade/job": ["disabled"],
   "/routing/bgp/evpn/esi": ["inactive"],
   "/iot/lora": ["ftime-mode"],
-  "/ip/dhcp-server/network": ["cmr-none", "cmr-server"],
   "/ipv6/pool": ["address-lists"],
   "/tool/netwatch": netwatch726Fields,
   "/user-manager/user/group": ["allowed-auth-methods", "offered-eap-methods"],
@@ -912,8 +914,10 @@ export const inventoryTools: ToolModule = [
       const newer = since726[a.menu];
       const early = unavailable7172[a.menu];
       const dhcpService = isDhcpServiceMenu(a.menu);
+      const dhcpTable = dhcpServerTables.has(a.menu);
       const addressTable =
         dhcpService ||
+        dhcpTable ||
         [
           "/ip/address",
           "/ipv6/address",
@@ -946,6 +950,8 @@ export const inventoryTools: ToolModule = [
         a.menu === "/interface/bridge"
           ? await routerOSVersion(ctx.device)
           : null;
+      if (version?.major === 6 && a.menu === "/ip/dhcp-server/matcher")
+        return "Error: RouterOS 6 has no DHCP matcher menu.";
       const advertisements = a.menu === "/routing/bgp/advertisements";
       const destinationWarning =
         "RouterOS converts numeric BGP destinations to times. Use list_bgp_advertisements with detail=true for the original dst.";
@@ -1209,6 +1215,7 @@ export const inventoryTools: ToolModule = [
       // CHR returns ESP=true in as-value rows but matches none with "where ESP".
       const protocolChecks: string[] = [];
       const matchAny = a.filter_logic === "or";
+      const dhcpLists = ["gateway", "dns-server", "wins-server", "ntp-server", "caps-manager"];
       const filters: z.infer<typeof tableFilter>[] = [];
       for (const filter of a.filters ?? []) {
         if (!supportsTableFilter(a.menu, filter, matchAny))
@@ -1216,6 +1223,22 @@ export const inventoryTools: ToolModule = [
             ? "Error: Use a 32-bit DHCPv6 identifier for comparisons."
             : "Error: Use simple flag values for boolean fields and AND for AH or ESP.";
         const { field, value } = filter;
+        if (a.menu === "/ip/dhcp-server/network" && typeof value === "string") {
+          if (field === "address" && ["=", "!="].includes(filter.operator ?? "=")) {
+            const prefix = dhcpNetworkPrefix(value);
+            if (!prefix) return "Error: Use an aligned IPv4 network prefix.";
+            filters.push({ ...filter, value: prefix });
+            continue;
+          }
+          if (
+            dhcpLists.includes(field) &&
+            (filter.operator === "contains"
+              ? !z.ipv4().safeParse(value).success
+              : ["=", "!="].includes(filter.operator ?? "=") &&
+                !dhcpAddressList.safeParse(value).success)
+          )
+            return "Error: Compare an IPv4 address list or use contains with one IPv4 address.";
+        }
         // Older RouterOS ignores quoted hexadecimal IAIDs in binding comparisons.
         if (field === "iaid" && typeof value === "string" && filter.operator !== "~") {
           filters.push({ ...filter, value: String(Number(value)) });
@@ -1333,6 +1356,18 @@ export const inventoryTools: ToolModule = [
       }
       const conditions = filters.map(({ field, value, operator = "=" }) => {
         const key = column(field);
+        // Older builds compare IP lists inconsistently. Delimit members to avoid partial matches.
+        if (
+          a.menu === "/ip/dhcp-server/network" &&
+          typeof value === "string" &&
+          dhcpLists.includes(field)
+        ) {
+          const list = `[:tostr [:toarray $"${field}"]]`;
+          if (operator === "contains")
+            return `([:typeof [:find (";" . ${list} . ";") ${quoted(`;${value};`)}]]="num")`;
+          if (operator === "=" || operator === "!=")
+            return `(${list}${operator}${quoted(value.replaceAll(",", ";"))})`;
+        }
         // 7.17.2 misses numeric AS pairs in find. Compare the same text as the projected page.
         if (
           typeof value === "string" &&
@@ -1770,7 +1805,7 @@ export const inventoryTools: ToolModule = [
         !!link ||
         (a.menu === "/interface/ethernet" && !a.print_mode) ||
         dhcpService ||
-        (a.menu === "/ipv6/dhcp-server/binding" && !a.print_mode) ||
+        ((dhcpTable || a.menu === "/ipv6/dhcp-server/binding") && !a.print_mode) ||
         route ||
         legacyNetwatch ||
         a.menu === "/ipv6/pool/used" ||

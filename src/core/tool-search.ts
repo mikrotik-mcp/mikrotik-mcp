@@ -22,6 +22,7 @@ import {
   inventoryItemName,
   dhcpDuid,
   dhcpBindingAddress,
+  dhcpSubnet,
   dhcpIaType,
   bridgeHostMac,
   vlanId,
@@ -942,7 +943,7 @@ function nativePrintSelection(menu: string, flags: string[], where: string | und
           return;
         if (
           menu === "/ip/dhcp-server/network" &&
-          !(key === "network" ? z.cidrv4() : z.ipv4()).safeParse(value).success
+          !(key === "network" ? dhcpSubnet : z.ipv4()).safeParse(value).success
         )
           return;
         if (field === "type" && !interfaceTypePattern.test(value)) return;

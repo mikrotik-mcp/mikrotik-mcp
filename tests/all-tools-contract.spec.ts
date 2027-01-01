@@ -829,7 +829,11 @@ create_wireguard_interface
     .split(/\s+/),
 )("%s omits missing detail rows from the creation message", async (name) => {
   command.mockResolvedValue("");
-  if (name === "create_ipv6_pool" || name === "create_dhcp_pool") {
+  if (
+    name === "create_ipv6_pool" ||
+    name === "create_dhcp_pool" ||
+    name === "create_dhcp_network"
+  ) {
     command.mockResolvedValueOnce("*1");
     expect(await reply(name)).toContain("read-back unverified");
   } else expect((await reply(name))?.trim()).toMatch(/success[^\n]*$/i);

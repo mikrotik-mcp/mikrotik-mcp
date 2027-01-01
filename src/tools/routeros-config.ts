@@ -387,6 +387,8 @@ import {
   dhcpIaid,
   dhcpCustomId,
   dhcpNetworkMask,
+  dhcpAddressList,
+  dhcpSubnet,
   scaledInteger,
   eoipv6Id,
 } from "../core/schema";
@@ -409,6 +411,7 @@ import {
   isRouterOS6Or7172,
   missingAddressFields,
   isDhcpServiceMenu,
+  dhcpServerTables,
   modbusTimingFields,
   isRouterOS7253,
   isRouterOS725OrLater,
@@ -1692,7 +1695,17 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
   },
   "/iot/lora/traffic/options": { "pckt-limit": scaledInteger(10, 1024) },
   "/iot/lora/channels": { datarate: scaledUint32 },
-  "/ip/dhcp-server/network": { netmask: dhcpNetworkMask },
+  "/ip/dhcp-server/network": {
+    address: dhcpSubnet,
+    netmask: dhcpNetworkMask,
+    gateway: dhcpAddressList,
+    "dns-server": dhcpAddressList,
+    "wins-server": dhcpAddressList,
+    "ntp-server": dhcpAddressList,
+    "caps-manager": dhcpAddressList,
+    "next-server": z.ipv4().describe("IPv4 address of the boot server."),
+    "cmr-server": z.ipv4().describe("IPv4 address of the CMR server."),
+  },
   "/ipv6/dhcp-client/option": dhcpOptionCode,
   "/ipv6/dhcp-server/option": dhcpOptionCode,
   "/ipv6/dhcp-relay/option": dhcpOptionCode,
@@ -4245,8 +4258,15 @@ async function applyFields(
     const error = normalizeGroupMethods(changes, await legacyManagerGroups(ctx.device), !!row);
     if (error) return error;
   }
-  if (menu === "/ipv6/address" || isDhcpServiceMenu(menu) || menu === "/ipv6/dhcp-server/binding") {
+  if (
+    menu === "/ipv6/address" ||
+    isDhcpServiceMenu(menu) ||
+    dhcpServerTables.has(menu) ||
+    menu === "/ipv6/dhcp-server/binding"
+  ) {
     const version = await routerOSVersion(ctx.device);
+    if (version?.major === 6 && menu === "/ip/dhcp-server/matcher")
+      return "Error: RouterOS 6 has no DHCP matcher menu.";
     if (reset && version?.major === 6 && menu === "/ip/dhcp-client")
       return "Error: RouterOS 6 has no DHCP client reset. Use set_dhcp_client.";
     const unsupported = missingAddressFields(menu, version).find(
@@ -4383,6 +4403,12 @@ async function applyFields(
     if (Object.hasOwn(changes, key)) return "Error: Cannot set and unset the same field.";
     // A template requires the interfaces property even when it has no members.
     if (menu === isisTemplate && key === "interfaces") cmd.set(key, "");
+    else if (
+      menu === "/ip/dhcp-server/network" &&
+      key === "next-server" &&
+      (await routerOSVersion(ctx.device))?.major === 6
+    )
+      cmd.set(key, "0.0.0.0");
     else cmd.switch(propertyName(key), false);
   }
   if (menu === selectRule) {
