@@ -14324,6 +14324,10 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "confirm_group": {
+            "description": "Confirm a rule for any MAC, a legacy all-zero MAC or a Wi-Fi mask matching multiple clients.",
+            "type": "boolean"
+          },
           "app_definition": {
             "description": "Replace a disabled custom app created by prepare_routeros_app. Match every image, dependency and variable. Specify additional_services in both definitions when present. Use [] to remove other services. Include current service options, configs, ports, volumes, required_devices, devices and secrets. Replacing file contents under the same name removes the old declaration before installing the new one. Use configs=[] to remove all files. Change devices separately from YAML with both lists explicit. Repeat secrets in replacement or use [] to remove them. Replacement overwrites all variables and resources. Other omitted service lists clear those settings. For router directories supply extra_mounts in both definitions, using [] for none. Change these mounts separately with identical YAML. Does not enable the app.",
             "type": "object",
@@ -26445,7 +26449,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Create a MAC-specific accept, reject or modern query-radius rule on Wi-Fi or legacy wireless. A Wi-Fi mask can match multiple clients. Preview hides a client passphrase. Copies require disabled=true and an exact client MAC. Earlier matches take priority. Omitting interface applies the rule across interfaces. Check list_wireless_access_list first.",
+      "description": "Create an accept, reject or modern query-radius rule on Wi-Fi or legacy wireless. Use mac=any with confirm_group=true to match any MAC. A Wi-Fi mask can also match multiple clients. Preview hides a client passphrase. Copies require disabled=true and an exact client MAC. Earlier matches take priority. Omitting interface applies the rule across interfaces. Check list_wireless_access_list first.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -26547,11 +26551,20 @@
             "type": "boolean"
           },
           "mac": {
-            "type": "string",
-            "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
+              },
+              {
+                "type": "string",
+                "const": "any"
+              }
+            ],
+            "description": "Colon-separated client MAC or any for a rule without a MAC restriction. Legacy wireless treats 00:00:00:00:00:00 as any."
           },
           "confirm_group": {
-            "description": "Confirm a Wi-Fi mask that can match multiple clients.",
+            "description": "Confirm a rule for any MAC, a legacy all-zero MAC or a Wi-Fi mask matching multiple clients.",
             "type": "boolean"
           },
           "passphrase": {
@@ -26588,7 +26601,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "List ordered /interface wifi access-list or legacy wireless client access rules with stable IDs. Optional exact MAC and interface filters. This lists configured rules, not connected clients.",
+      "description": "List ordered /interface wifi access-list or legacy wireless client access rules with stable IDs. Filter by stored MAC, mac=any for rules without a MAC restriction, or interface. This lists configured rules, not connected clients.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -26599,8 +26612,17 @@
             "enum": ["wifi", "wifiwave2", "wireless", "wlan"]
           },
           "mac": {
-            "type": "string",
-            "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
+              },
+              {
+                "type": "string",
+                "const": "any"
+              }
+            ],
+            "description": "Colon-separated client MAC or any for a rule without a MAC restriction. Legacy wireless treats 00:00:00:00:00:00 as any."
           },
           "interface": {
             "description": "Exact existing interface name, including embedded spaces",

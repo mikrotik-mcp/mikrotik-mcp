@@ -1865,12 +1865,14 @@ test("only documented writable properties can be cleared, including dotted and n
       );
       command.mockClear();
     }
-    if (menu === "/tool/netinstall") {
+    if (menu === "/tool/netinstall" || menu === "/interface/wifi/access-list") {
+      const scope =
+        menu === "/tool/netinstall"
+          ? { confirm_target: `${menu} *A 02:00:00:00:00:01` }
+          : { confirm_target: `${menu} *A`, confirm_group: true };
       command.mockResolvedValueOnce("edited").mockResolvedValueOnce("1");
-      expect(
-        await run(tool, { menu, id: "*A", confirm_target: `${menu} *A 02:00:00:00:00:01`, unset }),
-      ).toContain("verified");
-      expect(command.mock.calls[0]?.[0]).toContain("set numbers=$hits !ip-range !mac-address");
+      expect(await run(tool, { menu, id: "*A", ...scope, unset })).toContain("verified");
+      expect(command.mock.calls[0]?.[0]).toContain(`set numbers=$hits !${unset.join(" !")}`);
       menus++;
       fields += unset.length;
       continue;
@@ -7282,6 +7284,59 @@ test.each(Object.keys(wifiListResetFields))(
     }
   },
 );
+test.each(["wifi", "wireless"])(
+  "guards the disabled %s row when expanding client scope",
+  async (driver) => {
+    const menu = `/interface/${driver}/access-list`;
+    const legacy = driver === "wireless";
+    const request = legacy
+      ? { properties: { "mac-address": "00:00:00:00:00:00" } }
+      : { unset: ["mac-address"] };
+    const edit = (extra = {}) =>
+      run("edit_routeros_item", {
+        menu,
+        id: "*A",
+        confirm_target: `${menu} *A`,
+        ...request,
+        ...extra,
+      });
+    expect(await edit()).toContain("confirm_group");
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("");
+    expect(await edit({ confirm_group: true })).toContain("unconfirmed");
+    const guarded = command.mock.calls[0]![0];
+    expect(guarded).toContain("find where .id=*A and disabled=yes");
+    expect(guarded).toContain(
+      legacy
+        ? 'private-pre-shared-key="" and private-key="" and management-protection-key=""'
+        : "!passphrase",
+    );
+    expect(guarded).toContain("set numbers=$hits");
+    expect(command).toHaveBeenCalledTimes(1);
+    command.mockResolvedValueOnce("edited").mockResolvedValueOnce("0");
+    expect(await edit({ confirm_group: true })).toContain("unconfirmed");
+    command.mockResolvedValueOnce("edited").mockResolvedValueOnce("1");
+    expect(await edit({ confirm_group: true })).toContain("scope verified");
+    expect(command.mock.calls.at(-1)![0]).toContain(
+      legacy ? "mac-address=00:00:00:00:00:00" : "!mac-address",
+    );
+  },
+);
+test("rejects a masked client edit with missing or inconsistent MAC before writing", async () => {
+  const menu = "/interface/wifi/access-list";
+  const edit = (properties: Record<string, unknown>) =>
+    run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      confirm_group: true,
+      properties: { "mac-address-mask": "FF:FF:FF:00:00:00", ...properties },
+    });
+  expect(await edit({})).toContain("Supply a MAC");
+  expect(await edit({ "mac-address": "02:00:00:00:00:01" })).toContain("outside the mask");
+  expect(await edit({ "mac-address": "02:00:00:00:00:00", disabled: false })).toContain("disabled");
+  expect(command).not.toHaveBeenCalled();
+});
 test("client reset rejects broad keys, wrong decisions and rounded legacy limits", async () => {
   const base = { disabled: true, "mac-address": clientMac };
   const wifi = "/interface/wifi/access-list",

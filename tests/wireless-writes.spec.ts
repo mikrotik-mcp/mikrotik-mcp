@@ -414,6 +414,56 @@ test("unverified interface count blocks writes", async () => {
   expect(command).toHaveBeenCalledTimes(2);
 });
 const accessInput = { driver: "wifi", mac: "02:71:22:00:00:00", action: "accept", disabled: true };
+test.each(["wifi", "wireless"])(
+  "creates and filters a confirmed %s rule for any MAC",
+  async (driver) => {
+    const input = { driver, mac: "any", disabled: true, action: "reject" };
+    const create = (extra = {}) => run("create_wireless_access_list", { ...input, ...extra });
+    command.mockResolvedValue("1");
+    expect(await create()).toContain("confirm_group");
+    if (driver === "wireless")
+      expect(await create({ mac: "00:00:00:00:00:00" })).toContain("confirm_group");
+    expect(await create({ confirm_group: true, mac_address_mask: "FF:FF:FF:00:00:00" })).toContain(
+      "mask",
+    );
+    expect(command.mock.calls.every(([c]) => !c.includes(" add "))).toBe(true);
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+    expect(await create({ confirm_group: true })).toContain("created: *F");
+    const add = command.mock.calls.at(-2)![0];
+    const check = command.mock.calls.at(-1)![0];
+    const filter = driver === "wifi" ? "!mac-address" : "mac-address=00:00:00:00:00:00";
+    if (driver === "wifi") expect(add).not.toContain("mac-address");
+    else expect(add).toContain(filter);
+    expect(check).toContain(`where .id=*F and ${filter}`);
+    expect(check).toContain("disabled=yes");
+    await run("list_wireless_access_list", { driver, mac: "any", interface: "guest" });
+    const where =
+      driver === "wifi"
+        ? "(!mac-address or (mac-address=00:00:00:00:00:00 and mac-address-mask=00:00:00:00:00:00))"
+        : filter;
+    expect(command.mock.calls.at(-1)![0]).toContain(`where ${where} and interface=guest`);
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("*A").mockResolvedValueOnce("0");
+    expect(await create({ confirm_group: true })).toContain("unconfirmed");
+  },
+);
+test("keeps client passphrases off wildcard and masked rules even with group confirmation", async () => {
+  for (const patch of [
+    { mac: "any" },
+    { driver: "wireless", mac: "00:00:00:00:00:00" },
+    { mac_address_mask: "FF:FF:FF:00:00:00" },
+    { mac: "01:00:00:00:00:01" },
+  ]) {
+    expect(
+      await run("create_wireless_access_list", {
+        ...accessInput,
+        ...patch,
+        confirm_group: true,
+        passphrase: "client-only",
+      }),
+    ).toContain("exact unicast MAC");
+  }
+  expect(command).not.toHaveBeenCalled();
+});
 test("Wi-Fi masks must match the requested MAC and require confirmation for group rules", async () => {
   const input = { ...accessInput, mac_address_mask: "ff:ff:ff:00:00:00" };
   const invoke = (extra: Record<string, unknown>) =>
@@ -429,7 +479,7 @@ test("Wi-Fi masks must match the requested MAC and require confirmation for grou
   expect(await invoke({ confirm_group: true })).toContain("unconfirmed");
   expect(command.mock.calls.at(-2)?.[0]).toContain("mac-address-mask=ff:ff:ff:00:00:00");
   expect(command.mock.calls.at(-1)?.[0]).toContain(
-    "where .id=*F and mac-address=02:71:22:00:00:00 and mac-address-mask=FF:FF:FF:00:00:00 and action=accept",
+    "where .id=*F and mac-address=02:71:22:00:00:00 and disabled=yes and mac-address-mask=FF:FF:FF:00:00:00 and action=accept",
   );
 });
 test.each([

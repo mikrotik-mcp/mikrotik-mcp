@@ -874,6 +874,34 @@ describe.runIf(process.env.CHR_TEST === "1")("RouterOS CHR over SSH", () => {
     await call("remove_wireless_access_list_entry", { entry_id });
     expect(await call("list_wireless_access_list", { mac })).not.toContain(mac);
   }, 30000);
+  it("services Wi-Fi distinguishes an unrestricted MAC from an exact client", async () => {
+    const mac = "02:00:00:00:5A:52";
+    const ids: string[] = [];
+    try {
+      for (const address of [mac, "any"]) {
+        const created = await call("create_wireless_access_list", {
+          mac: address,
+          action: "reject",
+          disabled: true,
+          confirm_group: address === "any",
+        });
+        const id = created.match(/created: (\*[0-9a-f]+)/i)?.[1];
+        if (!id) throw new Error("Missing access rule ID");
+        ids.push(id.toUpperCase());
+      }
+      const allClients = await call("list_wireless_access_list", { mac: "any" });
+      const found = [...allClients.matchAll(/\.id=(\*[0-9a-f]+)/gi)].map((match) =>
+        match[1]!.toUpperCase(),
+      );
+      expect(found).toContain(ids[1]);
+      expect(found).not.toContain(ids[0]);
+      expect((await call("list_wireless_access_list", { mac })).toUpperCase()).toContain(
+        `.ID=${ids[0]}`,
+      );
+    } finally {
+      for (const entry_id of ids) await call("remove_wireless_access_list_entry", { entry_id });
+    }
+  }, 45000);
   it("services DNS lookup and file export", async () => {
     await call("add_dns_static", { name: "fixture.lan", address: "192.0.2.61" });
     expect(await call("test_dns_query", { name: "fixture.lan" })).toContain("192.0.2.61");

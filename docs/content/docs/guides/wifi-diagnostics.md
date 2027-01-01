@@ -293,11 +293,33 @@ For [provisioning](https://manual.mikrotik.com/docs/cli-reference/interface/wifi
 ## Client access rules
 
 `list_wireless_access_list` reads ordered rules and their internal IDs. Optional
-`mac` and `interface` filters are exact. A modern rule has an action. A legacy
-rule has separate authentication and forwarding fields. The registration table
-lists connected clients and cannot establish which rules are configured.
+Use a colon-separated `mac` to filter by the stored address or `mac=any` to
+list rules without a client MAC restriction. Omit `mac` to list both kinds.
+The `interface` filter matches the exact name. The registration table lists
+connected clients and cannot establish which rules are configured.
 
-`create_wireless_access_list` takes a colon-separated `mac` and appends the rule unless you specify `place_before`. Supply `action` as `accept` or `reject`. The modern WiFi driver also accepts `query-radius`. Limit scope with `interface`. On WiFi, `ssid_regexp` matches SSIDs and `days` accepts a list such as `mon,tue`. A partial `mac_address_mask` can match several clients and requires `confirm_group`. Use whole seconds or `always` for `allow_signal_out_of_range`.
+`create_wireless_access_list` appends a rule unless you specify `place_before`.
+Supply `action` as `accept` or `reject`. Modern WiFi also accepts `query-radius`.
+Limit scope with `interface`. On WiFi, `ssid_regexp` matches SSIDs and `days`
+accepts a list such as `mon,tue`. Use whole seconds or `always` for
+`allow_signal_out_of_range`.
+
+To apply a rule to any MAC, supply `mac=any` and `confirm_group=true`.
+[Legacy Wireless](https://manual.mikrotik.com/docs/cli-reference/interface/wireless/access-list/)
+stores this as `00:00:00:00:00:00`. Supplying that address directly also requires
+confirmation. [WiFi](https://manual.mikrotik.com/docs/cli-reference/interface/wifi/access-list/)
+leaves the MAC unset. Its `mac=any` filter also finds an all-zero address with
+an all-zero mask. Other conditions such as interface, SSID and time still apply.
+A partial `mac_address_mask` requires a matching address and `confirm_group=true`.
+A per-client passphrase requires one exact unicast MAC.
+
+To expand the MAC match with `edit_routeros_item`, first disable the rule and
+clear any per-client keys separately. Use `confirm_group=true` along with the
+usual `confirm_target`. On WiFi, unset `mac-address` and any existing
+`mac-address-mask` for unrestricted matching, or supply both fields to select
+a group. On Wireless, set `mac-address` to the all-zero address. Review the
+disabled rule before enabling it. A reset preserves the existing MAC scope.
+
 An earlier matching rule can override the appended rule. A returned ID confirms
 creation only. Check rule order and the actual client state separately.
 

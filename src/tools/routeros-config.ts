@@ -419,6 +419,10 @@ import {
   wifiSignalGrace,
   wirelessRate,
   singleWifiClient,
+  confirmWifiGroup,
+  legacyAnyMac,
+  wifiGroupError,
+  mac as wifiClientMac,
   wifiSignalRange,
   wifiBeacon,
   wifiDays,
@@ -520,6 +524,8 @@ const macsecHint =
 const macsecProfile = "/interface/macsec/profile";
 const credentialClearHint =
   "To clear local WiFi, CAPsMAN, routing or tunnel credentials, use edit_routeros_item with only those names in unset. Append each name to confirm_target after the menu and ID in the same order, separated by spaces. Disable the row or detach all references to a shared CAPsMAN profile first. LDP keys require RouterOS 7.26+. Removing ipsec-secret can leave tunnel traffic unprotected. Check authentication and inherited settings before enabling.";
+const accessGroupHint =
+  "To match multiple clients, use confirm_group=true on a disabled rule without a client key. For Wi-Fi unset mac-address or supply both mac-address and mac-address-mask. Legacy wireless uses 00:00:00:00:00:00.";
 const netinstallClearHint =
   "To unset mac-address on a disabled Netinstall rule, append the current MAC to confirm_target after the menu and ID. This removes the device restriction.";
 function preview(menu: string, spec: FieldList, creating = false) {
@@ -545,6 +551,10 @@ function preview(menu: string, spec: FieldList, creating = false) {
     }),
     ...(menu === databaseMenu && { warning: databaseWarning }),
     ...(menu === netinstallRule && !creating && { warning: netinstallClearHint }),
+    ...(!creating &&
+      (menu === "/interface/wifi/access-list" || menu === "/interface/wireless/access-list") && {
+        clientScope: accessGroupHint,
+      }),
     ...(!creating && rowCredentialUnsets.has(menu) && { warning: credentialClearHint }),
     ...(menu === "/container" && {
       warning:
@@ -2195,6 +2205,8 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
   },
   "/interface/wifi/access-list": {
     ...accessSignal,
+    "mac-address": wifiClientMac,
+    "mac-address-mask": wifiClientMac,
     days: wifiDays,
   },
   "/caps-man/access-list": {
@@ -2215,6 +2227,7 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
   "/caps-man/actual-interface-configuration": capsInterfaceFields,
   "/interface/wireless/access-list": {
     ...accessSignal,
+    "mac-address": wifiClientMac,
     "ap-tx-limit": numericField(wirelessRate).describe(wirelessRate.description!),
     "client-tx-limit": numericField(wirelessRate).describe(wirelessRate.description!),
   },
@@ -5037,6 +5050,7 @@ const editCredentialInputs = {
 const rowScriptHelp =
   "For logging action script, HotSpot user profile on-login or on-logout and MQTT subscription on-message, use reviewed saved script names in properties with confirm_scripts=true. Empty strings clear bindings. Staging on-message requires a disconnected TLS broker with auto-connect=no. The saved script runs via /system script run without inline event variables such as $msgData or $msgTopic.";
 const rowInput = {
+  confirm_group: confirmWifiGroup,
   app_definition: appDefinition,
   confirm_serial_logging: confirmSerialLogging,
   confirm_files: confirmFiles,
@@ -7643,6 +7657,19 @@ export const routerConfigTools: ToolModule = [
           return unsetRowCredentials(menu, id, unset, ctx);
         }
       }
+      const legacyAccess = menu === "/interface/wireless/access-list";
+      const address = changes["mac-address"];
+      const mask = changes["mac-address-mask"];
+      const groupAccess = legacyAccess
+        ? address === legacyAnyMac
+        : menu === "/interface/wifi/access-list" &&
+          (unset?.includes("mac-address") ||
+            (mask !== undefined && String(mask).toUpperCase() !== "FF:FF:FF:FF:FF:FF"));
+      if (groupAccess) {
+        const problem = wifiGroupError(address, mask, args.confirm_group);
+        if (problem) return problem;
+        if (changes.disabled === false || rotating) return `Error: ${accessGroupHint}`;
+      } else if (args.confirm_group) return "Error: Use confirm_group only for a group MAC change.";
       const clearMac = menu === netinstallRule && unset?.includes("mac-address");
       const currentMac = clearMac ? confirm_target?.split(" ")[2] : undefined;
       if (clearMac) {
@@ -7750,7 +7777,7 @@ export const routerConfigTools: ToolModule = [
       }
       const path = cli(menu);
       const cmd = new Cmd(`${path} set`);
-      if (currentMac) cmd.raw("numbers=$hits");
+      if (currentMac || groupAccess) cmd.raw("numbers=$hits");
       else cmd.set("numbers", id);
       let macGuard: Cmd | undefined;
       const netinstallChange =
@@ -8063,6 +8090,16 @@ export const routerConfigTools: ToolModule = [
           if ((await executeMikrotikCommand(duplicate.build(), ctx)).trim() !== "0")
             return "Error: Duplicate or inaccessible RIP chain and key ID.";
         }
+      } else if (groupAccess) {
+        // Check the original disabled rule and its client keys in the same script as the edit.
+        macGuard = new Cmd(`${path} find where`)
+          .set(".id", id)
+          .raw("and disabled=yes")
+          .raw(
+            legacyAccess
+              ? 'and private-pre-shared-key="" and private-key="" and management-protection-key=""'
+              : "and !passphrase",
+          );
       } else if (appNetworkChange || (netinstallChange && !disableRule)) {
         const disabled = new Cmd(`${path} ${currentMac ? "find" : "print count-only"} where`)
           .set(".id", id)
@@ -8133,6 +8170,9 @@ export const routerConfigTools: ToolModule = [
         menu === "/interface/l2tp-ether" &&
         /circuit ID cannot be an empty value/i.test(String(result));
       const circuitError = "Error: Supply circuit-id for this L2TPv3 interface.";
+      const macFailure = groupAccess
+        ? `Error: Client scope change unconfirmed. ${accessGroupHint}`
+        : "Error: Netinstall target change unconfirmed. Verify the disabled rule and its MAC.";
       let raw: string;
       try {
         raw = await executeMikrotikCommand(
@@ -8146,8 +8186,7 @@ export const routerConfigTools: ToolModule = [
           ctx,
         );
       } catch (error) {
-        if (macGuard)
-          return "Error: Netinstall target change unconfirmed. Verify the disabled rule and its MAC.";
+        if (macGuard) return macFailure;
         if (missingCircuit(error)) return circuitError;
         if (rotating) return "Error: Credential change unconfirmed. Verify state before retrying.";
         if (menu === socksify)
@@ -8155,8 +8194,19 @@ export const routerConfigTools: ToolModule = [
         if (changes["will-message"] === undefined) throw error;
         return "Error: MQTT broker edit unconfirmed. Check the row before retrying.";
       }
-      if (macGuard && raw.trim() !== "edited")
-        return "Error: Netinstall target change unconfirmed. Verify the disabled rule and its MAC.";
+      if (macGuard && raw.trim() !== "edited") return macFailure;
+      if (groupAccess) {
+        const check = new Cmd(`${path} print count-only where`)
+          .set(".id", id)
+          .raw("and disabled=yes");
+        if (address === undefined) check.raw("and !mac-address");
+        else check.raw("and").set("mac-address", String(address));
+        if (mask !== undefined) check.raw("and").set("mac-address-mask", String(mask));
+        if (unset?.includes("mac-address-mask")) check.raw("and !mac-address-mask");
+        if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
+          return macFailure;
+        return "Edit accepted. Disabled client rule MAC scope verified.";
+      }
       if (missingCircuit(raw)) return circuitError;
       if (looksLikeError(raw)) return "Error: RouterOS rejected the edit.";
       const overrideError = await verifyOverrides?.(id);

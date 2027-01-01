@@ -40,6 +40,9 @@ import {
   wirelessSettings,
   wifiSignalGrace,
   singleWifiClient,
+  confirmWifiGroup,
+  legacyAnyMac,
+  wifiGroupError,
   wirelessRate,
   wifiSignalRange,
   wifiDays,
@@ -187,6 +190,11 @@ const scanOptions = {
   without_paging: monitorOptions.without_paging,
 };
 
+const accessMac = mac
+  .or(z.literal("any"))
+  .describe(
+    "Colon-separated client MAC or any for a rule without a MAC restriction. Legacy wireless treats 00:00:00:00:00:00 as any.",
+  );
 const wifiAccess = cliOptions({
   "mac-address-mask": mac.describe(
     "Wi-Fi only. A client matches when its MAC AND this mask equals mac. Omit for an exact match.",
@@ -1051,7 +1059,7 @@ For legacy systems:
     title: "Add a Wi-Fi Access Rule",
     annotations: WRITE,
     description:
-      "Create a MAC-specific accept, reject or modern query-radius rule on Wi-Fi or legacy wireless. A Wi-Fi mask can match multiple clients. Preview hides a client passphrase. Copies require disabled=true and an exact client MAC. Earlier matches take priority. Omitting interface applies the rule across interfaces. Check list_wireless_access_list first.",
+      "Create an accept, reject or modern query-radius rule on Wi-Fi or legacy wireless. Use mac=any with confirm_group=true to match any MAC. A Wi-Fi mask can also match multiple clients. Preview hides a client passphrase. Copies require disabled=true and an exact client MAC. Earlier matches take priority. Omitting interface applies the rule across interfaces. Check list_wireless_access_list first.",
     inputSchema: {
       driver,
       copy_from: addSelectors.copy_from.describe(
@@ -1069,11 +1077,8 @@ For legacy systems:
       preview: rulePreview.describe(
         "Resolve position and preview the rule without writing. Client passphrases are hidden.",
       ),
-      mac,
-      confirm_group: z
-        .boolean()
-        .optional()
-        .describe("Confirm a Wi-Fi mask that can match multiple clients."),
+      mac: accessMac,
+      confirm_group: confirmWifiGroup,
       passphrase: profileInputs.passphrase.describe(
         "Per-client PSK for an accept rule, 8–63 printable ASCII characters. Cannot be combined with a passphrase group.",
       ),
@@ -1085,31 +1090,32 @@ For legacy systems:
     async handler(a, ctx) {
       if (a.copy_from && a.driver !== "wifi" && a.driver !== "wireless")
         return "Error: Select driver wifi or wireless when copying by .id.";
-      const address: string = a.mac.toUpperCase();
+      const address = a.mac === "any" ? undefined : a.mac.toUpperCase();
       const mask: string | undefined = a.mac_address_mask?.toUpperCase();
+      if (!address && mask) return "Error: Supply a MAC address when using a mask.";
+      if (a.passphrase && !singleWifiClient(address, mask))
+        return "Error: A client passphrase requires an exact unicast MAC.";
       if (
         (a.copy_from || a.management_protection_key) &&
         (!a.disabled || !singleWifiClient(address, mask))
       )
         return "Error: Copy or set a management key only for an exact unicast MAC with disabled=true.";
-      if (mask && mask !== "FF:FF:FF:FF:FF:FF") {
-        const bytes = mask.split(":").map((part) => Number.parseInt(part, 16));
-        if (address.split(":").some((part, i) => (Number.parseInt(part, 16) & ~bytes[i]!) !== 0))
-          return "Error: The MAC must be zero outside the mask.";
-        if (!a.confirm_group)
-          return "Error: Review all clients matched by the mask and set confirm_group=true.";
-      }
       if (a.passphrase && (a.action !== "accept" || a.multi_passphrase_group))
         return "Error: Use a client passphrase only with accept and without multi_passphrase_group.";
       const path = await detectWirelessInterfaceType(ctx, a.driver);
       if (!path)
         return "Error: Requested wireless driver unavailable or no wireless support detected.";
+      const modern = V7_WIFI.includes(path);
+      const anyMac = !address || (!modern && address === legacyAnyMac);
+      if (anyMac || (mask && mask !== "FF:FF:FF:FF:FF:FF")) {
+        const error = wifiGroupError(address, mask, a.confirm_group);
+        if (error) return error;
+      }
       const cmd = new Cmd(`${path} access-list add`)
-        .set("mac-address", address)
+        .opt("mac-address", address ?? (modern ? undefined : legacyAnyMac))
         .opt("interface", a.interface)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled);
-      const modern = V7_WIFI.includes(path);
       if (a.management_protection_key && (modern || a.action !== "accept"))
         return "Error: A management key requires a legacy wireless accept rule.";
       if (modern && legacyAccess.supplied(a))
@@ -1165,12 +1171,13 @@ For legacy systems:
       const id = extractCreatedId(result);
       if (looksLikeError(result) || !id)
         return "Error: Access rule creation not confirmed. Inspect list_wireless_access_list before retrying.";
-      if (mask || a.passphrase || a.copy_from || a.management_protection_key) {
+      if (anyMac || mask || a.passphrase || a.copy_from || a.management_protection_key) {
         const check = new Cmd(`${path} access-list print count-only where`)
           .set(".id", id)
-          .raw("and")
-          .set("mac-address", address);
-        if (a.copy_from || a.management_protection_key) check.raw("and").bool("disabled", true);
+          .raw("and");
+        if (anyMac && modern) check.raw("!mac-address and !mac-address-mask");
+        else check.set("mac-address", address ?? legacyAnyMac);
+        if (a.disabled !== undefined) check.raw("and").bool("disabled", a.disabled);
         if (a.management_protection_key) check.raw('and management-protection-key!=""');
         if (!modern && a.copy_from) {
           if (!a.management_protection_key) check.raw('and management-protection-key=""');
@@ -1192,13 +1199,10 @@ For legacy systems:
     title: "List Wi-Fi Access Rules",
     annotations: READ,
     description:
-      "List ordered /interface wifi access-list or legacy wireless client access rules with stable IDs. Optional exact MAC and interface filters. This lists configured rules, not connected clients.",
+      "List ordered /interface wifi access-list or legacy wireless client access rules with stable IDs. Filter by stored MAC, mac=any for rules without a MAC restriction, or interface. This lists configured rules, not connected clients.",
     inputSchema: {
       driver,
-      mac: z
-        .string()
-        .regex(/^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/)
-        .optional(),
+      mac: accessMac.optional(),
       interface: z
         .string()
         .regex(/^\S+(?: +\S+)*$/)
@@ -1214,12 +1218,15 @@ For legacy systems:
       const cmd = new Cmd(`${path} access-list print as-value`);
       const legacy = await isRouterOS6(ctx);
       if (!legacy) cmd.set("proplist", fields);
-      if (a.mac || a.interface)
-        cmd
-          .raw("where")
-          .opt("mac-address", a.mac?.toUpperCase())
-          .raw(a.mac && a.interface ? "and" : undefined)
-          .opt("interface", a.interface);
+      if (a.mac || a.interface) {
+        cmd.raw("where");
+        if (a.mac === "any" && V7_WIFI.includes(path))
+          cmd.raw(
+            "(!mac-address or (mac-address=00:00:00:00:00:00 and mac-address-mask=00:00:00:00:00:00))",
+          );
+        else cmd.opt("mac-address", a.mac === "any" ? legacyAnyMac : a.mac?.toUpperCase());
+        cmd.raw(a.mac && a.interface ? "and" : undefined).opt("interface", a.interface);
+      }
       const result = await executeMikrotikCommand(
         legacy
           ? legacyPrint(cmd.build(), `.id,${fields}`)

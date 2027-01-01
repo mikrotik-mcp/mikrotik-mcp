@@ -3,6 +3,10 @@
   "title": "edit_routeros_item",
   "type": "object",
   "properties": {
+    "confirm_group": {
+      "description": "Confirm a rule for any MAC, a legacy all-zero MAC or a Wi-Fi mask matching multiple clients.",
+      "type": "boolean"
+    },
     "app_definition": {
       "description": "Replace a disabled custom app created by prepare_routeros_app. Match every image, dependency and variable. Specify additional_services in both definitions when present. Use [] to remove other services. Include current service options, configs, ports, volumes, required_devices, devices and secrets. Replacing file contents under the same name removes the old declaration before installing the new one. Use configs=[] to remove all files. Change devices separately from YAML with both lists explicit. Repeat secrets in replacement or use [] to remove them. Replacement overwrites all variables and resources. Other omitted service lists clear those settings. For router directories supply extra_mounts in both definitions, using [] for none. Change these mounts separately with identical YAML. Does not enable the app.",
       "type": "object",

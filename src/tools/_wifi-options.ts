@@ -47,12 +47,36 @@ export const wifiSignalRange = z
   .describe("Signal in dBm, -120..120. Use one value or an inclusive range such as -80..-45.");
 
 export const mac = z.string().regex(/^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/);
+export const legacyAnyMac = "00:00:00:00:00:00";
+export const confirmWifiGroup = z
+  .boolean()
+  .optional()
+  .describe(
+    "Confirm a rule for any MAC, a legacy all-zero MAC or a Wi-Fi mask matching multiple clients.",
+  );
+
+/** Check the client selector before a rule can apply to a group. */
+export function wifiGroupError(address: unknown, mask: unknown, confirmed?: boolean) {
+  if (address !== undefined && !mac.safeParse(address).success)
+    return "Error: Supply a colon-separated client MAC.";
+  if (mask !== undefined) {
+    if (typeof mask !== "string" || !mac.safeParse(mask).success)
+      return "Error: Supply a colon-separated MAC mask.";
+    if (typeof address !== "string") return "Error: Supply a MAC address when using a mask.";
+    const bytes = mask.split(":").map((part) => Number.parseInt(part, 16));
+    if (address.split(":").some((part, i) => (Number.parseInt(part, 16) & ~bytes[i]!) !== 0))
+      return "Error: The MAC must be zero outside the mask.";
+  }
+  if (!confirmed)
+    return "Error: Review all clients matched by the rule and set confirm_group=true.";
+}
+
 /** Client keys must never be copied to a group or a wildcard rule. */
 export function singleWifiClient(address: unknown, mask: unknown) {
   return (
     typeof address === "string" &&
     mac.safeParse(address).success &&
-    address !== "00:00:00:00:00:00" &&
+    address !== legacyAnyMac &&
     !(Number.parseInt(address.slice(0, 2), 16) & 1) &&
     (mask === undefined || (typeof mask === "string" && mask.toUpperCase() === "FF:FF:FF:FF:FF:FF"))
   );

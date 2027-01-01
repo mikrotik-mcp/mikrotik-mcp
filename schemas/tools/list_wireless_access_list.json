@@ -9,8 +9,17 @@
       "enum": ["wifi", "wifiwave2", "wireless", "wlan"]
     },
     "mac": {
-      "type": "string",
-      "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$"
+        },
+        {
+          "type": "string",
+          "const": "any"
+        }
+      ],
+      "description": "Colon-separated client MAC or any for a rule without a MAC restriction. Legacy wireless treats 00:00:00:00:00:00 as any."
     },
     "interface": {
       "description": "Exact existing interface name, including embedded spaces",
