@@ -135,7 +135,7 @@
       "minLength": 1
     },
     "interface": {
-      "description": "VETH interface(s); verify target syntax and image interface names",
+      "description": "VETH interface(s). To release a VETH, assign a nonempty replacement to the stopped container.",
       "type": "string",
       "minLength": 1
     },

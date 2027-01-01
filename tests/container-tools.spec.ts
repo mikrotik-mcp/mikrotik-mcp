@@ -124,6 +124,16 @@ describe("container target and lifecycle safety", () => {
     expect(await run("update_container", { id: "*A", comment: "ok" })).toContain("update accepted");
     expect(calls()[1]).toBe("/container set numbers=*A comment=ok");
   });
+  test("a VETH change needs a stopped container and a verified replacement on the same ID", async () => {
+    await expect(run("update_container", { id: "*A", interface: "" })).rejects.toThrow();
+    exec
+      .mockResolvedValueOnce("1\n*A")
+      .mockResolvedValueOnce("confirmed-stopped")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("0");
+    expect(await run("update_container", { id: "*A", interface: "veth2" })).toContain("unverified");
+    expect(calls().at(-1)).toBe("/container print count-only where .id=*A and interface=veth2");
+  });
   test("container rename checks a stopped unique target and verifies the new name by ID", async () => {
     exec
       .mockResolvedValueOnce("1\n*A")

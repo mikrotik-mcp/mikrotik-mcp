@@ -246,7 +246,9 @@ const memoryLimit = byteLimit();
 const SETTINGS = {
   interface: textValue
     .optional()
-    .describe("VETH interface(s); verify target syntax and image interface names"),
+    .describe(
+      "VETH interface(s). To release a VETH, assign a nonempty replacement to the stopped container.",
+    ),
   layer_dir: textValue.optional().describe("Layer directory for this container only"),
   root_dir: textValue
     .optional()
@@ -422,7 +424,7 @@ async function verifyContainerSettings(
     "healthcheck_retries",
   ] as const;
   if (
-    !(id && a.root_dir) &&
+    !(id && (a.root_dir || a.interface)) &&
     a.new_name === undefined &&
     a.privileged !== false &&
     keys.every((key) => a[key] === undefined)
@@ -444,6 +446,7 @@ async function verifyContainerSettings(
       .set("root-dir", root)
       .raw(")");
   }
+  if (id && a.interface && !a.root_dir) verify.raw("and").set("interface", a.interface);
   if (a.new_name !== undefined) verify.raw("and").set("name", a.new_name);
   if (a.privileged === false) verify.raw("and privileged=no");
   for (const key of keys) {
@@ -1005,7 +1008,7 @@ const deviceTools: ToolModule = [
     title: "Update Container",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Update exactly one container by id, name or tag. Supply file or remote_image alone with confirm_image_source=true to change source metadata on a stopped unprivileged container without autostart or automatic restart. File clears remote-image. Remote sets check-certificate=yes and ignore-remote-image-change=yes and can retain the archive path. Use upgrade_container_image with an explicit source for repull. Use new_name to rename a stopped container. On 7.17.2 use envlist and mounts. Renames, restart policy and guarded image changes are unavailable there. Review references in scripts before renaming. Runtime settings require positive fully-stopped evidence. RouterOS accepts logging, comment and start_on_boot on a running container and may restart it when applying the change. Check lifecycle and application health afterwards. Named env/mount lists can affect other consumers.",
+      "Update exactly one container by id, name or tag. Supply file or remote_image alone with confirm_image_source=true to change source metadata on a stopped unprivileged container without autostart or automatic restart. File clears remote-image. Remote sets check-certificate=yes and ignore-remote-image-change=yes and can retain the archive path. Use upgrade_container_image with an explicit source for repull. Use new_name to rename a stopped container. On 7.17.2 use envlist and mounts. Renames, restart policy and guarded image changes are unavailable there. Review references in scripts before renaming. Runtime settings require positive fully-stopped evidence. To release a VETH, set interface to a replacement VETH and verify the update before removing the old one. RouterOS requires a nonempty interface. RouterOS accepts logging, comment and start_on_boot on a running container and may restart it when applying the change. Check lifecycle and application health afterwards. Named env/mount lists can affect other consumers.",
     inputSchema: {
       ...derivedFields,
       ...runtimeSettings,
