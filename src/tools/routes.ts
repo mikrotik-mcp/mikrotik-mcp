@@ -1,5 +1,5 @@
 /** IP routing table — `/ip route`. */
-import { referenceCondition, rowId } from "./_row-operation";
+import { addressLiteral, canonicalAddress, referenceCondition, rowId } from "./_row-operation";
 import { measurementTime, checkGateway, routeDistance, unsetProperties } from "../core/schema";
 import { emptyRoutePrint, terse, printInventory, routePrintInput } from "./_terse";
 import { z } from "zod";
@@ -135,14 +135,15 @@ export const routeTools: ToolModule = [
       if (a.confirm_target === undefined) return `Preview only. Supply confirm_target: ${target}`;
       if (a.confirm_target !== target) return "Error: Confirm the exact route change.";
       const match = new Cmd(`${path} find where`).set(".id", a.route_id).raw("and static=yes and");
-      // JSON can drop /128. RouterOS distinguishes a bare host from an explicit host prefix.
-      if (a.dst_address.includes("/")) match.set("dst-address", a.dst_address);
+      // Earlier inventory replies could lose /128. Keep the stable ID and static guard.
+      const destination = canonicalAddress(a.dst_address);
+      if (destination.includes("/")) match.set("dst-address", destination);
       else
         match
           .raw("(")
-          .set("dst-address", a.dst_address)
+          .set("dst-address", destination)
           .raw("or")
-          .set("dst-address", `${a.dst_address}/${ipv6 ? 128 : 32}`)
+          .set("dst-address", `${destination}/${ipv6 ? 128 : 32}`)
           .raw(")");
       const write = new Cmd(`:if ([:len [${match.build()}]] = 1) do={`)
         .raw(cmd.build())
@@ -257,7 +258,8 @@ export const routeTools: ToolModule = [
       if (a.exact_dst && a.dst_filter) return "Error: Choose exact_dst or dst_filter.";
       if (a.exact_gateway && a.gateway_filter)
         return "Error: Choose exact_gateway or gateway_filter.";
-      if (a.exact_dst) filters.push(`dst-address=${quoted(a.exact_dst)}`);
+      if (a.exact_dst)
+        filters.push(`dst-address=${addressLiteral(a.exact_dst, await isRouterOS6(ctx))}`);
       if (a.exact_gateway) filters.push(`gateway=${quoted(a.exact_gateway)}`);
       if (a.dst_filter) filters.push(`dst-address~${quoted(a.dst_filter)}`);
       if (a.gateway_filter) filters.push(`gateway~${quoted(a.gateway_filter)}`);

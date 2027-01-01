@@ -1,5 +1,5 @@
 /** IPv6 routing table — `/ipv6 route`. */
-import { referenceCondition, rowId } from "./_row-operation";
+import { addressLiteral, referenceCondition, rowId } from "./_row-operation";
 import { emptyRoutePrint, terse, printInventory, routePrintInput } from "./_terse";
 import { checkGateway } from "../core/schema";
 import { isRouterOS6 } from "../core/routeros-v6";
@@ -160,7 +160,8 @@ export const ipv6RouteTools: ToolModule = [
       if (a.exact_dst && a.dst_filter) return "Error: Choose exact_dst or dst_filter.";
       if (a.exact_gateway && a.gateway_filter)
         return "Error: Choose exact_gateway or gateway_filter.";
-      if (a.exact_dst) filters.push(`dst-address=${quoted(a.exact_dst)}`);
+      if (a.exact_dst)
+        filters.push(`dst-address=${addressLiteral(a.exact_dst, await isRouterOS6(ctx))}`);
       if (a.exact_gateway) filters.push(`gateway=${quoted(a.exact_gateway)}`);
       if (a.dst_filter) filters.push(`dst-address~${quoted(a.dst_filter)}`);
       if (a.gateway_filter) filters.push(`gateway~${quoted(a.gateway_filter)}`);
@@ -196,7 +197,7 @@ export const ipv6RouteTools: ToolModule = [
       // Quoted lowercase IDs miss on 6.49.18 and 7.17.2. Preserve CIDRs as strings.
       const cmd = new Cmd("/ipv6 route print detail where");
       if (rowId.safeParse(a.route_id).success) cmd.set(".id", a.route_id);
-      else cmd.raw(`dst-address=${quoted(a.route_id)}`);
+      else cmd.raw(`dst-address=${addressLiteral(a.route_id, await isRouterOS6(ctx))}`);
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (hasConsoleError(result)) return "Error: Unable to read IPv6 routes.";
       return emptyRoutePrint(result)

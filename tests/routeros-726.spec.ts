@@ -4000,6 +4000,88 @@ test("VXLAN reset infers IPv6, keeping the name only as a guard on 7.17.2", asyn
   expect(command.mock.calls.at(-1)?.[0]).toContain("value-name=vrf");
 });
 
+test("IPv6 prefixes keep their width in projected inventory and exact filters", async () => {
+  version.minor = 17;
+  version.patch = 2;
+  const full = "2001:0DB8:0000:0000:0000:0000:0000:0027/128";
+  command.mockResolvedValue('{"total":0,"rows":[]}');
+  for (const [menu, field] of [
+    ["/ipv6/route", "dst-address"],
+    ["/routing/route", "dst-address"],
+    ["/ipv6/pool", "prefix"],
+    ["/ipv6/pool/used", "prefix"],
+    ["/ipv6/nd/prefix", "prefix"],
+  ] as const) {
+    await run("read_routeros_table", {
+      menu,
+      fields: [field],
+      filters: [{ field, value: full, operator: "!=" }],
+    });
+    const query = command.mock.calls.at(-1)?.[0];
+    expect(query).toContain(`${field}!="2001:db8::27/128"`);
+    expect(query).toContain('[:typeof ($selected->$field)]="ip6-prefix"');
+    expect(query).toContain(":set ($selected->$field) [:tostr ($selected->$field)]");
+    if (menu === "/ipv6/pool/used") {
+      expect(query).toContain("/ipv6 pool used get number=$ref");
+      expect(query).toContain("Row ID changed");
+    }
+  }
+  for (const name of ["list_ipv6_pools", "list_ipv6_pool_used", "list_ipv6_nd_prefixes"]) {
+    await run(name, { exact_prefix: full });
+    expect(command.mock.lastCall?.[0]).toContain('prefix="2001:db8::27/128"');
+  }
+  await run("list_ipv6_routes", { dst_filter: "0DB8:0000" });
+  expect(command.mock.lastCall?.[0]).toContain('dst-address~"0DB8:0000"');
+});
+
+test.each([6, 7])(
+  "RouterOS %i matches the stored host form and keeps explicit route comments",
+  async (major) => {
+    version.major = major;
+    try {
+      for (const [menu, tool, host, canonical, width] of [
+        ["/ip/route", "list_routes", "192.0.2.27", "192.0.2.27", 32],
+        ["/ipv6/route", "list_ipv6_routes", "2001:0DB8:0000::27", "2001:db8::27", 128],
+      ] as const) {
+        const expected = `dst-address="${canonical}${major === 6 ? `/${width}` : ""}"`;
+        await run(tool, { exact_dst: host });
+        expect(command.mock.lastCall?.[0]).toContain(expected);
+        if (width === 128) {
+          await run("get_ipv6_route", { route_id: host });
+          expect(command.mock.lastCall?.[0]).toContain(expected);
+        }
+        await run("read_routeros_table", {
+          menu,
+          fields: ["comment", "dst-address"],
+          filters: [{ field: "dst-address", value: host }],
+        });
+        expect(command.mock.lastCall?.[0]).toContain(expected);
+        expect(command.mock.lastCall?.[0]).toContain('"comment"');
+      }
+      if (major === 6) {
+        await run("read_routeros_table", { menu: "/ipv6/pool/used", fields: ["pool", "prefix"] });
+        expect(command.mock.lastCall?.[0]).toContain("/ipv6 pool used get number=$ref");
+      }
+    } finally {
+      version.major = 7;
+    }
+  },
+);
+
+test("static IPv6 route confirmation binds the original text and compares the canonical prefix", async () => {
+  const tool = "change_static_route",
+    args = { action: "set", route_id: "*A", dst_address: "2001:0DB8:0000::27/128", comment: "lab" };
+  const confirm_target = z
+    .string()
+    .parse(await run(tool, args))
+    .split("confirm_target: ")[1];
+  expect(confirm_target).toContain(args.dst_address);
+  command.mockResolvedValueOnce("changed").mockResolvedValueOnce("1");
+  expect(await run(tool, { ...args, confirm_target })).toContain("verified");
+  for (const [text] of command.mock.calls)
+    expect(text).toContain(".id=*A and static=yes and dst-address=2001:db8::27/128");
+});
+
 test("VPLS receipts distinguish row verification from the advertised local preference", async () => {
   const menu = "/routing/bgp/vpls";
   const properties = { "site-id": 1, "local-pref": 0 };

@@ -328,10 +328,20 @@ export type TunnelPath =
   `/interface ${"gre" | "ipip" | "eoip" | "gre6" | "ipipv6" | "eoipv6" | "6to4"}`;
 
 /** Older RouterOS compares the printed CIDR as text, including the host bits. */
-export function addressLiteral(value: string) {
-  if (!z.cidrv6().safeParse(value).success) return quoted(value);
+export function canonicalAddress(value: string) {
+  if (!value.includes(":")) return value;
+  if (z.ipv6().safeParse(value).success) return ipaddr.IPv6.parse(value).toRFC5952String();
+  if (!z.cidrv6().safeParse(value).success) return value;
   const [ip, bits] = ipaddr.IPv6.parseCIDR(value);
-  return quoted(`${ip.toRFC5952String()}/${bits}`);
+  return `${ip.toRFC5952String()}/${bits}`;
+}
+
+/** RouterOS 6 stores bare route destinations as full-width prefixes. RouterOS 7 can store both forms. */
+export function addressLiteral(value: string, legacyRoute = false) {
+  const address = canonicalAddress(value);
+  if (legacyRoute && z.ipv4().safeParse(value).success) return quoted(`${address}/32`);
+  if (legacyRoute && z.ipv6().safeParse(value).success) return quoted(`${address}/128`);
+  return quoted(address);
 }
 
 /** Never replay a name or MAC search inside a write. New matches could join between calls. */

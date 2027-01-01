@@ -715,7 +715,8 @@ function projectFields(menu: string, fields: string[], source: "item" | "values"
   const formatTime = durations.length
     ? `; :foreach duration in={${durations.map(quoted).join(";")}} do={ :if ([:typeof ($selected->$duration)]="time") do={ :set ($selected->$duration) [:tostr ($selected->$duration)] } }`
     : "";
-  return `:local selected [:toarray ""]; :foreach field in={${names}} do={ :if ([:typeof ($${source}->$field)]!="nil" && [:typeof ($${source}->$field)]!="nothing") do={ :set ($selected->$field) ($${source}->$field) } }${formatTime}`;
+  // RouterOS JSON drops /128 even though find distinguishes ip6-prefix from ip6.
+  return `:local selected [:toarray ""]; :foreach field in={${names}} do={ :if ([:typeof ($${source}->$field)]!="nil" && [:typeof ($${source}->$field)]!="nothing") do={ :set ($selected->$field) ($${source}->$field); :if ([:typeof ($selected->$field)]="ip6-prefix") do={ :set ($selected->$field) [:tostr ($selected->$field)] } } }${formatTime}`;
 }
 const settingsInput = {
   ...valueInput,
@@ -1425,10 +1426,14 @@ export const inventoryTools: ToolModule = [
           if (operator === "!=") return `!${sharedLeaseCondition}`;
         }
         const literal =
-          a.menu === "/ipv6/address" &&
-          field === "address" &&
-          (operator === "=" || operator === "!=")
-            ? addressLiteral(value)
+          (operator === "=" || operator === "!=") &&
+          ((a.menu === "/ipv6/address" && field === "address") ||
+            ((route || a.menu === "/routing/route") && field === "dst-address") ||
+            ((a.menu === "/ipv6/pool" ||
+              a.menu === "/ipv6/pool/used" ||
+              a.menu === "/ipv6/nd/prefix") &&
+              (field === "prefix" || field === "actual-prefix")))
+            ? addressLiteral(value, legacyRoute)
             : quoted(value);
         if ((session && field === "status") || operator === "contains")
           return `(${literal} in ${key})`;
@@ -1644,16 +1649,16 @@ export const inventoryTools: ToolModule = [
           ? `[:pick [${new Cmd(`${base} print as-value`).set("proplist", fields).raw("where .id=$ref").build()}] 0]`
           : `[${new Cmd(`${base} get`).raw("number=$ref").opt("values", a.values).build()}]`;
       const loadRow = `:local row ${rowGet}; :if ([:tostr ($row->".id")]!=[:tostr $ref]) do={ :error "Row ID changed" }`;
-      // On CHR 7.17.2 /routing route can find IDs but return no rows for .id in $page.
-      const retryRoutes =
-        a.menu === "/routing/route"
+      // CHR 7.17.2 can find IDs but return no rows for .id in $page.
+      const retryById =
+        a.menu === "/routing/route" || (a.menu === "/ipv6/pool/used" && isRouterOS7172(version))
           ? `; :if ([:len $rows]=0) do={ :foreach i,ref in=$page do={ ${loadRow}; :set ($rows->$i) $row } }`
           : "";
       const assign = a.get_all
         ? `:local ref [:pick $page 0]; ${loadRow}; :set ($rows->0) $row`
         : snapshotRows
           ? ":set rows $page"
-          : `:set rows [${read(fields)}]${retryRoutes}${reorder}`;
+          : `:set rows [${read(fields)}]${retryById}${reorder}`;
       const fetch = fallback
         ? `:do { ${assign} } on-error={ :set rows [${read(selected.filter((k) => k !== hardwareField).join(","))}]; :set reduced true }`
         : assign;
@@ -1693,6 +1698,7 @@ export const inventoryTools: ToolModule = [
         !!link ||
         route ||
         legacyNetwatch ||
+        a.menu === "/ipv6/pool/used" ||
         a.menu === "/caps-man/access-list" ||
         a.menu === "/interface/wireless/access-list" ||
         a.menu === "/user/active" ||

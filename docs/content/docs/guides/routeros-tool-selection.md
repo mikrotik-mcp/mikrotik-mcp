@@ -732,6 +732,12 @@ Use `configure_routeros_settings` with `menu` and `confirm_menu` both set to
 Keep these inputs separate from `properties` and `unset`. The router acknowledges
 the write. The tool does not read the credentials back or contact PayPal.
 
+## Match an exact route destination
+
+Use `exact_dst` on `list_routes` or `list_ipv6_routes`, or filter by `dst-address` in `read_routeros_table`. For [IPv4 routes](https://manual.mikrotik.com/docs/cli-reference/ip/route/) and [IPv6 routes](https://manual.mikrotik.com/docs/cli-reference/ipv6/route/), request `fields: ["dst-address", "comment"]` to distinguish entries without changing the default summary.
+
+RouterOS 7 can store `2001:db8::27` and `2001:db8::27/128` as separate destinations. Keep the suffix returned for the selected row. RouterOS 6 stores bare hosts as full-width prefixes, so exact lookups there add `/32` or `/128` when needed. Expanded IPv6 input also works for `get_ipv6_route` and exact filters. Regular expressions match the router's spelling.
+
 ## Reset a static route
 
 Read the current `.id`, `dst-address`, `routing-table` and forwarding settings with `read_routeros_table`. Use `change_static_route` for a targeted edit. If the listing returns a bare address, it checks that host with and without `/32` or `/128` on the same static row.
@@ -1079,6 +1085,8 @@ Use `print_mode` on `list_ip_pools`, `list_ipv6_pools` and their two allocation 
 For [IPv4 pools](https://manual.mikrotik.com/docs/cli-reference/ip/pool/), use `exact_name`, `exact_ranges`, `next_pool`, `used`, `available` or `total`. Use `include_used=true` with the default layout or detail with IDs. When chaining pools, supply the complete name or stable ID. A pool named `none` makes clearing ambiguous. Rename that pool before clearing the chain.
 
 For [IPv6 pools](https://manual.mikrotik.com/docs/cli-reference/ipv6/pool/), `exact_prefix` matches the configured block and `actual_prefix` matches the assigned block. Filter by `from_pool`, `prefix_length`, `dynamic` and `inactive` to check a child pool while its upstream prefix is pending. A saved parent name does not guarantee a delegation. Both allocation lists accept exact `pool_name` and `exact_info`. Use `exact_address` for IPv4 and `exact_prefix` for IPv6.
+
+For [IPv6 allocations](https://manual.mikrotik.com/docs/cli-reference/ipv6/pool/used/), inventory pages preserve `/128`. On 6.49.18 and 7.17.2 the first allocation can have ID `*0`. The reader checks the selected ID with `get` when a page cannot be read with `print`. Exact IPv6 prefix filters also accept expanded notation on pools, allocations and neighbor discovery prefixes.
 
 Use `list_ip_pool_used` with `pool_name` and `owner_filter` to select an IPv4 pool and service. For DHCP, `mac_filter` matches the MAC in `info`. For PPP, `info` may hold a username. Use `list_ipv6_pool_used` with `prefix_filter`, `owner_filter` and `info_filter` to identify a delegated prefix. Owner names are case-sensitive.
 

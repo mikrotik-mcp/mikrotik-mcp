@@ -11,6 +11,7 @@ import { ndPrintModes } from "../core/routeros-menus";
 import { numeric } from "../core/address-interval";
 import type { ToolContext } from "../core/context";
 import {
+  addressLiteral,
   getInterfaceAddress,
   removeInterfaceAddress,
   resolveAddressId,
@@ -559,7 +560,7 @@ export const ipv6NdTools: ToolModule = [
       if (a.six_to_four_interface)
         filters.push(referenceCondition("6to4-interface", a.six_to_four_interface));
       if (a.prefix_filter) filters.push(`prefix~${quoted(a.prefix_filter)}`);
-      if (a.exact_prefix) filters.push(`prefix=${quoted(a.exact_prefix)}`);
+      if (a.exact_prefix) filters.push(`prefix=${addressLiteral(a.exact_prefix)}`);
       pushFlag(filters, "dynamic", a.dynamic_only ? "yes" : a.dynamic);
       for (const field of ["disabled", "on_link", "autonomous", "dhcp6_pd_preferred"] as const)
         pushFlag(filters, field.replaceAll("_", "-"), a[field]);

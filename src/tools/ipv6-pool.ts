@@ -1,6 +1,6 @@
 /** IPv6 address/prefix pools — `/ipv6 pool`. */
 import { inspectArguments } from "./_checked-write";
-import { namedReferenceCondition, resolveSingleRowId } from "./_row-operation";
+import { addressLiteral, namedReferenceCondition, resolveSingleRowId } from "./_row-operation";
 import { bridgePrintInput, printInventory, nativeFlag } from "./_terse";
 import { printWithRowIds, isRouterOS6Or7172, routerOSVersion } from "../core/routeros-v6";
 import type { ToolContext } from "../core/context";
@@ -153,14 +153,14 @@ export const ipv6PoolTools: ToolModule = [
       if (a.prefix_filter) filters.push(`prefix~${quoted(a.prefix_filter)}`);
 
       if (a.exact_prefix && a.prefix_filter) return "Error: Choose exact_prefix or prefix_filter.";
-      if (a.exact_prefix) filters.push(`prefix=${quoted(a.exact_prefix)}`);
+      if (a.exact_prefix) filters.push(`prefix=${addressLiteral(a.exact_prefix)}`);
       const version = await routerOSVersion(ctx.device);
       if (
         (a.actual_prefix || a.from_pool || a.inactive !== undefined) &&
         isRouterOS6Or7172(version)
       )
         return "Error: This RouterOS version lacks actual_prefix, from_pool and inactive. Use exact_prefix for the configured prefix.";
-      if (a.actual_prefix) filters.push(`actual-prefix=${quoted(a.actual_prefix)}`);
+      if (a.actual_prefix) filters.push(`actual-prefix=${addressLiteral(a.actual_prefix)}`);
       if (a.from_pool) filters.push(`from-pool=${quoted(a.from_pool)}`);
       if (a.prefix_length !== undefined) filters.push(`prefix-length=${a.prefix_length}`);
       for (const key of ["dynamic", "inactive"] as const) {
@@ -254,7 +254,7 @@ export const ipv6PoolTools: ToolModule = [
       if (a.exact_info) filters.push(`info=${quoted(a.exact_info)}`);
       if (a.pool_name && a.pool_filter) return "Error: Choose pool_name or pool_filter.";
       if (a.exact_prefix && a.prefix_filter) return "Error: Choose exact_prefix or prefix_filter.";
-      if (a.exact_prefix) filters.push(`prefix=${quoted(a.exact_prefix)}`);
+      if (a.exact_prefix) filters.push(`prefix=${addressLiteral(a.exact_prefix)}`);
       if (a.pool_filter) filters.push(`pool~${quoted(a.pool_filter)}`);
 
       if (a.prefix_filter) filters.push(`prefix~${quoted(a.prefix_filter)}`);
