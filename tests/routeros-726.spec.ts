@@ -2878,6 +2878,55 @@ test("bridge reset validates unicast MACs and relay templates before sending com
   expect(command).not.toHaveBeenCalled();
 });
 
+test("bridge Option 82 changes dialect at 7.23 without rewriting relay templates", async () => {
+  const menu = "/interface/bridge",
+    key = "add-dhcp-option82";
+  for (const minor of [23, 26]) {
+    version.minor = minor;
+    for (const tool of ["create_bridge", "update_bridge"])
+      expect(await run(tool, { name: "lab", add_dhcp_option82: false })).toContain("before 7.23");
+    expect(
+      await run("reset_routeros_properties", { menu, id: "*A", properties: { [key]: true } }),
+    ).toContain("before 7.23");
+    expect(await run("read_routeros_table", { menu, id: "*A", value_name: key })).toContain(
+      "Error:",
+    );
+  }
+  expect(command).not.toHaveBeenCalled();
+  version.minor = 22;
+  expect(await run("update_bridge", { name: "lab", dhcp_agent_remote_id: "office" })).toContain(
+    "Before RouterOS 7.23",
+  );
+  expect(await run("update_bridge", { name: "lab", unset: ["dhcp-agent-circuit-id"] })).toContain(
+    "Before RouterOS 7.23",
+  );
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("found\nv=false\nv=true")
+    .mockResolvedValueOnce("name=lab");
+  expect(
+    await run("update_bridge", { name: "lab", dhcp_snooping: true, add_dhcp_option82: false }),
+  ).toContain("successfully");
+  expect(command.mock.calls[0]?.[0]).toContain("add-dhcp-option82=no");
+  command.mockResolvedValueOnce("value=true");
+  const row = JSON.parse(
+    z.string().parse(await run("read_routeros_table", { menu, id: "*A", value_name: key })),
+  );
+  expect(row.values).toHaveProperty(key);
+  expect(command.mock.lastCall?.[0]).toContain("value-name=add-dhcp-option82");
+});
+
+test.each([
+  ["/interface/bridge", "add-dhcp-option82=yes", "add-dhcp-option82=yes"],
+  ["/interface/bridge", "dhcp-snooping=false", "dhcp-snooping=no"],
+  ["/interface/bridge/port", "bpdu-guard!=true", "bpdu-guard!=yes"],
+])("bridge filter %s %s uses native booleans", async (menu, where, expected) => {
+  Object.assign(version, { minor: 17, patch: 2 });
+  await run("read_routeros_table", { menu, where, count_only: true });
+  expect(command.mock.lastCall?.[0]).toContain(`where ${expected}`);
+});
+
 test("bridge defaults apply only on creation and reset", async () => {
   for (const fields of [{ protocol_mode: "mstp" }, { forward_reserved_addresses: true }]) {
     expect(await run("create_bridge", { name: "lab", ...fields })).toContain("requires");

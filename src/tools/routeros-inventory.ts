@@ -6,6 +6,7 @@ import { dhcpAssignmentCondition } from "./_dhcp-options";
 import {
   routerOSVersion,
   x86Health,
+  legacyBridgeOption82,
   legacyBridgeInterval,
   netwatchEarlyFields,
   netwatchV6Fields,
@@ -100,6 +101,7 @@ import {
   tableOrder,
   settingsGetFields,
 } from "../core/routeros-menus";
+import { resetFields } from "../core/routeros-config-fields";
 export { inventoryFields };
 
 type Menu = keyof typeof tableQueryFields;
@@ -1061,7 +1063,9 @@ export const inventoryTools: ToolModule = [
       if (unsupported)
         return `Error: RouterOS ${version?.major === 6 ? "6" : isRouterOS7172(version) ? "7.17.2" : "before 7.26"} lacks ${unsupported} on ${a.menu}.`;
       const legacyVpn = vpn && legacyBgpVpn(version);
+      const option82 = a.menu === "/interface/bridge" && legacyBridgeOption82(version);
       const supported = (field: string) =>
+        (!option82 || (field !== "dhcp-agent-circuit-id" && field !== "dhcp-agent-remote-id")) &&
         (!vpn || field !== (legacyVpn ? "instance" : "import.router-id")) &&
         (!vteps || field !== "port" || legacyVteps(version)) &&
         (!older || !newer?.includes(field)) &&
@@ -1069,6 +1073,7 @@ export const inventoryTools: ToolModule = [
       const available = (nativeContainer ?? legacyColumns ?? tableQueryFields[a.menu])
         .split(",")
         .filter(supported);
+      if (option82) available.push("add-dhcp-option82");
       if (
         older &&
         newer &&
@@ -1436,6 +1441,8 @@ export const inventoryTools: ToolModule = [
           if (
             // Neighbor discovery reports a list of running services.
             (a.menu === "/interface/list" && key === "builtin") ||
+            ((a.menu === "/interface/bridge" || a.menu === "/interface/bridge/port") &&
+              resetFields[a.menu]?.switches?.split(" ").includes(key)) ||
             (commonFlags.has(key) && !(key === "running" && a.menu === "/ip/neighbor")) ||
             ((route || a.menu === "/routing/route") && routeFlags.has(key)) ||
             ((a.menu === "/interface/ethernet" || a.menu === "/interface/ethernet/poe") &&

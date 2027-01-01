@@ -8,6 +8,7 @@
  */
 import {
   routerOSVersion,
+  legacyBridgeOption82,
   legacyBridgeInterval,
   bridgePortCostHint,
   bridgePortCostError,
@@ -268,6 +269,11 @@ export async function verifyBridgeSettings(
 }
 
 const bridgeOptions = cliOptions({
+  "add-dhcp-option82": z
+    .boolean()
+    .describe(
+      "Before RouterOS 7.23, insert DHCP Option 82 with DHCP snooping enabled. On 7.23+ use dhcp_agent_circuit_id and dhcp_agent_remote_id.",
+    ),
   ...bridgeLimits,
   "hello-time": z
     .string()
@@ -279,11 +285,34 @@ const bridgeOptions = cliOptions({
   ...bridgeTimers,
 });
 
+/** Never translate a legacy opt-in into replacement templates on an upgraded bridge. */
+export async function bridgeOption82Error(
+  ctx: ToolContext,
+  input: Record<string, unknown>,
+  unset: string[] = [],
+) {
+  const flag = input.add_dhcp_option82 ?? input["add-dhcp-option82"];
+  const templates = ["dhcp-agent-circuit-id", "dhcp-agent-remote-id"].some(
+    (key) =>
+      input[key] !== undefined ||
+      input[key.replaceAll("-", "_")] !== undefined ||
+      unset.some((k) => k.replace(/^!/, "").replaceAll("_", "-") === key),
+  );
+  if (flag === undefined && !templates) return;
+  const legacy = legacyBridgeOption82(await routerOSVersion(ctx.device));
+  if (flag !== undefined && !legacy)
+    return "Error: add-dhcp-option82 requires a confirmed RouterOS release before 7.23. On 7.23+ use dhcp-agent-circuit-id and dhcp-agent-remote-id.";
+  if (templates && legacy)
+    return "Error: Before RouterOS 7.23 use add-dhcp-option82 instead of relay ID templates.";
+}
+
 async function bridgeInputs(
   ctx: ToolContext,
   builder: Cmd,
-  input: Record<string, unknown> & { mlag_peer_port?: string },
+  input: Record<string, unknown> & { mlag_peer_port?: string; unset?: string[] },
 ) {
+  const problem = await bridgeOption82Error(ctx, input, input.unset);
+  if (problem) return problem;
   const interval = input.last_member_query_interval;
   if (interval !== undefined && input.last_member_interval !== undefined)
     return "Error: Supply last_member_query_interval or its legacy alias, not both.";

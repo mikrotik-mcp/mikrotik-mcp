@@ -21,6 +21,11 @@ export async function x86Health(device?: string) {
   }
 }
 
+/** RouterOS 7.23 replaced the single Option 82 flag with relay ID templates. */
+export function legacyBridgeOption82(version: Awaited<ReturnType<typeof routerOSVersion>>) {
+  return !!version && (version.major < 7 || (version.major === 7 && version.minor < 23));
+}
+
 export function legacyBridgeInterval(version: Awaited<ReturnType<typeof routerOSVersion>>) {
   return !!version && (version.major < 7 || (version.major === 7 && version.minor < 25));
 }

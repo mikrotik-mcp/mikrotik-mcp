@@ -468,8 +468,12 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
       ];
     if (tool.name === "add_script") delete args.owner; // Use the ordinary create path without a preflight lookup.
     if (tool.name === "update_script") delete args.expected_owner; // Guarded owner changes exclude other edits.
-    if (tool.name === "create_bridge" || tool.name === "update_bridge")
+    if (tool.name === "create_bridge" || tool.name === "update_bridge") {
       delete args.last_member_interval;
+      // The fixture uses 7.17.2, before custom Option 82 templates.
+      delete args.dhcp_agent_circuit_id;
+      delete args.dhcp_agent_remote_id;
+    }
     if (tool.name === "create_vrrp_interface" || tool.name === "update_vrrp_interface")
       delete args.group_master;
     if (tool.name === "add_switch_rule" || tool.name === "update_switch_rule")

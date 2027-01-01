@@ -21601,6 +21601,10 @@
             "type": "string",
             "pattern": "^\\*[0-9a-fA-F]+$"
           },
+          "add_dhcp_option82": {
+            "type": "boolean",
+            "description": "Before RouterOS 7.23, insert DHCP Option 82 with DHCP snooping enabled. On 7.23+ use dhcp_agent_circuit_id and dhcp_agent_remote_id."
+          },
           "mtu": {
             "anyOf": [
               {
@@ -21988,6 +21992,10 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "add_dhcp_option82": {
+            "type": "boolean",
+            "description": "Before RouterOS 7.23, insert DHCP Option 82 with DHCP snooping enabled. On 7.23+ use dhcp_agent_circuit_id and dhcp_agent_remote_id."
+          },
           "mtu": {
             "anyOf": [
               {

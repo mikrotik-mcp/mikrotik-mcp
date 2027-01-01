@@ -2374,6 +2374,7 @@ export const containerFields7172: Readonly<Record<string, string>> = {
 /** Discover both layouts offline. The device version selects the permitted columns at execution. */
 export function lookupColumns(menu: string, fields: string) {
   const keys = fields.split(",");
+  if (menu === "/interface/bridge") keys.push("add-dhcp-option82");
   const previous =
     menu === "/routing/stats/memory" ? legacyMemoryFields : containerFields7172[menu];
   return previous ? [...new Set([...keys, ...previous.split(",")])] : keys;

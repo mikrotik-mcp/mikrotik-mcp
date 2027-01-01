@@ -244,6 +244,7 @@ import {
 } from "../core/routeros-menus";
 import { clockDate, clockTime, clockZone, clockDateError, clockMatches } from "./_clock";
 import {
+  bridgeOption82Error,
   bridgeModeError,
   bridgeTimers,
   bridgeLimits,
@@ -6980,6 +6981,10 @@ export const routerConfigTools: ToolModule = [
         const address = properties["local-address"] ?? properties.group;
         if (typeof address === "string" && z.ipv6().safeParse(address).success)
           properties["vteps-ip-version"] = "ipv6";
+      }
+      if (menu === "/interface/bridge") {
+        const issue = await bridgeOption82Error(ctx, properties);
+        if (issue) return issue;
       }
       if (menu === "/interface/bridge" && properties["last-member-query-interval"] !== undefined) {
         if (properties["last-member-interval"] !== undefined)
