@@ -2,6 +2,9 @@ import {
   upsMenu,
   netIdMenu,
   joinEuiMenu,
+  loraChannels,
+  loraRadios,
+  prepareLoraWrite,
   upsRuntime,
   upsOffline,
   upsCommentError,
@@ -7736,6 +7739,11 @@ export const routerConfigTools: ToolModule = [
           ? vplsPreferenceNote
           : "";
       const warning =
+        (menu === loraChannels
+          ? "Use a custom channel plan. Specify datarate only on FSK and spread-factor only on LoRa. Omitted settings can return to defaults."
+          : menu === loraRadios
+            ? "Use Hz for center and transmit limits. Reset can change omitted limits and all relative channel frequencies."
+            : undefined) ??
         definition?.warning ??
         poolReset?.warning ??
         multicastReset?.warning ??
@@ -8696,7 +8704,12 @@ export const routerConfigTools: ToolModule = [
       const boot =
         menu === routerBootMenu ? await routerBootResetState(ctx, properties, args) : undefined;
       if (typeof boot === "string") return boot;
-      const before = boot?.state ?? (await snapshot());
+      const lora =
+        id && (menu === loraChannels || menu === loraRadios)
+          ? await prepareLoraWrite(ctx, menu, id, cmd, properties, true)
+          : undefined;
+      if (typeof lora === "string") return lora;
+      const before = lora?.state ?? boot?.state ?? (await snapshot());
       if (!before && deviceRow(menu))
         return `Error: Cannot verify reset eligibility. ${deviceResets[menu].warning}`;
       if (!before && menu === databaseMenu)
@@ -8784,6 +8797,7 @@ export const routerConfigTools: ToolModule = [
         (id && deviceRow(menu) ? resetDeviceRow(menu, id, cmd) : undefined) ??
         (id && dhcpAllocationRules[menu] ? allocationCommand(menu, id, cmd) : undefined) ??
         (menu === databaseMenu ? guardManagerDatabase(before, cmd.build()) : undefined) ??
+        lora?.command ??
         circuit?.command ??
         route?.command ??
         account?.preview ??
@@ -8847,6 +8861,7 @@ export const routerConfigTools: ToolModule = [
             ? disabledCmr(path, cmd.set("local-id", cmr_identity_secret).build())
             : (guarded?.command ?? command));
         const reply = await executeMikrotikCommand(actual, ctx);
+        if (lora) return lora.verify(reply);
         if (guarded) {
           const after = reply.trim() ? undefined : await guarded.snapshot();
           if (cmrRow)
@@ -10053,6 +10068,11 @@ export const routerConfigTools: ToolModule = [
           ? undefined
           : await applyFields(ctx, menu, cmd, spec, changes, unset, id);
       if (problem) return problem;
+      if (menu === loraChannels || menu === loraRadios) {
+        const lora = await prepareLoraWrite(ctx, menu, id, cmd, changes);
+        if (typeof lora === "string") return lora;
+        return lora.verify(await executeMikrotikCommand(lora.command, ctx));
+      }
       if (menu === serialConsole) {
         const issue = await consolePairError(ctx, changes, id);
         if (issue) return issue;

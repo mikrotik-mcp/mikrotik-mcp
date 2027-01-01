@@ -17224,6 +17224,13 @@ test.each([
     expect(command).not.toHaveBeenCalled();
     const radioLink =
       menu === "/interface/wireless/wds" || menu === "/interface/wireless/nstreme-dual";
+    if (menu === "/iot/lora/channels") {
+      const row = { ".id": "*A", name: "gateway", type: "MSF" };
+      command
+        .mockResolvedValueOnce(JSON.stringify(row))
+        .mockResolvedValueOnce("")
+        .mockResolvedValueOnce(JSON.stringify({ ...row, [key]: Number(valid) }));
+    }
     if (radioLink) command.mockResolvedValueOnce("found\nv=1500\nv=1500");
     if (
       menu === "/interface/bridge/port" ||

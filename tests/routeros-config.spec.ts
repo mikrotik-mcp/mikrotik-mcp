@@ -63,6 +63,8 @@ const wirelessReadback = [
   "/interface/wireless/nstreme-dual",
   "/interface/wireless/channels",
 ];
+const loraChannel = "/iot/lora/channels";
+const loraRadio = "/iot/lora/radios";
 const iotReadback = ["/system/ups", "/iot/lora/joineui", "/iot/lora/netid"];
 const bgpRows = [
   "/interface/vpls",
@@ -498,6 +500,30 @@ test("every supported table edit binds exactly one present row and one selected 
     if (spec.values?.split(" ").includes("comment"))
       expect(cliToolForQuery(`${menu}/comment`)).toBe("edit_routeros_item");
     if (spec.unset) expect(cliToolForQuery(`${menu}/unset`)).toBe("edit_routeros_item");
+    if (menu === loraChannel || menu === loraRadio) {
+      const row = {
+        ".id": "*A",
+        type: menu === loraChannel ? "FSK" : "SX1257",
+        name: "gateway",
+        disabled: true,
+      };
+      command
+        .mockResolvedValueOnce(JSON.stringify(row))
+        .mockResolvedValueOnce("")
+        .mockResolvedValueOnce(JSON.stringify({ ...row, ...properties }));
+      expect(
+        await run("edit_routeros_item", {
+          menu,
+          id: "*A",
+          confirm_target: `${menu} *A`,
+          properties,
+        }),
+      ).toContain("verified");
+      expect(command.mock.calls[1]?.[0]).toContain(
+        `${menu.replace("/lora/", " lora ")} set numbers=*A ${expected}`,
+      );
+      continue;
+    }
     if (menu === "/user-manager/payment") {
       command.mockResolvedValueOnce("true");
       expect(
@@ -2514,6 +2540,93 @@ test("numeric versions work as strings or numbers and dotted names use the right
   expect(command.mock.calls.at(-2)?.[0]).toContain("channel.band=6ghz-be");
 });
 const resetTool = "reset_routeros_properties";
+
+test.each([
+  [
+    loraChannel,
+    "LoRa",
+    {
+      radio: "radio0",
+      bandwidth: "125_kHz",
+      "spread-factor": "SF7",
+      "freq-off": -400000,
+      disabled: true,
+    },
+  ],
+  [loraChannel, "FSK", { datarate: "50k", disabled: false }],
+  [
+    loraRadio,
+    "SX1257",
+    { "center-freq": "868M", "tx-freq-min": "863M", "tx-freq-max": "870M", disabled: true },
+  ],
+] as const)(
+  "LoRa reset checks %s by ID and verifies %s values on the same gateway",
+  async (menu, type, properties) => {
+    const request = { menu, id: "*A", properties };
+    const row = { ".id": "*A", name: "gateway", type, disabled: true };
+    let saved: Record<string, unknown> = row;
+    let updated: Record<string, unknown> = {
+      ...row,
+      ...properties,
+      ...(type === "FSK"
+        ? { datarate: 50000 }
+        : type === "SX1257"
+          ? { "center-freq": 868000000, "tx-freq-min": 863000000, "tx-freq-max": 870000000 }
+          : {}),
+    };
+    command.mockImplementation(async (text) => {
+      if (text.includes("/console inspect"))
+        return [
+          "self reset cmd",
+          "child numbers arg",
+          ...Object.keys(properties).map((k) => `child ${k} arg`),
+        ].join("\n");
+      if (text.includes(" reset numbers=")) {
+        saved = updated;
+        return "";
+      }
+      if (text.includes(" get number=*A")) return JSON.stringify(saved);
+      throw new Error("Unexpected command");
+    });
+    const plan = JSON.parse(z.string().parse(await run(resetTool, request)));
+    expect(plan.command).toContain(`${menu.replace("/lora/", " lora ")} reset numbers=*A`);
+    expect(plan.command.includes("channel-plan=custom")).toBe(menu === loraChannel);
+    for (const [k, v] of Object.entries(properties))
+      expect(plan.command).toContain(`${k}=${v === true ? "yes" : v === false ? "no" : String(v)}`);
+    const apply = { ...request, confirm_target: plan.confirm_target };
+    saved = { ...row, name: "changed" };
+    expect(await run(resetTool, apply)).toContain("Preview again");
+    expect(command.mock.calls.some(([s]) => s.includes(" reset numbers="))).toBe(false);
+    saved = row;
+    expect(await run(resetTool, apply)).toContain("reset verified");
+    saved = row;
+    updated = { ...updated, [Object.keys(properties)[0]!]: undefined };
+    expect(await run(resetTool, apply)).toContain("unconfirmed");
+  },
+);
+
+test("LoRa edits require the correct modulation and compare the other radio limit on partial changes", async () => {
+  const edit = (menu: string, properties: Record<string, unknown>) =>
+    run("edit_routeros_item", { menu, id: "*A", confirm_target: `${menu} *A`, properties });
+  const row = { ".id": "*A", name: "gateway", type: "MSF" };
+  command.mockResolvedValueOnce("");
+  expect(await edit(loraChannel, { radio: "radio1" })).toContain("channel-plan=custom");
+  command.mockResolvedValueOnce(JSON.stringify(row));
+  expect(await edit(loraChannel, { "spread-factor": "SF7" })).toContain("LoRa channel");
+  command.mockResolvedValueOnce(JSON.stringify({ ...row, type: "LoRa" }));
+  expect(await edit(loraChannel, { datarate: 50000 })).toContain("FSK");
+  const radio = { ...row, type: "SX1257", "tx-freq-max": 870000000 };
+  command.mockResolvedValueOnce(JSON.stringify(radio));
+  expect(await edit(loraRadio, { "tx-freq-min": "871M" })).toContain("must not exceed");
+  expect(command.mock.calls.every(([s]) => !s.includes(" set numbers="))).toBe(true);
+  command.mockResolvedValueOnce(JSON.stringify(radio)).mockResolvedValueOnce("skipped");
+  expect(await edit(loraRadio, { "tx-freq-min": "863M" })).toContain("unconfirmed");
+  command
+    .mockResolvedValueOnce(JSON.stringify(radio))
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce(JSON.stringify({ ...radio, "tx-freq-min": 863000000 }));
+  expect(await edit(loraRadio, { "tx-freq-min": "863M" })).toContain("verified");
+});
 
 const proxyRule = {
   "src-address": "192.0.2.0/24",

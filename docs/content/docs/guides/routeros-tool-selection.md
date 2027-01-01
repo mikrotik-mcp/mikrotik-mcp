@@ -2190,6 +2190,15 @@ Use `reset_routeros_properties` with a stable row ID, review the preview and ret
 - For a persistent managed tag, stop scanners and repeat `persist=true`, name, address and address type. If the tag has a stored key, provide a replacement separately as `mtik_key`. Check the key against the tag before restarting the scanner.
 - For a disabled [LoRa gateway](https://manual.mikrotik.com/docs/internet-of-things/lora/general-properties/), repeat its name, gateway ID, network, servers, channel plan, antenna, antenna gain and `lbt-enabled` setting. Specify `disabled=true` and `spoof-gps` explicitly. With listen-before-talk enabled, `listen-time` uses microseconds and `rssi-threshold` uses dBm. Review regional settings and forwarding before enabling.
 
+### LoRa channel and radio settings
+
+Select the row by `.id` with `read_routeros_table`. The read-only `name` identifies the gateway, so several rows can share it. Use `edit_routeros_item` for a partial change. For `reset_routeros_properties`, check the preview and repeat every setting you need to retain. The tool checks the row again before writing and compares the requested fields with the saved values.
+
+- On [channels](https://manual.mikrotik.com/docs/cli-reference/iot/lora/channels/), the gateway must already use `channel-plan=custom`. Use `spread-factor` only for `LoRa`, `datarate` in bits per second only for `FSK`, and neither for `MSF`. The signed `freq-off` is in Hz from −400000 to 400000. The read-only `freq` is in MHz.
+- On [radios](https://manual.mikrotik.com/docs/cli-reference/iot/lora/radios/), supply `center-freq`, `tx-freq-min` and `tx-freq-max` in Hz. A partial edit checks the opposite transmit limit on the same row. The minimum cannot exceed the maximum. Changing the center frequency shifts channels that use that radio.
+
+CHR 7.26rc4 with the IoT package exposes both menus but has no physical LoRa rows. The command syntax was checked on CHR. The saved-value tests use simulated rows. Check the gateway's channel plan and local frequency limits before enabling a radio.
+
 ## Managed Bluetooth tags
 
 Use `read_routeros_table` on `/iot/bluetooth/peripheral-devices` with `fields` set to `["address","address-type","persist"]`. A non-persistent entry can disappear after a minute without advertisements. Check the address against your own tag.
