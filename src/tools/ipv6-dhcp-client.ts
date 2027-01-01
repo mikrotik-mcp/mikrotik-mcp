@@ -1,4 +1,5 @@
 /** DHCPv6 client — `/ipv6 dhcp-client`. */
+import { dhcpOptionHint } from "./_dhcp-options";
 import { addDhcpService, changeDhcpService, getDhcpService } from "./_dhcp-service";
 import { z } from "zod";
 import { printDhcpService, dhcpClientInput } from "./_terse";
@@ -61,7 +62,10 @@ export const ipv6DhcpClientTools: ToolModule = [
       default_route_distance: routeDistance().optional(),
       use_peer_dns: z.boolean().optional(),
       rapid_commit: z.boolean().optional(),
-      dhcp_options: z.string().optional().describe("Comma-separated custom DHCP option names"),
+      dhcp_options: z
+        .string()
+        .optional()
+        .describe(`Comma-separated DHCPv6 client options. ${dhcpOptionHint}`),
       use_interface_duid: z
         .boolean()
         .optional()
@@ -92,7 +96,6 @@ export const ipv6DhcpClientTools: ToolModule = [
         .opt("default-route-distance", a.default_route_distance)
         .bool("use-peer-dns", a.use_peer_dns)
         .bool("rapid-commit", a.rapid_commit)
-        .opt("dhcp-options", a.dhcp_options)
         .bool("accept-prefix-without-address", a.accept_prefix_without_address)
         .bool("use-interface-duid", a.use_interface_duid)
         .opt("custom-duid", a.custom_duid)

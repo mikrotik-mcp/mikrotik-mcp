@@ -1,3 +1,10 @@
+import {
+  dhcpAssignment,
+  dhcpOptionHint,
+  dhcpSetHint,
+  resolveDhcpAssignment,
+  dhcpAssignmentCondition,
+} from "./_dhcp-options";
 import { checkNdProperties } from "./ipv6-nd";
 import { inactivitySettings, resetGroupPolicy } from "./users";
 import { inactiveManagerPath, guardManagerDatabase, managerDirectory } from "./user-manager";
@@ -558,6 +565,7 @@ function preview(menu: string, spec: FieldList, creating = false) {
     menu,
     ...fieldsOf(spec, creating),
     ...(dhcpCodeFields[menu] && { code: dhcpCodeFields[menu].code.description }),
+    ...(dhcpAssignment(menu, "options") && { options: dhcpOptionHint }),
     ...(menu === "/ip/dhcp-server/matcher" && {
       matcher:
         "Use exact or substring, text or 0x followed by whole bytes, and exact reference names or stable IDs.",
@@ -2839,6 +2847,11 @@ async function verifyDhcpReset(
   const check = new Cmd(`${path} print count-only where`).set(".id", id);
   for (const [key, value] of Object.entries(values)) {
     if (key === dhcpHooks[path]) continue;
+    const assignment = dhcpAssignmentCondition(path.replaceAll(" ", "/"), key, String(value), "=");
+    if (assignment) {
+      check.raw("and").raw(assignment);
+      continue;
+    }
     if (key === "interface") {
       check.raw("and").raw(interfaceCondition(String(value)));
       continue;
@@ -4564,6 +4577,15 @@ async function applyFields(
       if (typeof scalar === "boolean") return `Error: Expected a string or number for ${key}.`;
       if (choices && !choices.includes(String(scalar)))
         return `Error: Expected ${choices.join(" or ")} for ${key}.`;
+      const sources = dhcpAssignment(menu, key);
+      if (sources) {
+        const resolved = await resolveDhcpAssignment(ctx, sources, key, scalar);
+        if (!resolved)
+          return `Error: Cannot resolve ${key}. ${key === "dhcp-option-set" ? dhcpSetHint : dhcpOptionHint}`;
+        cmd.set(key, resolved.ids);
+        changes[key] = resolved.names;
+        continue;
+      }
       if (key === "code" && dhcpCodeFields[menu]) {
         cmd.set(key, dhcpCodeNumber(scalar));
         continue;
@@ -8800,7 +8822,7 @@ export const routerConfigTools: ToolModule = [
       }
       const problem = await applyFields(ctx, menu, cmd, spec, changes);
       if (problem) return problem;
-      if (dhcpCodeFields[menu] && !changes["copy-from"]) {
+      if ((dhcpCodeFields[menu] || dhcpAssignment(menu, "options")) && !changes["copy-from"]) {
         for (const field of requiredOnCreate[menu]?.split(" ") ?? []) {
           if (changes[field] === undefined) return `Error: Supply ${field} for ${menu}.`;
         }
@@ -10714,7 +10736,11 @@ export const routerConfigTools: ToolModule = [
                                                         netinstallHint ??
                                                         shareHint ??
                                                         bgpHint?.description ??
-                                                        validator?.description),
+                                                        (dhcpAssignment(a.menu, name)
+                                                          ? name === "dhcp-option-set"
+                                                            ? dhcpSetHint
+                                                            : dhcpOptionHint
+                                                          : validator?.description)),
             fixed_arguments: variableReset
               ? { request: { action: "variable", reset: true } }
               : directReset

@@ -1,3 +1,4 @@
+import { addDhcpAssignments } from "./_dhcp-options";
 import type { ToolContext } from "../core/context";
 import {
   Cmd,
@@ -112,6 +113,8 @@ export async function addDhcpService(
   const error =
     (await dhcpInputError(menu, ctx, input)) ?? (await interfaceNameError(ctx, input.interface));
   if (error) return error;
+  const assignment = await addDhcpAssignments(ctx, cmd, menu, input);
+  if (assignment) return assignment;
   if (input.copy_from) {
     if (menu !== "/ip dhcp-relay" && menu !== "/ipv6 dhcp-relay")
       return copyDhcpRow(menu, cmd, ctx, input, script);

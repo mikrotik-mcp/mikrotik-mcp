@@ -79,6 +79,7 @@
       }
     },
     "dhcp_option": {
+      "description": "Use complete option names or stable IDs in order. An empty list clears the assignment.",
       "type": "array",
       "items": {
         "type": "string",
@@ -86,8 +87,9 @@
       }
     },
     "dhcp_option_set": {
-      "description": "Named option set (`/ip dhcp-server option sets`) to append",
-      "type": "string"
+      "description": "Use one exact option set name or stable ID. Use none to clear unless a set has that name.",
+      "type": "string",
+      "minLength": 1
     },
     "cmr_none": {
       "type": "boolean"

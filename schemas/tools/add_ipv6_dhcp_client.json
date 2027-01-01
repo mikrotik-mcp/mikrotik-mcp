@@ -98,7 +98,7 @@
       "type": "boolean"
     },
     "dhcp_options": {
-      "description": "Comma-separated custom DHCP option names",
+      "description": "Comma-separated DHCPv6 client options. Use complete option names or stable IDs in order. An empty list clears the assignment.",
       "type": "string"
     },
     "use_interface_duid": {

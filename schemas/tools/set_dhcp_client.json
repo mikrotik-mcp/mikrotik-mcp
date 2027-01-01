@@ -65,7 +65,7 @@
       "type": "boolean"
     },
     "dhcp_options": {
-      "description": "Comma-separated DHCP options to send, e.g. 'hostname,clientid'",
+      "description": "Comma-separated options to send, e.g. 'hostname,clientid'. Use complete option names or stable IDs in order. An empty list clears the assignment.",
       "type": "string"
     },
     "client_id": {

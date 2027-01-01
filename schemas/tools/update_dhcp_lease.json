@@ -12,8 +12,8 @@
       "minLength": 1
     },
     "dhcp_option": {
-      "type": "string",
-      "minLength": 1
+      "description": "Comma-separated options. Use complete option names or stable IDs in order. An empty list clears the assignment.",
+      "type": "string"
     },
     "insert_queue_before": {
       "type": "string",
@@ -53,6 +53,7 @@
       "minLength": 1
     },
     "dhcp_option_set": {
+      "description": "Use one exact option set name or stable ID. Use none to clear unless a set has that name.",
       "type": "string",
       "minLength": 1
     },

@@ -1,4 +1,5 @@
 /** DHCPv6 server, bindings and options — `/ipv6 dhcp-server`. */
+import { addDhcpAssignments, dhcpOptionHint } from "./_dhcp-options";
 import { addDhcpService, changeDhcpService, getDhcpService } from "./_dhcp-service";
 import { z } from "zod";
 import { addVerifiedRow, addSelectors, addWithDetails } from "./_create-rule";
@@ -38,7 +39,7 @@ export const ipv6DhcpServerTools: ToolModule = [
       "    lease_time: RouterOS duration string e.g. '1d', '12h', '30m'.\n" +
       "    rapid_commit: enable 2-message (Solicit/Reply) exchange.\n" +
       "    preference: server preference (0-255) used in multi-server deployments.\n" +
-      "    dhcp_option: list of custom DHCPv6 option names defined via add_ipv6_dhcp_option.",
+      "    dhcp_option: ordered list of DHCPv6 options or option sets. Use stable IDs for shared names.",
     inputSchema: {
       copy_from: addSelectors.copy_from,
       prefix_pool: z.string().trim().min(1).optional(),
@@ -81,7 +82,10 @@ export const ipv6DhcpServerTools: ToolModule = [
         .string()
         .optional()
         .describe("Parent queue for dynamically created simple queues"),
-      dhcp_option: z.array(z.string()).optional().describe("Custom DHCPv6 option names"),
+      dhcp_option: z
+        .array(z.string().trim().min(1))
+        .optional()
+        .describe(`DHCPv6 options or option sets. ${dhcpOptionHint}`),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
@@ -114,7 +118,6 @@ export const ipv6DhcpServerTools: ToolModule = [
         .opt("use-radius", typeof a.use_radius === "boolean" ? yesno(a.use_radius) : a.use_radius)
         .bool("allow-dual-stack-queue", a.allow_dual_stack_queue)
         .opt("parent-queue", a.parent_queue)
-        .opt("dhcp-option", a.dhcp_option?.length ? a.dhcp_option.join(",") : undefined)
         .opt("prefix-pool", input.prefix_pool)
         .bool("use-reconfigure", a.use_reconfigure)
         .opt("address-lists", a.address_lists)
@@ -194,7 +197,10 @@ export const ipv6DhcpServerTools: ToolModule = [
     inputSchema: {
       copy_from: addSelectors.copy_from,
       address_lists: z.string().trim().min(1).optional(),
-      dhcp_option: z.string().trim().min(1).optional(),
+      dhcp_option: z
+        .string()
+        .optional()
+        .describe(`Comma-separated DHCPv6 options or sets. ${dhcpOptionHint}`),
       insert_queue_before: z.string().trim().min(1).optional(),
       parent_queue: z.string().trim().min(1).optional(),
       queue_type: z.string().trim().min(1).optional(),
@@ -239,7 +245,6 @@ export const ipv6DhcpServerTools: ToolModule = [
         .opt("iaid", a.iaid)
         .opt("server", a.server)
         .opt("address-lists", a.address_lists)
-        .opt("dhcp-option", a.dhcp_option)
         .opt("insert-queue-before", a.insert_queue_before)
         .opt("parent-queue", a.parent_queue)
         .opt("queue-type", a.queue_type)
@@ -260,6 +265,8 @@ export const ipv6DhcpServerTools: ToolModule = [
         ))
       )
         return "Error: Binding source unavailable.";
+      const assignment = await addDhcpAssignments(ctx, cmd, "/ipv6 dhcp-server binding", a);
+      if (assignment) return assignment;
       return addWithDetails("/ipv6 dhcp-server binding", cmd, "DHCPv6 binding", ctx);
     },
   }),

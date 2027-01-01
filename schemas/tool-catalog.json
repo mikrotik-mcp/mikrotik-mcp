@@ -35965,6 +35965,7 @@
             "minLength": 1
           },
           "dhcp_option_set": {
+            "description": "Use one exact option set name or stable ID. Use none to clear unless a set has that name.",
             "type": "string",
             "minLength": 1
           },
@@ -36287,6 +36288,7 @@
             }
           },
           "dhcp_option": {
+            "description": "Use complete option names or stable IDs in order. An empty list clears the assignment.",
             "type": "array",
             "items": {
               "type": "string",
@@ -36294,8 +36296,9 @@
             }
           },
           "dhcp_option_set": {
-            "description": "Named option set (`/ip dhcp-server option sets`) to append",
-            "type": "string"
+            "description": "Use one exact option set name or stable ID. Use none to clear unless a set has that name.",
+            "type": "string",
+            "minLength": 1
           },
           "cmr_none": {
             "type": "boolean"
@@ -36634,8 +36637,8 @@
             "minLength": 1
           },
           "dhcp_option": {
-            "type": "string",
-            "minLength": 1
+            "description": "Comma-separated options. Use complete option names or stable IDs in order. An empty list clears the assignment.",
+            "type": "string"
           },
           "insert_queue_before": {
             "type": "string",
@@ -36675,6 +36678,7 @@
             "minLength": 1
           },
           "dhcp_option_set": {
+            "description": "Use one exact option set name or stable ID. Use none to clear unless a set has that name.",
             "type": "string",
             "minLength": 1
           },
@@ -36924,7 +36928,7 @@
             "type": "boolean"
           },
           "dhcp_options": {
-            "description": "Comma-separated DHCP options to send, e.g. 'hostname,clientid'",
+            "description": "Comma-separated options to send, e.g. 'hostname,clientid'. Use complete option names or stable IDs in order. An empty list clears the assignment.",
             "type": "string"
           },
           "client_id": {
@@ -37025,7 +37029,7 @@
             "type": "boolean"
           },
           "dhcp_options": {
-            "description": "Comma-separated DHCP options to send, e.g. 'hostname,clientid'",
+            "description": "Comma-separated options to send, e.g. 'hostname,clientid'. Use complete option names or stable IDs in order. An empty list clears the assignment.",
             "type": "string"
           },
           "client_id": {
@@ -39159,7 +39163,7 @@
             "type": "boolean"
           },
           "dhcp_options": {
-            "description": "Comma-separated custom DHCP option names",
+            "description": "Comma-separated DHCPv6 client options. Use complete option names or stable IDs in order. An empty list clears the assignment.",
             "type": "string"
           },
           "use_interface_duid": {
@@ -39479,8 +39483,8 @@
             "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "dhcp_options": {
-            "type": "string",
-            "minLength": 1
+            "description": "Comma-separated relay options. Use complete option names or stable IDs in order. An empty list clears the assignment.",
+            "type": "string"
           },
           "store_relayed_bindings": {
             "type": "boolean"
@@ -39680,7 +39684,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Creates an IPv6 DHCPv6 server instance (`/ipv6 dhcp-server`) bound to a network interface, delegating prefixes or addresses from a named IPv6 pool. Use this to provision stateful DHCPv6 service on an interface. For IPv4 DHCP use create_dhcp_server; for pinning a prefix to a known client by DUID use add_ipv6_dhcp_binding. Returns public details including the created server's `.id` and omits event scripts.\n\nArgument notes:\n    Set prefix_pool for delegated prefixes. RouterOS 7 also supports address_pool for addresses. On RouterOS 6 use only prefix_pool, sent as address-pool.\n    lease_time: RouterOS duration string e.g. '1d', '12h', '30m'.\n    rapid_commit: enable 2-message (Solicit/Reply) exchange.\n    preference: server preference (0-255) used in multi-server deployments.\n    dhcp_option: list of custom DHCPv6 option names defined via add_ipv6_dhcp_option.",
+      "description": "Creates an IPv6 DHCPv6 server instance (`/ipv6 dhcp-server`) bound to a network interface, delegating prefixes or addresses from a named IPv6 pool. Use this to provision stateful DHCPv6 service on an interface. For IPv4 DHCP use create_dhcp_server; for pinning a prefix to a known client by DUID use add_ipv6_dhcp_binding. Returns public details including the created server's `.id` and omits event scripts.\n\nArgument notes:\n    Set prefix_pool for delegated prefixes. RouterOS 7 also supports address_pool for addresses. On RouterOS 6 use only prefix_pool, sent as address-pool.\n    lease_time: RouterOS duration string e.g. '1d', '12h', '30m'.\n    rapid_commit: enable 2-message (Solicit/Reply) exchange.\n    preference: server preference (0-255) used in multi-server deployments.\n    dhcp_option: ordered list of DHCPv6 options or option sets. Use stable IDs for shared names.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -39771,10 +39775,11 @@
             "type": "string"
           },
           "dhcp_option": {
-            "description": "Custom DHCPv6 option names",
+            "description": "DHCPv6 options or option sets. Use complete option names or stable IDs in order. An empty list clears the assignment.",
             "type": "array",
             "items": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             }
           },
           "comment": {
@@ -39935,8 +39940,8 @@
             "minLength": 1
           },
           "dhcp_option": {
-            "type": "string",
-            "minLength": 1
+            "description": "Comma-separated DHCPv6 options or sets. Use complete option names or stable IDs in order. An empty list clears the assignment.",
+            "type": "string"
           },
           "insert_queue_before": {
             "type": "string",

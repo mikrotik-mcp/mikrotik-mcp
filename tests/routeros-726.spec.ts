@@ -4022,6 +4022,77 @@ test("DHCPv6 option listing treats punctuation literally and deletion pins one I
   expect(command.mock.calls[2]?.[0]).toBe("/ipv6 dhcp-server option remove numbers=*A");
   expect(command.mock.calls[3]?.[0]).toBe("/ipv6 dhcp-server option print count-only where .id=*A");
 });
+test.each(["/ip/dhcp-server/option/sets", "/ipv6/dhcp-server/option/sets"])(
+  "resolve ordered options for %s",
+  async (menu) => {
+    const add = (properties: Record<string, string>) =>
+      run("add_routeros_item", { menu, confirm_menu: menu, properties });
+    expect(await add({ name: "lab" })).toContain("Supply options");
+    expect(await add({ name: "lab", options: "red,,blue" })).toContain("Cannot resolve");
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("*F|red\nend\n*F|red\nend");
+    expect(await add({ name: "lab", options: "red,*F" })).toContain("Cannot resolve");
+    command
+      .mockResolvedValueOnce("*F|red\nend\n*2|blue\nend")
+      .mockResolvedValueOnce("*A")
+      .mockResolvedValueOnce("1");
+    await add({ name: "lab", options: "*f,blue" });
+    expect(command.mock.calls[2]?.[0]).toContain("name=lab options=*F,*2");
+  },
+);
+
+test("reject ambiguous DHCPv6 options and preserve the option set when clearing a shadowed none", async () => {
+  const create = (dhcp_option: string[]) =>
+    run("create_ipv6_dhcp_server", {
+      name: "lab",
+      interface: "bridge",
+      prefix_pool: "static-only",
+      dhcp_option,
+    });
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*1|shared\n*2|shared\nend");
+  expect(await create(["shared"])).toContain("Cannot resolve");
+  expect(command.mock.calls[1]?.[0]).toContain("/ipv6 dhcp-server option sets find");
+  command.mockResolvedValueOnce("*1|none\nend");
+  expect(
+    await run("update_dhcp_lease", {
+      id: "*A",
+      server: "all",
+      confirm: true,
+      unset: ["dhcp_option_set"],
+    }),
+  ).toContain("Cannot resolve");
+  expect(command).toHaveBeenCalledTimes(3);
+});
+
+test("lease option clears use the explicit empty list and the unshadowed sentinel", async () => {
+  command.mockResolvedValueOnce("end");
+  await run("update_dhcp_lease", {
+    id: "*A",
+    server: "all",
+    confirm: true,
+    unset: ["dhcp_option", "dhcp_option_set"],
+  });
+  const set = command.mock.calls.find(([cmd]) => cmd.startsWith("/ip dhcp-server lease set"))?.[0];
+  expect(set).toContain('dhcp-option=""');
+  expect(set).toContain("dhcp-option-set=none");
+});
+
+test("DHCP option filters preserve order and compare complete names", async () => {
+  await run("read_routeros_table", {
+    menu: "/ip/dhcp-server/network",
+    count_only: true,
+    filters: [
+      { field: "dhcp-option", value: "red,blue" },
+      { field: "dhcp-option", operator: "contains", value: "blue" },
+      { field: "dhcp-option-set", value: "none" },
+    ],
+  });
+  const filter = command.mock.calls[0]?.[0];
+  expect(filter).toContain('[:tostr [:toarray $"dhcp-option"]]="red;blue"');
+  expect(filter).toContain('[:find [:toarray $"dhcp-option"] "blue"]');
+  expect(filter).toContain('[:tostr $"dhcp-option-set"]=""');
+});
+
 test("DHCP network filters preserve order and compare complete IP addresses", async () => {
   const menu = "/ip/dhcp-server/network";
   await run("read_routeros_table", {

@@ -2946,6 +2946,12 @@ For a client option, `{"name":"lab-class","code":"vendor-class-id","value":"'LAB
 
 A matcher accepts plain text or whole bytes after `0x`. The example matches `LAB568`. Set `matching-type` to `substring` to match `PREFIX-LAB568` as well. If a server, pool or option set has the reserved name `all`, `static-only` or `none`, use its stable ID to select the actual row. In filters, `server=all` and `option-set=none` include the respective empty references.
 
+Use `add_routeros_item` to create an [IPv4 option set](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-server/option/sets/) or [IPv6 option set](https://manual.mikrotik.com/docs/cli-reference/ipv6/dhcp-server/option/sets/). Supply `name` and `options`, for example `{"name":"office","options":"dns,ntp"}`. Each member must belong to the server's own option table and appear only once. Use full names or stable IDs. Client and relay options have separate tables.
+
+For IPv4, assign a set with `dhcp-option-set`. An option on the lease takes precedence over the same code on the server, which in turn overrides the network. DHCPv6 servers and bindings accept a mix of options and sets in `dhcp-option`. When an option and a set share a name, select by stable ID.
+
+Omit the field to inherit when copying. To clear a list, pass `""` for a string or `[]` for an array. To clear the IPv4 set, use `none` only if no set has that name. In `read_routeros_table`, use `=` with the ordered names or `contains` with one complete name.
+
 For `add_ipv6_dhcp_option`, supply a name and a code. With `copy_from`, omit the code to inherit it. Omit `value` to keep the original bytes or pass `""` to clear them. Use `list_ipv6_dhcp_options` for a literal name substring. Check existing server references before removing an option.
 
 ## Renew a DHCP client or reserve a lease

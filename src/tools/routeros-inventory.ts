@@ -1,6 +1,7 @@
 /** Fixed read projections from the RouterOS 7.25.3 and 7.26 trees and model-specific CLI reference.
  * Keep CLI fields and scope local. Do not select secrets, scripts or payloads.
  */
+import { dhcpAssignmentCondition } from "./_dhcp-options";
 import {
   routerOSVersion,
   x86Health,
@@ -1374,6 +1375,10 @@ export const inventoryTools: ToolModule = [
       }
       const conditions = filters.map(({ field, value, operator = "=" }) => {
         const key = column(field);
+        if (typeof value === "string") {
+          const assignment = dhcpAssignmentCondition(a.menu, field, value, operator);
+          if (assignment) return assignment;
+        }
         // Older builds compare IP lists inconsistently. Delimit members to avoid partial matches.
         if (
           a.menu === "/ip/dhcp-server/network" &&

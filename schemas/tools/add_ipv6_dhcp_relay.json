@@ -9,8 +9,8 @@
       "pattern": "^\\*[0-9a-fA-F]+$"
     },
     "dhcp_options": {
-      "type": "string",
-      "minLength": 1
+      "description": "Comma-separated relay options. Use complete option names or stable IDs in order. An empty list clears the assignment.",
+      "type": "string"
     },
     "store_relayed_bindings": {
       "type": "boolean"

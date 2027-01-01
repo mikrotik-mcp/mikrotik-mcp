@@ -1,4 +1,11 @@
 /** DHCP servers, networks, and address pools — `/ip dhcp-server` and `/ip pool`. */
+import {
+  addDhcpAssignments,
+  dhcpOptionHint,
+  dhcpSetHint,
+  dhcpAssignment,
+  resolveDhcpAssignment,
+} from "./_dhcp-options";
 import { exactRouterOSDurationSeconds } from "../core/routeros-time";
 import {
   dhcpClientMacLimit,
@@ -82,7 +89,7 @@ export const dhcpTools: ToolModule = [
       copy_from: addSelectors.copy_from,
       add_dns_entries: z.boolean().optional(),
       add_dns_entries_suffix: z.string().trim().min(1).optional(),
-      dhcp_option_set: z.string().trim().min(1).optional(),
+      dhcp_option_set: z.string().trim().min(1).optional().describe(dhcpSetHint),
       address_lists: z.string().trim().min(1).optional(),
       use_reconfigure: z.boolean().optional(),
       allow_dual_stack_queue: z.boolean().optional(),
@@ -162,7 +169,6 @@ export const dhcpTools: ToolModule = [
         .opt("client-mac-limit", a.client_mac_limit)
         .bool("add-dns-entries", a.add_dns_entries)
         .opt("add-dns-entries-suffix", a.add_dns_entries_suffix)
-        .opt("dhcp-option-set", a.dhcp_option_set)
         .opt("address-lists", a.address_lists)
         .bool("use-reconfigure", a.use_reconfigure)
         .bool("allow-dual-stack-queue", a.allow_dual_stack_queue)
@@ -233,11 +239,8 @@ export const dhcpTools: ToolModule = [
       domain: z.string().optional(),
       wins_servers: z.array(z.ipv4()).optional(),
       ntp_servers: z.array(z.ipv4()).optional(),
-      dhcp_option: z.array(z.string().trim().min(1)).optional(),
-      dhcp_option_set: z
-        .string()
-        .optional()
-        .describe("Named option set (`/ip dhcp-server option sets`) to append"),
+      dhcp_option: z.array(z.string().trim().min(1)).optional().describe(dhcpOptionHint),
+      dhcp_option_set: z.string().trim().min(1).optional().describe(dhcpSetHint),
       cmr_none: z.boolean().optional(),
       cmr_server: z.ipv4().optional(),
       dns_none: z
@@ -272,14 +275,14 @@ export const dhcpTools: ToolModule = [
         ["wins-server", a.wins_servers],
         ["ntp-server", a.ntp_servers],
         ["caps-manager", a.caps_manager],
-        ["dhcp-option", a.dhcp_option],
       ] as const) {
         if (items !== undefined) builder.set(key, Array.isArray(items) ? items.join(",") : items);
       }
+      const assignment = await addDhcpAssignments(ctx, builder, "/ip dhcp-server network", a);
+      if (assignment) return assignment;
       builder
         .opt("netmask", a.netmask)
         .opt("domain", a.domain)
-        .opt("dhcp-option-set", a.dhcp_option_set)
         .bool("ntp-none", a.ntp_none)
         .bool("dns-none", a.dns_none)
         .bool("cmr-none", a.cmr_none)
@@ -514,7 +517,7 @@ export const dhcpTools: ToolModule = [
     fields: {
       agent_circuit_id: z.string().trim().min(1).optional(),
       agent_remote_id: z.string().trim().min(1).optional(),
-      dhcp_option: z.string().trim().min(1).optional(),
+      dhcp_option: z.string().optional().describe(`Comma-separated options. ${dhcpOptionHint}`),
       insert_queue_before: z.string().trim().min(1).optional(),
       use_src_mac: z.boolean().optional(),
       allow_dual_stack_queue: z.boolean().optional(),
@@ -530,7 +533,7 @@ export const dhcpTools: ToolModule = [
       mac_address: z.mac().optional(),
       lease_time: z.string().trim().min(1).optional(),
       rate_limit: z.string().trim().min(1).optional(),
-      dhcp_option_set: z.string().trim().min(1).optional(),
+      dhcp_option_set: z.string().trim().min(1).optional().describe(dhcpSetHint),
       address_lists: z.string().trim().min(1).optional(),
       block_access: z.boolean().optional(),
       disabled: z.boolean().optional(),
@@ -550,6 +553,23 @@ export const dhcpTools: ToolModule = [
         await routerOSVersion(ctx.device),
       ).find((key) => a[key.replaceAll("-", "_")] !== undefined || unset.includes(key));
       if (unsupported) return `This RouterOS version lacks ${unsupported} on DHCP leases.`;
+      for (const field of ["dhcp-option", "dhcp-option-set"]) {
+        const key = field.replaceAll("-", "_");
+        if (unset.includes(field)) {
+          if (a[key] !== undefined) return "Cannot set and unset the same property.";
+          a[key] = field === "dhcp-option" ? "" : "none";
+          a.unset = (a.unset as string[]).filter((k) => k.replaceAll("_", "-") !== field);
+        }
+        if (a[key] === undefined) continue;
+        const resolved = await resolveDhcpAssignment(
+          ctx,
+          dhcpAssignment("/ip/dhcp-server/lease", field)!,
+          field,
+          a[key],
+        );
+        if (!resolved) return `Cannot resolve ${field}. Use exact names or stable IDs.`;
+        a[key] = resolved.ids;
+      }
     },
   }),
 ];

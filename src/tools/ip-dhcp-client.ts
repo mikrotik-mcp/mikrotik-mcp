@@ -1,4 +1,5 @@
 /** IPv4 DHCP client — `/ip dhcp-client` (get an address/gateway/DNS on an interface). */
+import { addDhcpAssignments, dhcpOptionHint } from "./_dhcp-options";
 import { dhcpInputError, addDhcpService, changeDhcpService, getDhcpService } from "./_dhcp-service";
 import { z } from "zod";
 import { printDhcpService, dhcpClientInput } from "./_terse";
@@ -85,7 +86,7 @@ export const ipDhcpClientTools: ToolModule = [
       dhcp_options: z
         .string()
         .optional()
-        .describe("Comma-separated DHCP options to send, e.g. 'hostname,clientid'"),
+        .describe(`Comma-separated options to send, e.g. 'hostname,clientid'. ${dhcpOptionHint}`),
       client_id: z
         .string()
         .optional()
@@ -109,7 +110,6 @@ export const ipDhcpClientTools: ToolModule = [
         .opt("default-route-distance", a.default_route_distance)
         .bool("use-peer-dns", a.use_peer_dns)
         .bool("use-peer-ntp", a.use_peer_ntp)
-        .opt("dhcp-options", a.dhcp_options)
         .opt("client-id", a.client_id)
         .opt("host-name", a.host_name)
         .opt("script", a.script)
@@ -154,7 +154,7 @@ export const ipDhcpClientTools: ToolModule = [
       dhcp_options: z
         .string()
         .optional()
-        .describe("Comma-separated DHCP options to send, e.g. 'hostname,clientid'"),
+        .describe(`Comma-separated options to send, e.g. 'hostname,clientid'. ${dhcpOptionHint}`),
       client_id: z
         .string()
         .optional()
@@ -184,7 +184,6 @@ export const ipDhcpClientTools: ToolModule = [
         .opt("default-route-distance", a.default_route_distance)
         .bool("use-peer-dns", a.use_peer_dns)
         .bool("use-peer-ntp", a.use_peer_ntp)
-        .opt("dhcp-options", a.dhcp_options)
         .opt("client-id", a.client_id)
         .opt("host-name", a.host_name)
         .opt("default-route-tables", a.default_route_tables)
@@ -194,10 +193,12 @@ export const ipDhcpClientTools: ToolModule = [
         .opt("dscp", a.dscp)
         .bool("allow-reconfigure", a.allow_reconfigure)
         .opt("comment", a.comment)
-        .bool("disabled", a.disabled)
-        .build();
-      if (cmd === row.base && a.script === undefined) return "No updates specified.";
-      return row.write(cmd);
+        .bool("disabled", a.disabled);
+      const assignment = await addDhcpAssignments(ctx, cmd, menu, a);
+      if (assignment) return assignment;
+      const write = cmd.build();
+      if (write === row.base && a.script === undefined) return "No updates specified.";
+      return row.write(write);
     },
   }),
 

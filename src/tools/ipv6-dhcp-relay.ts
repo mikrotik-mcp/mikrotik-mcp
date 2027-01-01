@@ -1,4 +1,5 @@
 /** DHCPv6 relay — `/ipv6 dhcp-relay`. */
+import { dhcpOptionHint } from "./_dhcp-options";
 import { addDhcpService, changeDhcpService, getDhcpService } from "./_dhcp-service";
 import { z } from "zod";
 import { printDhcpService, dhcpRelayInput } from "./_terse";
@@ -24,7 +25,10 @@ export const ipv6DhcpRelayTools: ToolModule = [
       "    interface: the interface facing the DHCPv6 clients.",
     inputSchema: {
       copy_from: addSelectors.copy_from,
-      dhcp_options: z.string().trim().min(1).optional(),
+      dhcp_options: z
+        .string()
+        .optional()
+        .describe(`Comma-separated relay options. ${dhcpOptionHint}`),
       store_relayed_bindings: z.boolean().optional(),
       link_address: z.ipv6().optional(),
 
@@ -45,7 +49,6 @@ export const ipv6DhcpRelayTools: ToolModule = [
         .set("name", a.name)
         .set("interface", a.interface)
         .set("dhcp-server", a.dhcp_server)
-        .opt("dhcp-options", a.dhcp_options)
         .bool("store-relayed-bindings", a.store_relayed_bindings)
         .opt("link-address", a.link_address)
         .opt("delay-threshold", a.delay_threshold ?? a.delay_time)

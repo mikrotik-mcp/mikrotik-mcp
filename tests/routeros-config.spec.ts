@@ -95,6 +95,11 @@ const dudeCases: typeof hotspotCases = [
 const dashboardMenu = "/system/dashboard/settings";
 const wifiHistoryMenu = "/interface/wifi/dashboard/settings";
 function sample(menu: string, spec: FieldList) {
+  if (
+    spec === rowAddFields[menu] &&
+    (menu === "/ip/dhcp-server/option/sets" || menu === "/ipv6/dhcp-server/option/sets")
+  )
+    return { properties: { name: "lab", options: "" }, expected: 'name=lab options=""' };
   if (spec === rowAddFields[menu] && /^\/ip(?:v6)?\/dhcp-(client|server|relay)\/option$/.test(menu))
     return { properties: { name: "lab", code: 23 }, expected: "name=lab code=23" };
   if (spec === rowAddFields[menu] && menu === "/ip/dhcp-server/matcher")
