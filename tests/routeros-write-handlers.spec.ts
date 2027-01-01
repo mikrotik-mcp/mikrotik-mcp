@@ -126,6 +126,8 @@ function argsFor(shape: z.ZodRawShape): Record<string, unknown> | null {
   if ("radsec_timeout" in shape && "address" in input)
     Object.assign(input, { address: "192.0.2.1", service: "login", secret: "fixture-secret" });
   if ("code" in shape && "value" in shape && "copy_from" in shape) input.code = 23;
+  if ("duid" in input && "iaid" in shape)
+    Object.assign(input, { duid: "0x00030001020000000001", iaid: 0 });
   if ("ra_interval" in shape) input.mtu = 1400;
   else if ("comment" in shape) input.comment = "coverage-contract";
   if ("eap_methods" in input && "anonymous_identity" in shape) input.eap_methods = "eap-peap";
@@ -229,7 +231,6 @@ const cases = moduleCatalog.flatMap((module) => {
     const args = argsFor(tool.inputSchema);
     if (!args) return [];
     if (tool.name === "enable_disk_self_encryption") Object.assign(args, opalActivation);
-    if (tool.name === "add_ipv6_dhcp_binding") args.iaid = 0;
     if (tool.name === "remove_traffic_flow_target") args.numbers = "*A";
     if (tool.name === "add_ipv6_address") args.address = "2001:db8:1::1/64";
     if (tool.name === "add_ipv6_address_list_entry") args.address = "2001:db8::1";
@@ -526,7 +527,12 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
     }
     if (tool.name === "add_ipv6_dhcp_binding") {
       delete args.prefix;
-      args.iaid = 0;
+      Object.assign(args, {
+        duid: "0x00030001020000000001",
+        iaid: 0,
+        address: "2001:db8::1",
+        life_time: "1h",
+      });
     }
     if (tool.name === "add_dhcp_client") {
       delete args.host_name;

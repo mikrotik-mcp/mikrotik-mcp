@@ -15,6 +15,8 @@ import {
   dhcpSubnet,
   dhcpLeaseStatus,
   dhcpLeaseTime,
+  dhcpAllocationTime,
+  dhcpAgentId,
   dhcpBootpTime,
   dhcpDelay,
   confirmScripts,
@@ -515,8 +517,8 @@ export const dhcpTools: ToolModule = [
     description:
       "Change one static lease. Supply its current server and stable ID. Pin a dynamic lease first. Use new_server to move the lease to an existing DHCP server or all. Check address availability and overlapping pools first.",
     fields: {
-      agent_circuit_id: z.string().trim().min(1).optional(),
-      agent_remote_id: z.string().trim().min(1).optional(),
+      agent_circuit_id: dhcpAgentId.optional(),
+      agent_remote_id: dhcpAgentId.optional(),
       dhcp_option: z.string().optional().describe(`Comma-separated options. ${dhcpOptionHint}`),
       insert_queue_before: z.string().trim().min(1).optional(),
       use_src_mac: z.boolean().optional(),
@@ -531,7 +533,7 @@ export const dhcpTools: ToolModule = [
         .optional(),
       address: z.ipv4().optional(),
       mac_address: z.mac().optional(),
-      lease_time: z.string().trim().min(1).optional(),
+      lease_time: dhcpAllocationTime.optional(),
       rate_limit: z.string().trim().min(1).optional(),
       dhcp_option_set: z.string().trim().min(1).optional().describe(dhcpSetHint),
       address_lists: z.string().trim().min(1).optional(),

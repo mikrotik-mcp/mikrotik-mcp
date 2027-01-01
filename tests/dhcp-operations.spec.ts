@@ -425,6 +425,88 @@ test("alert script creation and explicit empty clears check the saved value", as
 });
 
 const resetTool = "reset_routeros_properties";
+const bindingMenu = "/ipv6/dhcp-server/binding";
+const bindingFields = {
+  duid: "0x00030001AABBCCDD0001",
+  iaid: "0x00ff",
+  "ia-type": "na",
+  address: "2001:db8::1",
+  server: "all",
+  disabled: true,
+};
+test("DHCP row reset rejects missing scope and client identification before issuing a preview", async () => {
+  const reset = (menu: string, properties: Record<string, unknown>) =>
+    run(resetTool, { menu, id: "*A", properties });
+  expect(await reset("/ip/dhcp-server/network", { comment: "lab" })).toContain("Supply address");
+  const lease = "/ip/dhcp-server/lease";
+  expect(await reset(lease, { address: "192.0.2.1", disabled: true })).toContain("Supply server");
+  expect(await reset(lease, { address: "192.0.2.1", server: "all", disabled: true })).toContain(
+    "client MAC",
+  );
+  expect(await reset(bindingMenu, { duid: bindingFields.duid })).toContain("Supply iaid");
+  const noAddress: Record<string, unknown> = { ...bindingFields };
+  delete noAddress.address;
+  expect(await reset(bindingMenu, noAddress)).toContain("binding address");
+  expect(await reset(bindingMenu, { ...noAddress, "prefix-pool": "static-only" })).toContain(
+    "binding address",
+  );
+
+  expect(command).not.toHaveBeenCalled();
+});
+test.each(["1", "0"])(
+  "binding reset restores only the targeted static binding and checks the result (%s)",
+  async (count) => {
+    const req = { menu: bindingMenu, id: "*A", properties: bindingFields };
+    const inspect = [
+      "self reset cmd",
+      ...["numbers", ...Object.keys(bindingFields)].map((k) => `child ${k} arg`),
+    ].join("\n");
+    const before = "0 X address=2001:db8::1/128";
+    for (let i = 0; i < 2; i++)
+      command
+        .mockResolvedValueOnce("0")
+        .mockResolvedValueOnce(inspect)
+        .mockResolvedValueOnce("1")
+        .mockResolvedValueOnce(before);
+    const plan = JSON.parse(z.string().parse(await run(resetTool, req)));
+    expect(plan.command).toContain("find where .id=*A and !dynamic");
+    expect(plan.command).toContain("reset numbers=*A");
+    expect(plan.command).toContain("find where .id=*A and dynamic=yes");
+    expect(plan.command).toContain("make-static numbers=*A");
+    command
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce(before)
+      .mockResolvedValueOnce(count);
+    const result = await run(resetTool, { ...req, confirm_target: plan.confirm_target });
+    expect(result).toContain(count === "1" ? "DHCP fields verified" : "DHCP reset unconfirmed");
+    const check = command.mock.calls.at(-1)?.[0];
+    expect(check).toContain('[:tostr $"duid"]="0x00030001aabbccdd0001"');
+    expect(check).toContain('[:tostr $"iaid"]="255"');
+    expect(check).toContain('[:tostr $"address"]="2001:db8::1/128"');
+    expect(check).toContain("where .id=*A and !dynamic");
+  },
+);
+test("DHCP reservations reject truncated lifetimes, partial relay bytes and IA_NA prefixes", async () => {
+  const lease = { id: "*A", server: "all", confirm: true };
+  for (const value of ["0.9s", "4294967296s"]) {
+    await expect(
+      run("add_ipv6_dhcp_binding", { duid: bindingFields.duid, iaid: 1, life_time: value }),
+    ).rejects.toThrow();
+    await expect(run("update_dhcp_lease", { ...lease, lease_time: value })).rejects.toThrow();
+  }
+  await expect(run("update_dhcp_lease", { ...lease, agent_remote_id: "0xabc" })).rejects.toThrow();
+  expect(
+    await run("add_ipv6_dhcp_binding", {
+      duid: bindingFields.duid,
+      iaid: 1,
+      ia_type: "na",
+      address: "2001:db8::/64",
+    }),
+  ).toContain("/128");
+  expect(command).not.toHaveBeenCalled();
+});
+
 const resetServer = {
   menu: "/ip/dhcp-server",
   id: "*B",

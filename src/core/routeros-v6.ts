@@ -134,6 +134,8 @@ export function missingAddressFields(
       return ["cmr-none", "cmr-server", "ntp-none"];
     case "/ip/dhcp-server/lease":
       return [
+        "agent-circuit-id",
+        "agent-remote-id",
         "reconfigure-last-sent",
         "reconfigure-status",
         ...(v6 ? ["queue-type", "parent-queue", "age", "routes"] : []),

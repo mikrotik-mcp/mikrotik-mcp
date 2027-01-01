@@ -2962,6 +2962,16 @@ Before resetting an option, set or [IPv4 matcher](https://manual.mikrotik.com/do
 
 On RouterOS 6 use `edit_routeros_item` for option and set changes. These menus lack both reset and comments. On 7.17.2 only the option sets lack comments. On supported versions, request `fields: ["name", "comment"]` in `read_routeros_table` to check notes without reading option values.
 
+## Reset a DHCP network or static assignment
+
+Use `reset_routeros_properties` on RouterOS 7. Start with `menu` alone for required fields and warnings. Review the current static row and the preview before repeating the request with its `confirm_target`. On RouterOS 6 these three menus lack reset. Edit individual properties instead.
+
+- For an [IPv4 network](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-server/network/), repeat `address`. Without it a native reset can replace the subnet with `0.0.0.0/0`. Repeat the gateways, name servers and other options that clients should keep.
+- For a [static lease](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-server/lease/), supply `address` (IPv4 address or pool), `server`, `disabled` and a client identifier. Use `mac-address`, `client-id` or the supported relay identifiers. Repeat all criteria to keep them. Use `0.0.0.0` for the server pool and `lease-time: "0s"` to inherit the server duration. Relay circuit and remote IDs take whole hexadecimal bytes and are unavailable on 6.49.18 and 7.17.2.
+- For a [DHCPv6 binding](https://manual.mikrotik.com/docs/cli-reference/ipv6/dhcp-server/binding/), specify `duid`, `iaid`, `ia-type`, `server`, `disabled` and a fixed address or a named `prefix-pool`. Use the literal pool name. For `na` use a host or /128, for `pd` an aligned prefix. On 7.17.2 the tool supplies `static-only` for fixed assignments without a pool.
+
+On CHR 7.17.2, 7.25.3 and 7.26rc4 the native binding reset changed even a disabled static row to dynamic. The preview includes a conditional `make-static` for that same ID in the same request. If the operation is interrupted, check the binding's ID, client, address and `dynamic` flag before retrying.
+
 ## Renew a DHCP client or reserve a lease
 
 For [IPv4 renewal](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-client/renew/), call `renew_dhcp_client` with either the exact `interface` or one stable `numbers` ID from `list_dhcp_clients`. Set `release=true` only when the client should give up its address and request a new lease. For IPv6, use `renew_ipv6_dhcp_client` or `release_ipv6_dhcp_client` with `client_id` set to the interface name or stable ID. A release can interrupt management access. Check for `bound` after the request.

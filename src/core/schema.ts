@@ -413,6 +413,14 @@ export const dhcpIaid = z.union([
     .regex(/^(?:[0-9]+|0x[0-9a-fA-F]+)$/)
     .refine((v) => Number(v) <= 4294967295, "Expected a 32-bit IAID"),
 ]);
+export const dhcpAgentId = z
+  .string()
+  .trim()
+  .regex(/^(?:0x)?(?:[a-fA-F0-9]{2})+$/)
+  .describe(
+    "Use complete hexadecimal bytes with an optional 0x prefix. Unavailable on RouterOS 6 and 7.17.2.",
+  );
+export const dhcpAllocationTime = wholeSecondTimer("0s");
 export const dhcpDuid = z
   .string()
   .regex(/^0x(?:[\da-fA-F]{2})+$/, "Use a 0x-prefixed DUID in hexadecimal octets");

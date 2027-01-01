@@ -5,11 +5,13 @@
   "properties": {
     "agent_circuit_id": {
       "type": "string",
-      "minLength": 1
+      "pattern": "^(?:0x)?(?:[a-fA-F0-9]{2})+$",
+      "description": "Use complete hexadecimal bytes with an optional 0x prefix. Unavailable on RouterOS 6 and 7.17.2."
     },
     "agent_remote_id": {
       "type": "string",
-      "minLength": 1
+      "pattern": "^(?:0x)?(?:[a-fA-F0-9]{2})+$",
+      "description": "Use complete hexadecimal bytes with an optional 0x prefix. Unavailable on RouterOS 6 and 7.17.2."
     },
     "dhcp_option": {
       "description": "Comma-separated options. Use complete option names or stable IDs in order. An empty list clears the assignment.",
@@ -46,7 +48,7 @@
     },
     "lease_time": {
       "type": "string",
-      "minLength": 1
+      "description": "Use 0s or a RouterOS duration in whole seconds (0..4294967295)."
     },
     "rate_limit": {
       "type": "string",

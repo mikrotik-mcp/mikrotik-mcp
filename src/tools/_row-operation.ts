@@ -150,11 +150,13 @@ export function namedReferenceCondition(
     | "/ipv6 pool"
     | "/interface"
     | "/ip dhcp-server"
+    | "/ipv6 dhcp-server"
     | "/ip dhcp-server option sets",
   field:
     | "pool"
     | "next-pool"
     | "address-pool"
+    | "address"
     | "interface"
     | "group-authority"
     | "group-master"

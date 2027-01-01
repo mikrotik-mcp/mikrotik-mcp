@@ -7,6 +7,8 @@ import { resolveSingleRowId, rowId } from "./_row-operation";
 import { printDhcpService, dhcpServerInput, printDhcp, dhcpPrintInput } from "./_terse";
 import {
   dhcpIaid,
+  dhcpAllocationTime,
+  hostOrNetwork,
   dhcp6OptionCode,
   dhcpCodeNumber,
   dhcpDuid,
@@ -207,14 +209,14 @@ export const ipv6DhcpServerTools: ToolModule = [
       rate_limit: z.string().trim().min(1).optional(),
       allow_dual_stack_queue: z.boolean().optional(),
 
-      address: z.string().optional().describe("Assigned IPv6 address, if any"),
+      address: hostOrNetwork(6).optional().describe("Assigned IPv6 address or aligned prefix"),
       ia_type: z.enum(["na", "pd"]).optional(),
       prefix_pool: z.string().trim().min(1).optional(),
-      prefix: z.string().optional().describe("Delegated prefix, e.g. '2001:db8:1::/64'"),
-      duid: z.string().trim().min(1).describe("Client DUID the binding matches"),
+      prefix: hostOrNetwork(6).optional().describe("Delegated prefix, e.g. '2001:db8:1::/64'"),
+      duid: dhcpDuid.describe("Client DUID in 0x-prefixed hexadecimal octets"),
       iaid: dhcpIaid.optional().describe("Identity association ID. Required unless copying."),
       server: z.string().optional().describe("DHCPv6 server name, or 'all'"),
-      life_time: z.string().optional(),
+      life_time: dhcpAllocationTime.optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
@@ -228,6 +230,8 @@ export const ipv6DhcpServerTools: ToolModule = [
         host &&
         z.ipv6().safeParse(host).success &&
         (a.address === host || a.address === `${host}/128`);
+      if (a.ia_type === "na" && a.address && !single)
+        return "Error: An IA_NA binding needs a host or /128.";
       const iaType = a.prefix !== undefined ? "pd" : (a.ia_type ?? (single ? "na" : undefined));
       const version = await routerOSVersion(ctx.device);
       if (version?.major === 6 && iaType === "na")
