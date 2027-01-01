@@ -10,10 +10,17 @@ import { isRouterOS6 } from "../core/routeros-v6";
 import { bridgePrintInput, printInventory, nativeFlag, pushFlag } from "./_terse";
 import { resolveSingleRowId } from "./_row-operation";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
-import { parseItemId } from "./_resolve-rule-id";
+import { resetFields } from "../core/routeros-config-fields";
+import {
+  queueField,
+  queueFieldError,
+  queueTime,
+  queueReferences,
+  verifyQueue,
+} from "./_queue-settings";
 import { unsetProperties, wholeUnitTimer } from "../core/schema";
 import { exactByteCount, scaledValue } from "../core/routeros-parse";
-import { prepareRename, replacementName } from "./_checked-write";
+import { prepareSelectorChange, replacementName } from "./_checked-write";
 import { z } from "zod";
 import type { ToolContext } from "../core/context";
 import { executeMikrotikCommand } from "../core/connector";
@@ -28,34 +35,6 @@ import {
   quoteValue,
   whereClause,
 } from "../core/routeros";
-
-/**
- * Shared "create, then verify" flow: when RouterOS echoes a new `.id` (`*N` or a
- * bare number) re-print by id, otherwise fall back to a lookup by name
- */
-async function verifyCreate(
-  result: string,
-  path: string,
-  name: string,
-  label: string,
-  ctx: ToolContext,
-): Promise<string> {
-  if (result.trim()) {
-    const id = parseItemId(result);
-    if (id) {
-      const details = await executeMikrotikCommand(`${path} print detail where .id=${id}`, ctx);
-      if (details.trim()) return `${label} created successfully:\n\n${details}`;
-      return `${label} created with ID: ${id}`;
-    }
-    if (looksLikeError(result)) return `Failed to create ${label.toLowerCase()}: ${result}`;
-  }
-  const details = await executeMikrotikCommand(
-    `${path} print detail where name=${quoted(name)}`,
-    ctx,
-  );
-  if (details.trim()) return `${label} created successfully:\n\n${details}`;
-  return `${label} creation completed but unable to verify.`;
-}
 
 const uint32 = 4294967295;
 function queueCount(min: number, max = uint32) {
@@ -109,11 +88,19 @@ const microseconds = wholeUnitTimer("us").optional();
 // The maximum unsigned CE threshold is the unset sentinel.
 const ceThreshold = wholeUnitTimer("us", 0, uint32 - 1).optional();
 const burstTime = wholeUnitTimer("s");
+// RouterOS accepts .1 but rejects 1. even on releases that display decimal bucket pairs.
+function normalizeBucket(value: string) {
+  return value
+    .split("/")
+    .map((v) => v.trim().replace(/^\./, "0.").replace(/\.$/, ""))
+    .join("/");
+}
 const bucket = z
   .string()
   .trim()
   .regex(/^(?:\d+(?:\.\d{0,3}0*)?|\.\d{1,3}0*)$/)
   .refine((v) => Number(v) <= 10)
+  .overwrite(normalizeBucket)
   .describe("Token bucket multiplier from 0 to 10 in steps of 0.001.");
 function queueRate(max: bigint) {
   const hint = `Whole bits per second through ${max}. Use e.g. 512k, 2.5M or 1G.`;
@@ -423,6 +410,7 @@ function directional(schema: z.ZodString) {
 }
 export const queueBandwidth = directional(rate);
 const treeOptions = {
+  priority: z.int().min(1).max(8).optional().describe("1 (highest) – 8 (lowest)"),
   max_limit: rate.optional(),
   limit_at: rate.optional(),
   burst_limit: rate.optional(),
@@ -430,13 +418,14 @@ const treeOptions = {
   burst_time: burstTime.optional(),
   bucket_size: bucket.optional(),
 };
+const bucketPair = directional(bucket);
 const simpleOptions = {
   max_limit: queueBandwidth.optional(),
   limit_at: queueBandwidth.optional(),
   burst_limit: queueBandwidth.optional(),
   burst_threshold: queueBandwidth.optional(),
   burst_time: directional(burstTime).optional(),
-  bucket_size: directional(bucket).optional(),
+  bucket_size: bucketPair.overwrite(normalizeBucket).describe(bucketPair.description!).optional(),
   total_max_limit: rate.optional(),
   total_limit_at: rate.optional(),
   total_burst_limit: rate.optional(),
@@ -535,6 +524,88 @@ function clearQueueFields(
 // RouterOS requires both directions even for symmetric settings.
 export function queuePair(value: string | undefined) {
   return value === undefined || value.includes("/") ? value : `${value}/${value}`;
+}
+
+/** Use the same CLI fields for creation, editing and reset. Verify each value on the selected row. */
+async function writeQueue(
+  ctx: ToolContext,
+  menu: "/queue/tree" | "/queue/simple",
+  create: boolean,
+  input: Record<string, unknown> & {
+    name: string;
+    new_name?: string;
+    unset?: string[];
+    copy_from?: string;
+    place_before?: string;
+  },
+) {
+  const simple = menu === "/queue/simple";
+  const path = simple ? "/queue simple" : "/queue tree";
+  const name = input.new_name ?? input.name;
+  const cmd = new Cmd(`${path} ${create ? "add" : "set"}`);
+  const expected: Record<string, string | boolean> = { name };
+  if (create || input.new_name !== undefined) cmd.set("name", name);
+  const spec = resetFields[menu]!;
+  for (const field of spec.values!.split(" ")) {
+    if (field === "name") continue;
+    const value = input[field.replaceAll("-", "_")];
+    if (value === undefined) continue;
+    if (typeof value !== "string" && typeof value !== "number")
+      return `Error: Expected a value for ${field}.`;
+    if (queueReferences.has(field)) {
+      const resolved = await queueField(ctx, path, cmd, field, String(value));
+      if (resolved === undefined) return queueFieldError(field);
+      expected[field] = resolved;
+    } else {
+      const formatted =
+        simple && pairedFields.has(field) ? queuePair(String(value))! : String(value);
+      cmd.set(field, formatted);
+      expected[field] = formatted;
+    }
+  }
+  if (typeof input.disabled === "boolean") {
+    cmd.bool("disabled", input.disabled);
+    expected.disabled = input.disabled;
+  }
+  const cleared = clearQueueFields(cmd, input, simple ? simpleClears : treeClears);
+  if (typeof cleared === "string") return cleared;
+  for (const [k, v] of Object.entries(cleared)) expected[k.replaceAll("_", "-")] = v ?? "";
+  const label = simple ? "Simple queue" : "Queue tree";
+  const verify = (id: string) => verifyQueue(ctx, path, id, expected);
+  if (create) {
+    let created: string | undefined;
+    const result = await addVerifiedRow(path, cmd, ctx, input, async (id) => {
+      const error = await verify(id);
+      if (!error) created = id;
+      return error;
+    });
+    if (!created || input.copy_from || input.place_before) return result;
+    const details = await executeMikrotikCommand(
+      new Cmd(`${path} print detail where`).set(".id", created).build(),
+      ctx,
+    ).catch(() => "");
+    return !details.trim() || hasConsoleError(details)
+      ? result
+      : `${label} created successfully:\n\n${details}`;
+  }
+  if (cmd.build() === `${path} set`) return "No updates specified.";
+  const row = await prepareSelectorChange(path, "name", input.name, name, ctx, input.unset);
+  if (typeof row === "string") return row;
+  if (!row) return "Error: Missing queue selector.";
+  const write = cmd.set("numbers", row.id).build();
+  if (input.new_name !== undefined)
+    return row.write(write, async (id) => !(await verify(id)), label);
+  const result = await executeMikrotikCommand(write, ctx);
+  if (looksLikeError(result)) return "Error: RouterOS rejected the queue update.";
+  const error = await verify(row.id);
+  if (error) return error;
+  const details = await executeMikrotikCommand(
+    new Cmd(`${path} print detail where`).set(".id", row.id).build(),
+    ctx,
+  ).catch(() => "");
+  return !details.trim() || hasConsoleError(details)
+    ? `${label} verified on ${row.id}.`
+    : `${label} updated successfully:\n\n${details}`;
 }
 
 const treeStats = z
@@ -700,33 +771,15 @@ export const queueTools: ToolModule = [
     inputSchema: {
       ...treeOptions,
       copy_from: addSelectors.copy_from,
-      name: z.string(),
+      name: z.string().trim().min(1),
       parent: z.string().describe('Interface name e.g. "ether1" or parent queue name'),
       queue: z.string().optional(),
       packet_mark: z.string().optional(),
-      priority: z.number().int().min(1).max(8).optional().describe("1 (highest) – 8 (lowest)"),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
-      ctx.info(`Creating queue tree: name=${a.name}, parent=${a.parent}`);
-      const cmd = new Cmd("/queue tree add")
-        .set("name", a.name)
-        .set("parent", a.parent)
-        .opt("queue", a.queue)
-        .opt("packet-mark", a.packet_mark)
-        .opt("max-limit", a.max_limit)
-        .opt("limit-at", a.limit_at)
-        .opt("burst-limit", a.burst_limit)
-        .opt("burst-threshold", a.burst_threshold)
-        .opt("burst-time", a.burst_time)
-        .opt("bucket-size", a.bucket_size)
-        .opt("priority", a.priority)
-        .opt("comment", a.comment)
-        .bool("disabled", a.disabled);
-      if (a.copy_from) return addVerifiedRow("/queue tree", cmd, ctx, a);
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-      return verifyCreate(result, "/queue tree", a.name, "Queue tree", ctx);
+      return writeQueue(ctx, "/queue/tree", true, a);
     },
   }),
 
@@ -790,54 +843,20 @@ export const queueTools: ToolModule = [
     title: "Update Queue Tree Entry",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Modifies an existing queue tree node (`/queue tree set [find name=...]`). Accepts `new_name`, `parent`, `queue` (qdisc reference from `create_queue_type`), `packet_mark`, bandwidth params (`max_limit`, `limit_at`, `burst_limit`, `burst_threshold` as RouterOS rate strings e.g. '10M', '512k', '1G'; `burst_time` e.g. '8s'), `priority` (1 highest – 8 lowest), `comment`, and `disabled`. Returns updated detail; if no parameters are specified returns 'No updates specified.' Use `get_queue_tree` to confirm current state before updating. For simple per-target queues use `update_simple_queue`.",
+      "Modifies an existing queue tree node (`/queue tree set` by stable ID). Accepts `new_name`, `parent`, `queue` (qdisc reference from `create_queue_type`), `packet_mark`, bandwidth params (`max_limit`, `limit_at`, `burst_limit`, `burst_threshold` as RouterOS rate strings e.g. '10M', '512k', '1G'; `burst_time` e.g. '8s'), `priority` (1 highest – 8 lowest), `comment`, and `disabled`. Returns updated detail; if no parameters are specified returns 'No updates specified.' Use `get_queue_tree` to confirm current state before updating. For simple per-target queues use `update_simple_queue`.",
     inputSchema: {
       ...treeOptions,
       unset: queueUnset(treeClears),
-      name: z.string(),
+      name: z.string().trim().min(1),
       new_name: replacementName,
       parent: z.string().optional(),
       queue: z.string().optional(),
       packet_mark: z.string().optional(),
-      priority: z.number().int().min(1).max(8).optional().describe("1 (highest) – 8 (lowest)"),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
-      ctx.info(`Updating queue tree: name=${a.name}`);
-      const rename = await prepareRename("/queue tree", a, ctx);
-      if (typeof rename === "string") return rename;
-      const base = rename?.base ?? `/queue tree set [find name=${quoted(a.name)}]`;
-      const builder = new Cmd(base)
-        .opt("name", a.new_name)
-        .opt("parent", a.parent)
-        .opt("queue", a.queue)
-        .opt("max-limit", a.max_limit)
-        .opt("limit-at", a.limit_at)
-        .opt("burst-limit", a.burst_limit)
-        .opt("burst-threshold", a.burst_threshold)
-        .opt("burst-time", a.burst_time)
-        .opt("bucket-size", a.bucket_size)
-        .opt("priority", a.priority)
-        .opt("comment", a.comment)
-        .bool("disabled", a.disabled);
-      if (a.packet_mark !== undefined) builder.set("packet-mark", a.packet_mark);
-      const cleared = clearQueueFields(builder, a, treeClears);
-      if (typeof cleared === "string") return cleared;
-      const cmd = builder.build();
-
-      if (cmd === base) return "No updates specified.";
-      if (rename) return rename.write(cmd);
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to update queue tree: ${result}`;
-
-      const details = await executeMikrotikCommand(
-        `/queue tree print detail where name=${quoted(a.name)}`,
-        ctx,
-      );
-      if (isEmpty(details) || looksLikeError(details))
-        return "Error: Queue update unconfirmed. Verify state before retrying.";
-      return `Queue tree updated successfully:\n\n${details}`;
+      return writeQueue(ctx, "/queue/tree", false, a);
     },
   }),
 
@@ -917,7 +936,7 @@ export const queueTools: ToolModule = [
       total_queue: z.string().trim().min(1).optional(),
       total_priority: z.number().int().min(1).max(8).optional(),
       ...addSelectors,
-      name: z.string(),
+      name: z.string().trim().min(1),
       target: z.string().describe('IP/CIDR or interface e.g. "192.168.1.0/24" or "ether1"'),
       dst: z.string().optional(),
       queue: queuePairValue
@@ -926,44 +945,12 @@ export const queueTools: ToolModule = [
       parent: z.string().optional(),
       priority: queuePriority.optional(),
       packet_marks: z.string().optional(),
-      time: z
-        .string()
-        .optional()
-        .describe('Active time/days e.g. "0s-1d,sun,mon,tue,wed,thu,fri,sat"'),
+      time: queueTime.optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
-      ctx.info(`Creating simple queue: name=${a.name}, target=${a.target}`);
-      const cmd = new Cmd("/queue simple add")
-        .set("name", a.name)
-        .set("target", a.target)
-        .opt("dst", a.dst)
-        .opt("max-limit", queuePair(a.max_limit))
-        .opt("limit-at", queuePair(a.limit_at))
-        .opt("burst-limit", queuePair(a.burst_limit))
-        .opt("burst-threshold", queuePair(a.burst_threshold))
-        .opt("burst-time", queuePair(a.burst_time))
-        .opt("bucket-size", queuePair(a.bucket_size))
-        .opt("queue", queuePair(a.queue))
-        .opt("total-max-limit", a.total_max_limit)
-        .opt("total-limit-at", a.total_limit_at)
-        .opt("total-queue", a.total_queue)
-        .opt("total-priority", a.total_priority)
-        .opt("total-burst-limit", a.total_burst_limit)
-        .opt("total-burst-time", a.total_burst_time)
-        .opt("total-burst-threshold", a.total_burst_threshold)
-        .opt("total-bucket-size", a.total_bucket_size)
-
-        .opt("parent", a.parent)
-        .opt("priority", queuePair(a.priority))
-        .opt("packet-marks", a.packet_marks)
-        .opt("time", a.time)
-        .opt("comment", a.comment)
-        .bool("disabled", a.disabled);
-      if (a.copy_from || a.place_before) return addVerifiedRow("/queue simple", cmd, ctx, a);
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-      return verifyCreate(result, "/queue simple", a.name, "Simple queue", ctx);
+      return writeQueue(ctx, "/queue/simple", true, a);
     },
   }),
 
@@ -1021,14 +1008,14 @@ export const queueTools: ToolModule = [
     title: "Update Simple Queue",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Modifies an existing per-target rate-limiting entry (`/queue simple set [find name=...]`). Accepts `new_name`, `target` (IP/CIDR or interface e.g. '192.168.1.0/24', 'ether1'), `dst`, bandwidth params (`max_limit`, `limit_at`, `burst_limit`, `burst_threshold` as 'UL/DL' or single value e.g. '10M/10M', '5M'; `burst_time` e.g. '8s'), `queue` (qdisc reference), `parent`, `priority` (1 highest – 8 lowest), `packet_marks`, `comment`, and `disabled`. Returns updated detail; if no parameters are provided returns 'No updates specified.' Use `get_simple_queue` to confirm current state first. For hierarchical queue nodes use `update_queue_tree`.",
+      "Modifies an existing per-target rate-limiting entry (`/queue simple set` by stable ID). Accepts `new_name`, `target` (IP/CIDR or interface e.g. '192.168.1.0/24', 'ether1'), `dst`, bandwidth params (`max_limit`, `limit_at`, `burst_limit`, `burst_threshold` as 'UL/DL' or single value e.g. '10M/10M', '5M'; `burst_time` e.g. '8s'), `queue` (qdisc reference), `parent`, `priority` (1 highest – 8 lowest), `packet_marks`, `comment`, and `disabled`. Returns updated detail; if no parameters are provided returns 'No updates specified.' Use `get_simple_queue` to confirm current state first. For hierarchical queue nodes use `update_queue_tree`.",
     inputSchema: {
       ...simpleOptions,
       total_queue: z.string().trim().min(1).optional(),
       total_priority: z.number().int().min(1).max(8).optional(),
 
       unset: queueUnset(simpleClears),
-      name: z.string(),
+      name: z.string().trim().min(1),
       new_name: replacementName,
       target: z
         .string()
@@ -1041,59 +1028,12 @@ export const queueTools: ToolModule = [
       parent: z.string().optional(),
       priority: queuePriority.optional(),
       packet_marks: z.string().optional(),
-      time: z
-        .string()
-        .optional()
-        .describe('Active time/days e.g. "0s-1d,sun,mon,tue,wed,thu,fri,sat"'),
+      time: queueTime.optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
-      ctx.info(`Updating simple queue: name=${a.name}`);
-      const rename = await prepareRename("/queue simple", a, ctx);
-      if (typeof rename === "string") return rename;
-      const base = rename?.base ?? `/queue simple set [find name=${quoted(a.name)}]`;
-      const builder = new Cmd(base)
-        .opt("name", a.new_name)
-        .opt("target", a.target)
-        .opt("dst", a.dst)
-        .opt("max-limit", queuePair(a.max_limit))
-        .opt("limit-at", queuePair(a.limit_at))
-        .opt("burst-limit", queuePair(a.burst_limit))
-        .opt("burst-threshold", queuePair(a.burst_threshold))
-        .opt("burst-time", queuePair(a.burst_time))
-        .opt("bucket-size", queuePair(a.bucket_size))
-        .opt("queue", queuePair(a.queue))
-        .opt("total-max-limit", a.total_max_limit)
-        .opt("total-limit-at", a.total_limit_at)
-        .opt("total-queue", a.total_queue)
-        .opt("total-priority", a.total_priority)
-        .opt("total-burst-limit", a.total_burst_limit)
-        .opt("total-burst-time", a.total_burst_time)
-        .opt("total-burst-threshold", a.total_burst_threshold)
-        .opt("total-bucket-size", a.total_bucket_size)
-        .opt("parent", a.parent)
-        .opt("priority", queuePair(a.priority))
-        .opt("time", a.time)
-        .opt("comment", a.comment)
-        .bool("disabled", a.disabled);
-      if (a.packet_marks !== undefined) builder.set("packet-marks", a.packet_marks);
-      const cleared = clearQueueFields(builder, a, simpleClears);
-      if (typeof cleared === "string") return cleared;
-      const cmd = builder.build();
-
-      if (cmd === base) return "No updates specified.";
-      if (rename) return rename.write(cmd);
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to update simple queue: ${result}`;
-
-      const details = await executeMikrotikCommand(
-        `/queue simple print detail where name=${quoted(a.name)}`,
-        ctx,
-      );
-      if (isEmpty(details) || looksLikeError(details))
-        return "Error: Queue update unconfirmed. Verify state before retrying.";
-      return `Simple queue updated successfully:\n\n${details}`;
+      return writeQueue(ctx, "/queue/simple", false, a);
     },
   }),
 

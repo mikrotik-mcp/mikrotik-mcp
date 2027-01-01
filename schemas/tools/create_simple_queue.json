@@ -78,7 +78,8 @@
       "pattern": "^\\*[0-9a-fA-F]+$"
     },
     "name": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "target": {
       "type": "string",
@@ -104,8 +105,8 @@
       "type": "string"
     },
     "time": {
-      "description": "Active time/days e.g. \"0s-1d,sun,mon,tue,wed,thu,fri,sat\"",
-      "type": "string"
+      "type": "string",
+      "description": "Start-end and weekdays, e.g. 08:00-17:30,mon,tue. Use whole seconds."
     },
     "comment": {
       "type": "string"

@@ -70250,6 +70250,12 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "priority": {
+            "description": "1 (highest) – 8 (lowest)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
+          },
           "max_limit": {
             "type": "string",
             "description": "Whole bits per second through 9223372036854775807. Use e.g. 512k, 2.5M or 1G."
@@ -70281,7 +70287,8 @@
             "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "parent": {
             "type": "string",
@@ -70292,12 +70299,6 @@
           },
           "packet_mark": {
             "type": "string"
-          },
-          "priority": {
-            "description": "1 (highest) – 8 (lowest)",
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 8
           },
           "comment": {
             "type": "string"
@@ -70378,11 +70379,17 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Modifies an existing queue tree node (`/queue tree set [find name=...]`). Accepts `new_name`, `parent`, `queue` (qdisc reference from `create_queue_type`), `packet_mark`, bandwidth params (`max_limit`, `limit_at`, `burst_limit`, `burst_threshold` as RouterOS rate strings e.g. '10M', '512k', '1G'; `burst_time` e.g. '8s'), `priority` (1 highest – 8 lowest), `comment`, and `disabled`. Returns updated detail; if no parameters are specified returns 'No updates specified.' Use `get_queue_tree` to confirm current state before updating. For simple per-target queues use `update_simple_queue`.",
+      "description": "Modifies an existing queue tree node (`/queue tree set` by stable ID). Accepts `new_name`, `parent`, `queue` (qdisc reference from `create_queue_type`), `packet_mark`, bandwidth params (`max_limit`, `limit_at`, `burst_limit`, `burst_threshold` as RouterOS rate strings e.g. '10M', '512k', '1G'; `burst_time` e.g. '8s'), `priority` (1 highest – 8 lowest), `comment`, and `disabled`. Returns updated detail; if no parameters are specified returns 'No updates specified.' Use `get_queue_tree` to confirm current state before updating. For simple per-target queues use `update_simple_queue`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "priority": {
+            "description": "1 (highest) – 8 (lowest)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
+          },
           "max_limit": {
             "type": "string",
             "description": "Whole bits per second through 9223372036854775807. Use e.g. 512k, 2.5M or 1G."
@@ -70417,7 +70424,8 @@
             }
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "new_name": {
             "description": "Optional replacement name. Verify references before renaming. The existing name selects one row and the result is checked by its stable ID.",
@@ -70433,12 +70441,6 @@
           },
           "packet_mark": {
             "type": "string"
-          },
-          "priority": {
-            "description": "1 (highest) – 8 (lowest)",
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 8
           },
           "comment": {
             "type": "string"
@@ -70601,7 +70603,8 @@
             "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "target": {
             "type": "string",
@@ -70627,8 +70630,8 @@
             "type": "string"
           },
           "time": {
-            "description": "Active time/days e.g. \"0s-1d,sun,mon,tue,wed,thu,fri,sat\"",
-            "type": "string"
+            "type": "string",
+            "description": "Start-end and weekdays, e.g. 08:00-17:30,mon,tue. Use whole seconds."
           },
           "comment": {
             "type": "string"
@@ -70701,7 +70704,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Modifies an existing per-target rate-limiting entry (`/queue simple set [find name=...]`). Accepts `new_name`, `target` (IP/CIDR or interface e.g. '192.168.1.0/24', 'ether1'), `dst`, bandwidth params (`max_limit`, `limit_at`, `burst_limit`, `burst_threshold` as 'UL/DL' or single value e.g. '10M/10M', '5M'; `burst_time` e.g. '8s'), `queue` (qdisc reference), `parent`, `priority` (1 highest – 8 lowest), `packet_marks`, `comment`, and `disabled`. Returns updated detail; if no parameters are provided returns 'No updates specified.' Use `get_simple_queue` to confirm current state first. For hierarchical queue nodes use `update_queue_tree`.",
+      "description": "Modifies an existing per-target rate-limiting entry (`/queue simple set` by stable ID). Accepts `new_name`, `target` (IP/CIDR or interface e.g. '192.168.1.0/24', 'ether1'), `dst`, bandwidth params (`max_limit`, `limit_at`, `burst_limit`, `burst_threshold` as 'UL/DL' or single value e.g. '10M/10M', '5M'; `burst_time` e.g. '8s'), `queue` (qdisc reference), `parent`, `priority` (1 highest – 8 lowest), `packet_marks`, `comment`, and `disabled`. Returns updated detail; if no parameters are provided returns 'No updates specified.' Use `get_simple_queue` to confirm current state first. For hierarchical queue nodes use `update_queue_tree`.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -70779,7 +70782,8 @@
             }
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           },
           "new_name": {
             "description": "Optional replacement name. Verify references before renaming. The existing name selects one row and the result is checked by its stable ID.",
@@ -70811,8 +70815,8 @@
             "type": "string"
           },
           "time": {
-            "description": "Active time/days e.g. \"0s-1d,sun,mon,tue,wed,thu,fri,sat\"",
-            "type": "string"
+            "type": "string",
+            "description": "Start-end and weekdays, e.g. 08:00-17:30,mon,tue. Use whole seconds."
           },
           "comment": {
             "type": "string"
@@ -70977,7 +70981,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Get the queue-type assignment for a single interface (`/queue interface print detail`). Resolves by RouterOS '.id' first, then falls back to matching by interface name — pass either the interface name (e.g. 'ether1') or the '.id' from list_queue_interfaces. For all interfaces at once use list_queue_interfaces. Returns the full detail output for the matched entry including the interface name, queue type, and any active properties.",
+      "description": "Get the queue-type assignment for a single interface (`/queue interface print detail`). Use the exact interface name (e.g. 'ether1') or the '.id' from list_queue_interfaces. For all interfaces at once use list_queue_interfaces. Returns the full detail output for the matched entry including the interface name, queue type, and any active properties.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -71018,7 +71022,7 @@
           },
           "queue": {
             "type": "string",
-            "description": "Queue-type name to apply to the interface"
+            "description": "Full queue type name, stable type ID or no-queue where supported"
           }
         },
         "required": ["interface_id", "queue"]

@@ -3,6 +3,12 @@
   "title": "update_queue_tree",
   "type": "object",
   "properties": {
+    "priority": {
+      "description": "1 (highest) – 8 (lowest)",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 8
+    },
     "max_limit": {
       "type": "string",
       "description": "Whole bits per second through 9223372036854775807. Use e.g. 512k, 2.5M or 1G."
@@ -37,7 +43,8 @@
       }
     },
     "name": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "new_name": {
       "description": "Optional replacement name. Verify references before renaming. The existing name selects one row and the result is checked by its stable ID.",
@@ -53,12 +60,6 @@
     },
     "packet_mark": {
       "type": "string"
-    },
-    "priority": {
-      "description": "1 (highest) – 8 (lowest)",
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 8
     },
     "comment": {
       "type": "string"

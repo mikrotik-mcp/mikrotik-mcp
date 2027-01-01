@@ -3,6 +3,12 @@
   "title": "create_queue_tree",
   "type": "object",
   "properties": {
+    "priority": {
+      "description": "1 (highest) – 8 (lowest)",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 8
+    },
     "max_limit": {
       "type": "string",
       "description": "Whole bits per second through 9223372036854775807. Use e.g. 512k, 2.5M or 1G."
@@ -34,7 +40,8 @@
       "pattern": "^\\*[0-9a-fA-F]+$"
     },
     "name": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "parent": {
       "type": "string",
@@ -45,12 +52,6 @@
     },
     "packet_mark": {
       "type": "string"
-    },
-    "priority": {
-      "description": "1 (highest) – 8 (lowest)",
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 8
     },
     "comment": {
       "type": "string"

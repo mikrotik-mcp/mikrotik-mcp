@@ -827,11 +827,64 @@ test("renaming a RIP instance verifies the new name and original ID", async () =
   expect(issued()).toContain("/routing rip instance set name=new numbers=*B");
   expect(issued()).toContain("/routing rip instance print detail where .id=*B and name=new");
 });
+test("queue writes reject ignored catch-alls, partial references and lossy schedules", async () => {
+  for (const dst of ["0.0.0.0/0", "::/0"])
+    expect(await run("update_simple_queue", { name: "q", dst })).toContain("unset dst");
+  expect(await run("update_simple_queue", { name: "q", target: "::/0,192.0.2.1" })).toContain(
+    "Use /0 alone",
+  );
+  for (const time of ["8h-18h", "1.5s-10s,mon"])
+    expect(() => parse("update_simple_queue", { name: "q", time })).toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("");
+  expect(await run("create_queue_tree", { name: "q", parent: "glo" })).toContain("complete parent");
+  expect(issued()).not.toContain("/queue tree add");
+});
+
+test.each([
+  ["0.1/1", "2M/4M", "8h-18h,mon,fri", "updated successfully"],
+  ["0.1/1", "2M/2M", "8h-18h,mon,fri", "unconfirmed"],
+  ["0.1/1", "2M/4M", "8h-18h,mon", "unconfirmed"],
+  ["0.1/0.1", "2M/4M", "8h-18h,mon,fri", "unconfirmed"],
+])(
+  "simple queue compares both directions and the whole schedule %s %s %s",
+  async (bucket, rate, time, expected) => {
+    command
+      .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(`found\nv=${bucket}\nv=${rate}\nv=${time}`)
+      .mockResolvedValueOnce("name=q");
+    expect(
+      await run("update_simple_queue", {
+        name: "q",
+        bucket_size: ".1/1.",
+        max_limit: "2000k/4M",
+        time: "08:00-18:00,fri,mon",
+      }),
+    ).toContain(expected);
+    expect(issued()).toContain("bucket-size=0.1/1");
+    expect(issued()).toContain("/queue simple find where .id=*F and name=q");
+  },
+);
+
+test("interface queue assignments require the requested type on the selected row", async () => {
+  command
+    .mockResolvedValueOnce("*B")
+    .mockResolvedValueOnce("*C")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("found\nv=other");
+  expect(await run("update_queue_interface", { interface_id: "ether2", queue: "lab" })).toContain(
+    "unconfirmed",
+  );
+  expect(issued()).toContain("/queue interface set numbers=*B queue=*C");
+});
+
 test("queue insertion verifies adjacency using actual IDs", async () => {
   command
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("*F")
     .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("found\nv=192.0.2.1/32")
     .mockResolvedValueOnce("*A\n*F");
   expect(
     await run("create_simple_queue", { name: "q", target: "192.0.2.1", place_before: "*A" }),
@@ -841,6 +894,8 @@ test("queue insertion verifies adjacency using actual IDs", async () => {
 test.each(["create_simple_queue", "update_simple_queue"])(
   "%s expands single values only for directional fields",
   async (tool) => {
+    command.mockResolvedValueOnce("*F");
+    if (tool === "update_simple_queue") command.mockResolvedValueOnce("*A");
     await run(tool, {
       name: "q",
       target: "192.0.2.1",
@@ -862,7 +917,7 @@ test.each(["create_simple_queue", "update_simple_queue"])(
       "burst-threshold=4M/4M",
       "burst-time=8s/8s",
       "bucket-size=0.1/0.1",
-      "queue=default/default",
+      "queue=*F/*F",
       "total-max-limit=8M",
     ])
       expect(issued()).toContain(entry);
@@ -886,6 +941,7 @@ test("simple queue copies confirm the insertion position and preserve enabled st
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("*C")
     .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("found\nv=192.0.2.1/32")
     .mockResolvedValueOnce("*C\n*A");
   expect(
     await run("create_simple_queue", {
@@ -907,6 +963,7 @@ test.each([
 ] as const)("%s does not send implicit fields on copy", async (tool, args, key) => {
   command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
   if (tool === "create_queue_type") command.mockResolvedValueOnce("v=sfq");
+  if (tool === "create_queue_tree") command.mockResolvedValueOnce("found\nv=global");
   expect(await run(tool, { ...args, copy_from: "*A" })).toContain("verified *F");
   expect(issued()).not.toContain(` ${key}=`);
 });
@@ -953,6 +1010,7 @@ test("create_simple_queue builds the requested command", async () => {
 });
 
 test("update_simple_queue builds the requested command", async () => {
+  command.mockResolvedValueOnce("*A");
   await run("update_simple_queue", { name: "q", total_max_limit: "5M" });
   expect(issued()).toContain("total-max-limit=5M");
 });

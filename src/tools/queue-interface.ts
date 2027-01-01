@@ -7,6 +7,8 @@
  */
 import { unsetProperties } from "../core/schema";
 import { z } from "zod";
+import { queueField, queueFieldError, verifyQueue } from "./_queue-settings";
+import { rowId, interfaceCondition, resolveSingleRowId } from "./_row-operation";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, READ, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -49,7 +51,7 @@ export const queueInterfaceTools: ToolModule = [
     annotations: READ,
     description:
       "Get the queue-type assignment for a single interface (`/queue interface print detail`). " +
-      "Resolves by RouterOS '.id' first, then falls back to matching by interface name — pass either the interface name (e.g. 'ether1') or the '.id' from list_queue_interfaces. " +
+      "Use the exact interface name (e.g. 'ether1') or the '.id' from list_queue_interfaces. " +
       "For all interfaces at once use list_queue_interfaces. " +
       "Returns the full detail output for the matched entry including the interface name, queue type, and any active properties.",
     inputSchema: {
@@ -57,16 +59,11 @@ export const queueInterfaceTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Getting queue interface: interface_id=${a.interface_id}`);
-      let result = await executeMikrotikCommand(
-        `/queue interface print detail where .id=${quoted(a.interface_id)}`,
-        ctx,
-      );
-      if (isEmpty(result)) {
-        result = await executeMikrotikCommand(
-          `/queue interface print detail where interface=${quoted(a.interface_id)}`,
-          ctx,
-        );
-      }
+      const cmd = new Cmd("/queue interface print detail where");
+      if (rowId.safeParse(a.interface_id).success) cmd.set(".id", a.interface_id);
+      else cmd.raw(interfaceCondition(a.interface_id));
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(result)) return "Error: Cannot read the interface queue.";
       return isEmpty(result)
         ? `Queue interface '${a.interface_id}' not found.`
         : `QUEUE INTERFACE DETAILS:\n\n${result}`;
@@ -87,26 +84,37 @@ export const queueInterfaceTools: ToolModule = [
     inputSchema: {
       unset: unsetProperties,
       interface_id: z.string().describe("Interface name (e.g. 'ether1') or RouterOS '.id'"),
-      queue: z.string().describe("Queue-type name to apply to the interface"),
+      queue: z
+        .string()
+        .describe("Full queue type name, stable type ID or no-queue where supported"),
     },
     async handler(a, ctx) {
       ctx.info(`Updating queue interface: interface_id=${a.interface_id}`);
-      const selector = a.interface_id.startsWith("*")
-        ? `.id=${quoted(a.interface_id)}`
-        : `interface=${quoted(a.interface_id)}`;
-      const cmd = new Cmd(`/queue interface set [find ${selector}]`)
-        .set("queue", a.queue)
-        .unset(a.unset)
-        .build();
-
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to update queue interface: ${result}`;
-
-      const details = await executeMikrotikCommand(
-        `/queue interface print detail where ${selector}`,
+      if (a.unset?.length)
+        return "Error: Supply the queue directly. Use reset_routeros_properties to restore the default.";
+      const byId = rowId.safeParse(a.interface_id).success;
+      const id = await resolveSingleRowId(
+        "/queue interface",
+        "interface",
+        byId ? undefined : a.interface_id,
+        byId ? a.interface_id : undefined,
         ctx,
       );
-      return `Queue interface updated successfully:\n\n${details}`;
+      if (!id) return "Error: Expected one exact interface name or queue row ID.";
+      const cmd = new Cmd("/queue interface set").set("numbers", id);
+      const queue = await queueField(ctx, "/queue interface", cmd, "queue", a.queue);
+      if (!queue) return queueFieldError("queue");
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(result)) return "Error: RouterOS rejected the interface queue assignment.";
+      const error = await verifyQueue(ctx, "/queue interface", id, { queue });
+      if (error) return error;
+      const details = await executeMikrotikCommand(
+        new Cmd("/queue interface print detail where").set(".id", id).build(),
+        ctx,
+      ).catch(() => "");
+      return !details.trim() || looksLikeError(details)
+        ? `Queue assignment verified on ${id}.`
+        : `Queue interface updated successfully:\n\n${details}`;
     },
   }),
 ];

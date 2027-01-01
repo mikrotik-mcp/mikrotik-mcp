@@ -416,6 +416,9 @@ export async function resolveSingleRowId(
     | "/ip ipsec profile"
     | "/ip ipsec proposal"
     | "/queue type"
+    | "/queue tree"
+    | "/queue simple"
+    | "/queue interface"
     | "/interface bridge port"
     | "/routing bgp connection"
     | "/routing rip instance"
@@ -458,7 +461,8 @@ export async function resolveSingleRowId(
   else if (value !== undefined && (value.trim() || field === "service-name")) {
     if (
       field === "interface" &&
-      (menu === "/interface bridge port" ||
+      (menu === "/queue interface" ||
+        menu === "/interface bridge port" ||
         menu === "/ip dhcp-client" ||
         menu === "/ipv6 dhcp-client" ||
         menu === "/ipv6 nd")

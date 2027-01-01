@@ -76,7 +76,8 @@
       }
     },
     "name": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1
     },
     "new_name": {
       "description": "Optional replacement name. Verify references before renaming. The existing name selects one row and the result is checked by its stable ID.",
@@ -108,8 +109,8 @@
       "type": "string"
     },
     "time": {
-      "description": "Active time/days e.g. \"0s-1d,sun,mon,tue,wed,thu,fri,sat\"",
-      "type": "string"
+      "type": "string",
+      "description": "Start-end and weekdays, e.g. 08:00-17:30,mon,tue. Use whole seconds."
     },
     "comment": {
       "type": "string"

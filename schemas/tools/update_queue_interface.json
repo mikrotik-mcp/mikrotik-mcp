@@ -17,7 +17,7 @@
     },
     "queue": {
       "type": "string",
-      "description": "Queue-type name to apply to the interface"
+      "description": "Full queue type name, stable type ID or no-queue where supported"
     }
   },
   "required": ["interface_id", "queue"]

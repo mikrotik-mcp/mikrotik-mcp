@@ -26,6 +26,7 @@ const sent = vi.hoisted(() => ({ commands: [] as string[] }));
 const reply = (cmd: string): string => {
   sent.commands.push(cmd);
   if (/count-only/.test(cmd)) return "1";
+  if (cmd.startsWith(":put [/queue type find where name=")) return "*C";
   if (cmd.startsWith(":put")) return "*1";
   return ' 0   name="x" .id=*1 address=10.0.0.1/24 interface=ether1 disabled=no comment="c"';
 };
@@ -234,7 +235,11 @@ test("no READ tool sends a command that changes the router", { timeout: 300_000 
 /** The settings every `set` in these commands writes, with their values. */
 function settingsWritten(commands: string[]): Map<string, string> {
   const written = new Map<string, string>();
-  for (const command of commands) {
+  for (const [index, command] of commands.entries()) {
+    // The mock returns *C for a queue type selected by name, independently of the interface row.
+    const queueType = commands[index - 1]?.match(
+      /^:put \[\/queue type find where name=([\w.-]+)\]$/,
+    )?.[1];
     // Strings are taken out first, so a `;` or `=` inside one is not read as syntax.
     const strings: string[] = [];
     const masked = command.replace(/"(?:\\.|[^"\\])*"/g, (text) => `§${strings.push(text) - 1}§`);
@@ -276,6 +281,15 @@ function settingsWritten(commands: string[]): Map<string, string> {
           resolved.split(` ${variable} `).length === 2
         )
           continue;
+        if (
+          queueType &&
+          part.startsWith("/queue interface set ") &&
+          match[1] === "queue" &&
+          value === "*C"
+        ) {
+          written.set("queue", queueType);
+          continue;
+        }
         written.set(match[1]!, value);
       }
     }
@@ -306,6 +320,14 @@ test("only an unchanged PPP quota from the same field and row is preserved", () 
     cmd.replace("; ", "; :set quotaIn 0; "),
   ])
     expect(settingsWritten([changed]).has("limit-bytes-in")).toBe(true);
+});
+
+test("queue assignments retain only the type ID returned by an exact lookup", () => {
+  const lookup = ":put [/queue type find where name=lab]";
+  const write = "/queue interface set numbers=*1 queue=*C";
+  expect(settingsWritten([lookup, write]).get("queue")).toBe("lab");
+  expect(settingsWritten([lookup.replace("name=", "name~"), write]).get("queue")).toBe("*C");
+  expect(settingsWritten([lookup, write.replace("*C", "*D")]).get("queue")).toBe("*D");
 });
 
 test("exact interface-list writes retain their input provenance", () => {

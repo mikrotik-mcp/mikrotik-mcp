@@ -973,8 +973,9 @@ test("queue clears use per-field values and reject conflicting assignments", asy
   await run("update_queue_type", { name: "q", cake_rtt: "15ms", unset: ["cake_rtt_scheme"] });
   expect(command.mock.calls[2]?.[0]).toContain("cake-rtt=15ms cake-rtt-scheme=none");
   command.mockClear();
+  command.mockResolvedValueOnce("*A");
   await run("update_queue_tree", { name: "q", unset: ["burst-limit", "packet_mark"] });
-  expect(command.mock.calls[0]?.[0]).toContain('burst-limit=0 packet-mark=""');
+  expect(command.mock.calls[1]?.[0]).toContain('burst-limit=0 packet-mark=""');
 });
 test.each(["update_queue_tree", "update_simple_queue"])(
   "%s verifies a renamed queue by its original ID",
@@ -983,14 +984,18 @@ test.each(["update_queue_tree", "update_simple_queue"])(
       .mockResolvedValueOnce("")
       .mockResolvedValueOnce("*A")
       .mockResolvedValueOnce("0")
-      .mockResolvedValueOnce("");
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce(
+        name === "update_queue_tree" ? "found\nv=235" : "found\nv=0.235/0.235",
+      );
     expect(await run(name, { name: "missing", new_name: "other" })).toContain(
       "Expected exactly one",
     );
     expect(await run(name, { name: "q", new_name: "other", bucket_size: "0.235" })).toContain(
       "verified on *A",
     );
-    expect(command.mock.calls[3]?.[0]).toContain("set numbers=*A name=other bucket-size=");
+    expect(command.mock.calls[3]?.[0]).toContain("set name=other bucket-size=");
     expect(command.mock.calls[4]?.[0]).toContain("where .id=*A and name=other");
   },
 );

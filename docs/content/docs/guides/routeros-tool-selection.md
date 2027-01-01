@@ -3498,6 +3498,12 @@ A CAKE preset can override manual settings, including on a copy. To replace both
 
 [Simple queues](https://manual.mikrotik.com/docs/cli-reference/queue/simple/) accept upload/download pairs such as `1M/5M`. A single value applies in both directions. [Queue tree](https://manual.mikrotik.com/docs/cli-reference/queue/tree/) limits take a single value. Use whole seconds for burst times and increments of 0.001 for bucket sizes. `read_routeros_table` displays `0.235` for a tree bucket or simple queue total bucket. Set `as_string` to `false` with `value_name` to read the raw `235`.
 
+Use exact queue type and parent names or stable IDs. RouterOS may expand a partial name to an unintended match. Tree parents can also be interfaces or `global`. When copying a simple queue, use `place_before` to choose its position and check the returned ordering.
+
+For a simple queue, specify a schedule such as `"08:00-17:30,mon,tue"` with whole seconds and weekdays. Use a catch-all target (`0.0.0.0/0` or `::/0`) on its own. To remove an existing destination, pass `{"name":"lab","unset":["dst"]}` to `update_simple_queue`. Setting `dst` to a /0 can leave the old destination in effect.
+
+Use `get_queue_interface` to inspect the [interface assignment](https://manual.mikrotik.com/docs/cli-reference/queue/interface/). The update checks the configured `queue`. Check `active-queue` separately to see what the interface uses. Resetting the assignment without a queue checks it against `default-queue`.
+
 To clear a burst limit, use `unset: ["burst-limit"]` on the update tool. It sends `0/0` for a simple queue and `0` for a tree. A full reset also changes omitted settings. Supply `name` and the intended `disabled` state together with `target` for simple queues or `parent` for trees. For queue types, supply `name` and include `kind` when setting algorithm parameters. A name-only reset retains the algorithm and resets its parameters. If a write is unconfirmed, read the saved values before retrying.
 
 ## Check account limits

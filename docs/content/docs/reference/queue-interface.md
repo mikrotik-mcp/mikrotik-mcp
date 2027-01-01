@@ -24,7 +24,7 @@ List per-interface queue assignments (`/queue interface`). Shows which queue typ
 
 **Get Queue Interface Assignment** · Risk: **read**
 
-Get the queue-type assignment for a single interface (`/queue interface print detail`). Resolves by RouterOS '.id' first, then falls back to matching by interface name — pass either the interface name (e.g. 'ether1') or the '.id' from list_queue_interfaces. For all interfaces at once use list_queue_interfaces. Returns the full detail output for the matched entry including the interface name, queue type, and any active properties.
+Get the queue-type assignment for a single interface (`/queue interface print detail`). Use the exact interface name (e.g. 'ether1') or the '.id' from list_queue_interfaces. For all interfaces at once use list_queue_interfaces. Returns the full detail output for the matched entry including the interface name, queue type, and any active properties.
 
 | Parameter      | Required | Definition                                                           |
 | -------------- | -------- | -------------------------------------------------------------------- |
@@ -40,4 +40,4 @@ Assign a queue type to a specific interface (`/queue interface set`) — control
 | -------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `unset`        | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
 | `interface_id` | Yes      | Interface name (e.g. 'ether1') or RouterOS '.id' `{"type":"string"}`                                                                                                                                                                                         |
-| `queue`        | Yes      | Queue-type name to apply to the interface `{"type":"string"}`                                                                                                                                                                                                |
+| `queue`        | Yes      | Full queue type name, stable type ID or no-queue where supported `{"type":"string"}`                                                                                                                                                                         |

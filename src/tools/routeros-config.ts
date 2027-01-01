@@ -298,6 +298,7 @@ import { vrrpInterval, vrrpTimingError } from "./vrrp";
 import { wireguardKeepalive, wireguardMtu, clientMtu, preservePeerPort } from "./wireguard";
 import { dot1xTimer } from "./dot1x-server";
 import { lteFields, ltePin, legacyLte } from "./lte";
+import { queueField, queueFieldError, queueReferences, verifyQueue } from "./_queue-settings";
 import { graphAddress, graphCommentError } from "./tool-graphing";
 import { bgpOutputFile, bgpFileError, checkBgpOutput } from "./_bgp-output";
 import {
@@ -4358,6 +4359,10 @@ async function editIsisTemplate(
   return "Edit accepted. IS-IS template changes verified.";
 }
 
+function isQueuePath(path: string) {
+  return path === "/queue simple" || path === "/queue tree" || path === "/queue interface";
+}
+
 async function applyFields(
   ctx: ToolContext,
   menu: string,
@@ -4368,6 +4373,7 @@ async function applyFields(
   row?: string,
   reset = false,
 ) {
+  const queuePath = cli(menu);
   const { values, switches, unset: clearable } = fieldsOf(spec);
   if (dhcpCodeFields[menu] || dhcpAssignment(menu, "options")) {
     if (changes.name !== undefined && !String(changes.name).trim())
@@ -4755,12 +4761,17 @@ async function applyFields(
           return "Error: Supply exact existing interface or interface list names or stable IDs for uplink-interfaces.";
         cmd.set(key, uplinks.ids);
         changes[key] = uplinks.names;
+      } else if (isQueuePath(queuePath) && queueReferences.has(key)) {
+        const ref = await queueField(ctx, queuePath, cmd, key, String(scalar));
+        if (ref === undefined) return queueFieldError(key);
+        changes[key] = ref;
       } else if (menu === "/queue/simple" && pairedFields.has(key)) {
         const pair = (key === "priority" ? queuePriority : queuePairValue).safeParse(
           String(scalar),
         );
         if (!pair.success) return `Error: Invalid upload/download value for ${key}.`;
-        cmd.set(key, queuePair(pair.data)!);
+        changes[key] = queuePair(pair.data)!;
+        cmd.set(key, changes[key]);
       } else if (
         menu === "/container/config" &&
         ["memory-high", "memory-max", "swap-max"].includes(key)
@@ -7529,7 +7540,7 @@ export const routerConfigTools: ToolModule = [
           ? [command, account.expected]
           : (guarded?.approval ??
             (cmr_identity_secret ? [command, properties["local-id"]] : command)),
-        listReset
+        listReset || queue || menu === "/queue/interface"
           ? [state, properties]
           : menu === systemDashboard
             ? [state, properties["uplink-interfaces"]]
@@ -7694,6 +7705,12 @@ export const routerConfigTools: ToolModule = [
         if (reply.trim() === "skipped" && dhcpAllocationRules[menu])
           return "Error: Static DHCP row changed. Reset skipped.";
         const after = reply.trim() ? undefined : await snapshot();
+        if (after && id && isQueuePath(path)) {
+          return (
+            (await verifyQueue(ctx, path, id, properties)) ??
+            "Queue reset verified. Review omitted defaults."
+          );
+        }
         if (after && id && queueInput)
           return (
             (await verifyQueueType(ctx, id, String(properties.name), queueInput)) ??

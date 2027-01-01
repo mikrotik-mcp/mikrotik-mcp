@@ -109,7 +109,7 @@ export async function prepareSelectorChange(
       ? cmd.raw(interfaceCondition(value))
       : cmd.set(field, value);
   const find = match(new Cmd(`${path} find where`), current);
-  if (field === "interface") find.raw("and !dynamic");
+  if (field === "interface" || path === "/queue simple") find.raw("and !dynamic");
   if (field === "slot") find.raw("and mounted=no and raid-master=none and swap=no");
   const id = (
     await executeMikrotikCommand(new Cmd(":put").raw(`[${find.build()}]`).build(), ctx)

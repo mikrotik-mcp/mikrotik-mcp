@@ -358,6 +358,10 @@ beforeEach(() => {
       text.startsWith(":put [/ipv6 dhcp-client find where ") ||
       /^:put \[\/ip ipsec (peer|profile|proposal) find where name=/.test(text) ||
       text.startsWith(":put [/queue type find where name=") ||
+      text.startsWith(":put [/queue interface find where ") ||
+      text.startsWith(":put [/queue simple find where ") ||
+      text.startsWith(":put [/queue tree find where ") ||
+      text.startsWith(":put ([/queue tree find where ") ||
       text.startsWith(":put [/routing rip instance find where name=")
     )
       return "*A";
