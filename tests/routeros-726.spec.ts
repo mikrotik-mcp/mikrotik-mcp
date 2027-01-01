@@ -3022,7 +3022,8 @@ test.each([
     .mockResolvedValueOnce("*F")
     .mockResolvedValueOnce("1");
   if (name === "add_mpls_interface") command.mockResolvedValueOnce("found\nv=ether2\nv=false");
-  if (name === "add_routing_filter_rule") command.mockResolvedValueOnce("1");
+  if (name === "add_routing_filter_rule" || name === "add_routing_filter_num_list")
+    command.mockResolvedValueOnce("1");
   if (name === "add_bridge_port")
     command.mockResolvedValueOnce("found\nv=bridge1\nv=ether2\nv=false");
   command.mockResolvedValueOnce("*A\n*F\n*B");
@@ -3912,6 +3913,9 @@ test("generic add validates selectors and verifies the inserted position in each
     "/disk/btrfs/transfer": { type: "send", file: "disk1/new.send" },
     "/routing/pimsm/igmp-interface-template": { instance: "lab", disabled: true },
     "/routing/filter/select-rule": { chain: "test", "do-take": 1 },
+    "/routing/filter/community-list": { list: "lab", communities: "65000:1" },
+    "/routing/filter/community-ext-list": { list: "lab", communities: "rt:65000:1" },
+    "/routing/filter/community-large-list": { list: "lab", communities: "65000:1:2" },
     "/interface/lte": { master: "lte1", name: "lte-2", "apn-profile": "work", disabled: true },
     "/iot/mqtt/subscriptions": { broker: "lab", topic: "telemetry" },
     "/ip/reverse-proxy": { sni: "copy.example" },
@@ -4057,6 +4061,7 @@ test("generic add validates selectors and verifies the inserted position in each
                       menu === "/interface/list" ||
                       menu === "/interface/list/member" ||
                       menu === "/ipv6/nd/proxy" ||
+                      menu.startsWith("/routing/filter/community") ||
                       menu.startsWith("/interface/macsec") ||
                       menu === "/ip/socks/access" ||
                       menu === "/ip/reverse-proxy" ||
@@ -4084,6 +4089,7 @@ test("generic add validates selectors and verifies the inserted position in each
         );
       if (
         (menu.startsWith("/ip/proxy/") ||
+          menu.startsWith("/routing/filter/community") ||
           menu.startsWith("/mpls/ldp/") ||
           menu === "/ip/socks/access" ||
           menu === "/ip/hotspot/ip-binding" ||
@@ -4311,6 +4317,118 @@ test("proxy action data is only applied to redirects and URL appends, including 
   );
 });
 
+test("7.17.2 rejects ignored routing filter placement before adding a row", async () => {
+  Object.assign(version, { minor: 17, patch: 2 });
+  try {
+    expect(
+      await run("add_routing_filter_num_list", { list: "lab", range: "0", place_before: "*F" }),
+    ).toContain("ignores place-before");
+    for (const type of ["community", "community-ext", "community-large"]) {
+      const menu = `/routing/filter/${type}-list`;
+      expect(
+        await run("add_routeros_item", {
+          menu,
+          confirm_menu: menu,
+          properties: { list: "lab", regexp: "abc", "place-before": "*F" },
+        }),
+      ).toContain("ignores place-before");
+    }
+    expect(command).not.toHaveBeenCalled();
+  } finally {
+    Object.assign(version, { minor: 26, patch: 0 });
+  }
+});
+
+test("number lists verify one stable ID and preserve the full unsigned range", async () => {
+  for (const range of ["0010", "-1", "20-10", "1,2", "18446744073709551616"]) {
+    await expect(run("add_routing_filter_num_list", { list: "lab", range })).rejects.toThrow();
+  }
+  await expect(run("remove_routing_filter_num_list", { entry_id: "*A,*B" })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1").mockResolvedValueOnce("1");
+  expect(
+    await run("add_routing_filter_num_list", {
+      list: "lab",
+      range: "0-0xffffffffffffffff",
+      disabled: true,
+    }),
+  ).toContain("verified *F");
+  expect(command.mock.calls[0]?.[0]).toContain(
+    "add list=lab range=0-18446744073709551615 disabled=yes",
+  );
+  expect(command.mock.lastCall?.[0]).toContain('[:tostr $"range"]="0-18446744073709551615"');
+  command.mockResolvedValueOnce("*A\n*F").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await run("remove_routing_filter_num_list", { entry_id: "1" })).toContain("unconfirmed");
+  expect(command.mock.calls.at(-2)?.[0]).toBe("/routing filter num-list remove numbers=*F");
+  expect(command.mock.lastCall?.[0]).toContain("count-only where .id=*F");
+});
+
+test.each([
+  [
+    "community-list",
+    "no-export,local-as,1:02",
+    "no-export,no-export-subconfed,1:2",
+    "no-export;no-export-subconfed;1:2",
+  ],
+  ["community-large-list", "4294967295:42:0", "4294967295:42:0", "4294967295:42:0"],
+  [
+    "community-ext-list",
+    "rt:65000:3,soo:192.0.2.1:12,18446744073709551615,0x8000000000000000",
+    "rt:65000:3,soo:192.0.2.1:12,-1,-9223372036854775808",
+    "rt:65000:3;soo:192.0.2.1:12;18446744073709551615;9223372036854775808",
+  ],
+])(
+  "%s checks the stored values and rejects an unconfirmed replacement",
+  async (type, communities, wire, stored) => {
+    const menu = `/routing/filter/${type}`;
+    command.mockResolvedValueOnce("*B").mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+    expect(
+      await run("add_routeros_item", {
+        menu,
+        confirm_menu: menu,
+        properties: { list: "lab", communities, disabled: true },
+      }),
+    ).toContain("unconfirmed");
+    expect(command.mock.calls[0]?.[0]).toContain(`communities=${wire}`);
+    expect(command.mock.lastCall?.[0]).toContain(`[:tostr $"communities"]="${stored}"`);
+    expect(command.mock.lastCall?.[0]).toContain('[:tostr $"regexp"]=""');
+  },
+);
+
+test.each([
+  ["community-list", { list: "lab" }],
+  ["community-list", { list: "lab", communities: "65536:1" }],
+  ["community-list", { list: "lab", communities: "no-export", regexp: "abc" }],
+  ["community-large-list", { list: "lab", communities: "1:2:4294967296" }],
+  ["community-ext-list", { list: "lab", communities: "rt:192.0.2.1:65536" }],
+  ["community-ext-list", { list: "lab", communities: "18446744073709551616" }],
+  ["community-ext-list", { list: "lab", communities: 9007199254740992 }],
+])("rejects ambiguous or lossy %s writes before creation", async (type, properties) => {
+  const menu = `/routing/filter/${type}`;
+  expect(await run("add_routeros_item", { menu, confirm_menu: menu, properties })).toMatch(
+    /^Error:/,
+  );
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("clearing a community matcher protects the other mode and checks both after writing", async () => {
+  const menu = "/routing/filter/community-list",
+    id = "*A";
+  const clear = () =>
+    run("edit_routeros_item", { menu, id, confirm_target: `${menu} ${id}`, unset: ["regexp"] });
+  command.mockResolvedValueOnce("0");
+  expect(await clear()).toContain("other matcher");
+  expect(command.mock.lastCall?.[0]).toContain('[:tostr $"communities"]=""');
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1");
+  expect(await clear()).toContain("verified");
+  expect(command.mock.calls.at(-2)?.[0]).toContain('set numbers=*A communities=""');
+  expect(command.mock.lastCall?.[0]).toContain('[:tostr $"regexp"]=""');
+});
+
 test("insert warns on ignored order and never repeats a write after unverifiable placement", async () => {
   const menu = "/routing/filter/community-list";
   const add = () =>
@@ -4331,6 +4449,7 @@ test("insert warns on ignored order and never repeats a write after unverifiable
       .mockReset()
       .mockResolvedValueOnce("1")
       .mockResolvedValueOnce("*B")
+      .mockResolvedValueOnce("1")
       .mockResolvedValueOnce("1")
       .mockResolvedValueOnce(order);
     expect(await add()).toContain(message);

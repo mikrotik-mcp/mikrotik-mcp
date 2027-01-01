@@ -108,7 +108,7 @@ const operator = negatable(
 ).describe(
   "any, equal, includes or subset. Append -list for a named list. Prefix with ! to negate.",
 );
-const known = new Set([
+export const knownCommunities = new Set([
   "accept-own",
   "accept-own-nh",
   "blackhole",
@@ -135,7 +135,7 @@ const communities = (valid: (v: string) => boolean) =>
     .min(1)
     .max(1024)
     .refine((v) => v.split(",").every(valid));
-const standard = communities((v) => known.has(v) || components(v, 2, 65535)).describe(
+const standard = communities((v) => knownCommunities.has(v) || components(v, 2, 65535)).describe(
   "Comma-separated AS:value or well-known communities.",
 );
 const large = communities((v) => components(v, 3, uint32)).describe(

@@ -46124,7 +46124,7 @@
           },
           "range": {
             "type": "string",
-            "description": "Numeric range or single value, e.g. \"65000-65010\" or \"100\""
+            "description": "One unsigned 64-bit integer or ascending range such as 65000-65010. Use decimal without leading zeroes or hexadecimal with 0x."
           },
           "comment": {
             "type": "string"
@@ -46149,7 +46149,8 @@
         "properties": {
           "entry_id": {
             "type": "string",
-            "description": "Entry id, e.g. \"*3\""
+            "pattern": "^(?:\\*[0-9a-fA-F]+|\\d+)$",
+            "description": "One stable .id from list_routing_filter_num_lists or one zero-based row position."
           }
         },
         "required": ["entry_id"]

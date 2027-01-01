@@ -22,7 +22,7 @@
     },
     "range": {
       "type": "string",
-      "description": "Numeric range or single value, e.g. \"65000-65010\" or \"100\""
+      "description": "One unsigned 64-bit integer or ascending range such as 65000-65010. Use decimal without leading zeroes or hexadecimal with 0x."
     },
     "comment": {
       "type": "string"

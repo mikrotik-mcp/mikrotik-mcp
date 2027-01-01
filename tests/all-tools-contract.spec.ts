@@ -147,6 +147,7 @@ function synthValue(schema: z.ZodTypeAny, fieldName = ""): unknown {
   if (type === "string" || type === "ZodString") {
     const lower = fieldName.toLowerCase();
     if (lower === "command" || lower.endsWith("_command")) return "/system identity print";
+    if (lower === "range") return "10-20";
     if (lower.includes("ipv6")) return "2001:db8::1";
     if (lower.includes("cidr") || lower.includes("subnet") || lower.includes("network")) {
       return "192.0.2.0/24";

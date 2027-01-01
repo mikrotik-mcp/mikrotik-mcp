@@ -109,7 +109,7 @@ Adds a numeric range entry to a named num-list (`/routing filter num-list add`) 
 | `place_before` | No       | Insert before this stable .id and check the resulting order. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                       |
 | `disabled`     | No       | `{"type":"boolean"}`                                                                                                                                                 |
 | `list`         | Yes      | Num-list name to add to `{"type":"string"}`                                                                                                                          |
-| `range`        | Yes      | Numeric range or single value, e.g. "65000-65010" or "100" `{"type":"string"}`                                                                                       |
+| `range`        | Yes      | One unsigned 64-bit integer or ascending range such as 65000-65010. Use decimal without leading zeroes or hexadecimal with 0x. `{"type":"string"}`                   |
 | `comment`      | No       | `{"type":"string"}`                                                                                                                                                  |
 
 ## remove_routing_filter_num_list
@@ -118,9 +118,9 @@ Adds a numeric range entry to a named num-list (`/routing filter num-list add`) 
 
 Permanently removes a numeric range entry from a num-list (`/routing filter num-list remove`) on RouterOS v7. `entry_id` takes the `.id` from list_routing_filter_num_lists (e.g. `"*3"`). Removing an entry affects any routing filter rule that matches against the parent list by name. To add entries use add_routing_filter_num_list.
 
-| Parameter  | Required | Definition                              |
-| ---------- | -------- | --------------------------------------- |
-| `entry_id` | Yes      | Entry id, e.g. "*3" `{"type":"string"}` |
+| Parameter  | Required | Definition                                                                                                                                    |
+| ---------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entry_id` | Yes      | One stable .id from list_routing_filter_num_lists or one zero-based row position. `{"type":"string","pattern":"^(?:\\*[0-9a-fA-F]+\|\\d+)$"}` |
 
 ## review_routing_filter
 

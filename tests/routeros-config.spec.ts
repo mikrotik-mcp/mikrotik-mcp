@@ -233,6 +233,8 @@ function sample(menu: string, spec: FieldList) {
     if (spec.values.split(" ").includes("name"))
       return { properties: { name: "lab" }, expected: "name=lab" };
   }
+  if (menu.startsWith("/routing/filter/community") && spec.values?.includes("copy-from"))
+    return { properties: { list: "lab", regexp: "abc" }, expected: "list=lab regexp=abc" };
   if (menu === "/routing/filter/select-rule")
     return { properties: { chain: "test", "do-take": 1 }, expected: "chain=test do-take=1" };
   if (menu === provider && spec.values?.includes("copy-from"))
@@ -502,27 +504,29 @@ test("every supported table edit binds exactly one present row and one selected 
       menu === "/zerotier/peer/hint"
         ? `:local hints [${path} get number=*A value-name=addresses]; :if ([:len $hints]>0) do={ ${path} set numbers=*A ${expected} addresses=$hints } else={ ${path} set numbers=*A ${expected} }; :if ($hints!=[${path} get number=*A value-name=addresses]) do={ :put "failure: ZeroTier addresses changed" }`
         : `${path} set numbers=*A ${expected}`,
-      menu.startsWith("/interface/mesh")
-        ? expect.stringContaining(`${path} find where .id=*A and !dynamic`)
-        : menu === "/ip/dns/forwarders" ||
-            menu.startsWith("/mpls/traffic-eng/") ||
-            mplsRules.includes(menu)
-          ? expect.stringContaining(`${path} find where .id=*A`)
-          : port
-            ? expect.stringMatching(
-                /^:local ids \[\/interface bridge port find where \.id=\*A and !dynamic\].*"auto-isolate"/,
-              )
-            : menu === "/ip/socksify"
-              ? `${check} and !dynamic and ${expected}`
-              : staged ||
-                  dudeCases.some(([path]) => path === menu) ||
-                  checkedIpRows.includes(menu) ||
-                  ipsecRows.includes(menu) ||
-                  menu.startsWith("/openflow") ||
-                  menu === "/zerotier/peer/hint" ||
-                  menu.startsWith("/interface/macsec")
-                ? `${check} and ${menu.startsWith("/ipv6/nd/") ? expected.replace(/^(.*)=no$/, "!$1") : expected.replaceAll(" ", " and ")}`
-                : check,
+      menu.startsWith("/routing/filter/community") || menu === "/routing/filter/num-list"
+        ? `${check} and !disabled`
+        : menu.startsWith("/interface/mesh")
+          ? expect.stringContaining(`${path} find where .id=*A and !dynamic`)
+          : menu === "/ip/dns/forwarders" ||
+              menu.startsWith("/mpls/traffic-eng/") ||
+              mplsRules.includes(menu)
+            ? expect.stringContaining(`${path} find where .id=*A`)
+            : port
+              ? expect.stringMatching(
+                  /^:local ids \[\/interface bridge port find where \.id=\*A and !dynamic\].*"auto-isolate"/,
+                )
+              : menu === "/ip/socksify"
+                ? `${check} and !dynamic and ${expected}`
+                : staged ||
+                    dudeCases.some(([path]) => path === menu) ||
+                    checkedIpRows.includes(menu) ||
+                    ipsecRows.includes(menu) ||
+                    menu.startsWith("/openflow") ||
+                    menu === "/zerotier/peer/hint" ||
+                    menu.startsWith("/interface/macsec")
+                  ? `${check} and ${menu.startsWith("/ipv6/nd/") ? expected.replace(/^(.*)=no$/, "!$1") : expected.replaceAll(" ", " and ")}`
+                  : check,
     ]);
   }
 });
@@ -1218,6 +1222,7 @@ test("all creation menus discover their own fields and check the returned stable
     command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
     if (
       menu === provider ||
+      menu.startsWith("/routing/filter/community") ||
       dudeCases.some(([path]) => path === menu) ||
       checkedIpRows.includes(menu) ||
       ipsecRows.includes(menu) ||
@@ -1281,6 +1286,11 @@ test("all creation menus discover their own fields and check the returned stable
       `${path} print count-only where .id=*F`,
       ...(menu === "/ip/socksify"
         ? [`${path} print count-only where .id=*F and !dynamic and disabled=yes and name=lab`]
+        : []),
+      ...(menu.startsWith("/routing/filter/community")
+        ? [
+            `${path} print count-only where .id=*F and ([:tostr $"list"]="lab") and ([:tostr $"communities"]="") and ([:tostr $"regexp"]="abc")`,
+          ]
         : []),
       ...(menu === provider ||
       dudeCases.some(([path]) => path === menu) ||
@@ -2160,8 +2170,9 @@ test("only documented writable properties can be cleared, including dotted and n
         .mockResolvedValueOnce('{"checked":true}');
     await run(tool, { menu, ...confirm, unset: ordinary });
     const base = `/${menu.slice(1).replaceAll("/", " ")} set${row ? " numbers=*A" : ""}`;
-    const expected =
-      menu === "/routing/isis/interface-template"
+    const expected = menu.startsWith("/routing/filter/community")
+      ? `${base} communities=""`
+      : menu === "/routing/isis/interface-template"
         ? `${base} interfaces="" !${unset.slice(1).join(" !")}`
         : `${base} !${ordinary.join(" !")}`;
     if (menu === "/cmr" || menu === "/cmr/client")

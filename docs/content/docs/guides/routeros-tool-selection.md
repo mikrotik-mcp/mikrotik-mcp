@@ -3279,6 +3279,22 @@ Omitting the source can erase it. The tool rejects duplicate sources and request
 Check the preview and repeat the request with its `confirm_target`. Source verification confirms the saved row and disabled state.
 CHR 7.26rc4 omitted the TLS setting on readback. Check the certificate and import status separately.
 
+## Manage routing filter lists
+
+Use `add_routing_filter_num_list` to add one [number or inclusive range](https://manual.mikrotik.com/docs/cli-reference/routing/filter/num-list/). Pass decimal text such as `"0-4294967295"` or hexadecimal such as `"0xFA"`. The maximum is `18446744073709551615`. Avoid leading zeroes because RouterOS interprets `0010` as 8. Use the ID returned by the add tool or `list_routing_filter_num_lists` to remove one row. A position refers to the full table, including other lists.
+
+For a new community row, call `add_routeros_item` with `list` and either `communities` or `regexp`. A copy can inherit the matcher. Use `edit_routeros_item` to replace it. A regular expression matches existing communities. To append or set values in a filter rule, supply concrete communities.
+
+| Menu                                                                                                        | Example for `communities`                            |
+| ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| [community-list](https://manual.mikrotik.com/docs/cli-reference/routing/filter/community-list/)             | `"65000:1,no-export,local-as"`                       |
+| [community-large-list](https://manual.mikrotik.com/docs/cli-reference/routing/filter/community-large-list/) | `"4294967295:42:0,65000:1:2"`                        |
+| [community-ext-list](https://manual.mikrotik.com/docs/cli-reference/routing/filter/community-ext-list/)     | `"rt:65000:100,soo:192.0.2.1:12,0xffffffffffffffff"` |
+
+CHR 7.17.2, 7.25.3 and 7.26rc4 accept `no-export-subconfed` for the documented `local-as` name. The tool translates it before writing. Pass raw extended communities as strings to keep all 64 bits. RouterOS clamps positive inputs above the signed 64-bit maximum. The tool sends the equivalent signed value and checks the unsigned result.
+
+On these three versions, all four lists retained omitted properties on reset and ignored `place-before`. The tools reject a placement request before adding a row. To clear a community matcher use `unset` with the active field, or explicitly clear both with `["communities", "regexp"]`. Native `!regexp` can restore older values. The tool writes an empty community list and verifies both fields. Review dependent routing rules before changing an active row.
+
 ## Set a routing selection rule
 
 Use `add_routeros_item` with `/routing/filter/select-rule`. Supply a `chain` and one [selection action](https://manual.mikrotik.com/docs/cli-reference/routing/filter/select-rule/). For example, set `properties` to `{"chain":"lab","do-select-num":"distance>smallest-none-best","disabled":true}`. Grouping takes a target chain, as in `"do-group-prfx":"dst>next"`. Use `describe_routeros_fields` to list the supported properties and comparisons.

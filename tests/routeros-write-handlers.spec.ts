@@ -231,6 +231,7 @@ const cases = moduleCatalog.flatMap((module) => {
     const args = argsFor(tool.inputSchema);
     if (!args) return [];
     if (tool.name === "enable_disk_self_encryption") Object.assign(args, opalActivation);
+    if (tool.name === "add_routing_filter_num_list") args.range = "10-20";
     if (tool.name === "remove_traffic_flow_target") args.numbers = "*A";
     if (tool.name === "add_ipv6_address") args.address = "2001:db8:1::1/64";
     if (tool.name === "add_ipv6_address_list_entry") args.address = "2001:db8::1";

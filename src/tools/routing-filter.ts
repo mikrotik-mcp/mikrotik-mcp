@@ -1,5 +1,5 @@
 /** Routing filters — `/routing filter rule`, `select-rule`, `num-list` (RouterOS v7). */
-import { reviewRequest, wizardCommand } from "./_filter-wizard";
+import { knownCommunities, reviewRequest, wizardCommand } from "./_filter-wizard";
 import { isRouterOS6 } from "../core/routeros-v6";
 import {
   DANGEROUS,
@@ -9,7 +9,7 @@ import {
   DESTRUCTIVE,
   defineTool,
 } from "../core/registry";
-import { unsetProperties } from "../core/schema";
+import { bgpRd, unsetProperties } from "../core/schema";
 import { ruleResolver } from "./_resolve-rule-id";
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
@@ -24,11 +24,146 @@ import {
   commandUnsupported,
   Cmd,
   quoted,
-  quoteValue,
 } from "../core/routeros";
 
 const UNSUPPORTED =
   "Routing filters are not available on this device (requires RouterOS v7 with the routing package).";
+
+const numList = "/routing filter num-list";
+const standardList = "/routing/filter/community-list";
+const extendedList = "/routing/filter/community-ext-list";
+const largeList = "/routing/filter/community-large-list";
+export const filterLists = [standardList, extendedList, largeList, "/routing/filter/num-list"];
+export const filterListWarning =
+  "On CHR 7.17.2, 7.25.3 and 7.26rc4 omitted fields persist. For community lists, choose either communities or regexp. Check dependent routing rules before changing an active list.";
+
+const maxUnsigned = 0xffffffffffffffffn;
+/** RouterOS treats leading zeroes in numeric ranges as octal. */
+function canonicalRange(value: string) {
+  const parts = value.split("-");
+  if (
+    parts.length > 2 ||
+    !parts.every((part) => /^(?:0|[1-9]\d{0,19}|0x[\da-f]{1,16})$/i.test(part))
+  )
+    return;
+  const [lo, hi = lo] = parts.map(BigInt);
+  if (lo <= hi && hi <= maxUnsigned) return lo === hi ? String(lo) : `${lo}-${hi}`;
+}
+export const filterRange = z
+  .string()
+  .refine(canonicalRange)
+  .describe(
+    "One unsigned 64-bit integer or ascending range such as 65000-65010. Use decimal without leading zeroes or hexadecimal with 0x.",
+  );
+
+/** Convert documented names and integers to exact RouterOS community values. */
+function communityValue(menu: string, value: string) {
+  if (menu === standardList) {
+    if (value === "local-as") return "no-export-subconfed";
+    if (knownCommunities.has(value)) return value;
+  }
+  if (menu === extendedList) {
+    if (/^(rt|soo):/.test(value)) {
+      const target = value.slice(value.indexOf(":") + 1);
+      return bgpRd.safeParse(target).success && target !== "0:0" ? value : undefined;
+    }
+    if (!/^(?:-?\d{1,20}|0x[\da-f]{1,16})$/i.test(value)) return;
+    const raw = BigInt(value);
+    if (raw < -(1n << 63n) || raw > maxUnsigned) return;
+    // CHR clamps positive raw values above INT64_MAX. Negative inputs preserve all 64 bits.
+    return String(BigInt.asIntN(64, raw));
+  }
+  const parts = value.split(":");
+  const large = menu === largeList;
+  if (
+    parts.length !== (large ? 3 : 2) ||
+    !parts.every(
+      (part) =>
+        /^(?:\d{1,10}|0x[\da-f]{1,8})$/i.test(part) && Number(part) <= (large ? 4294967295 : 65535),
+    )
+  )
+    return;
+  return parts.map(Number).join(":");
+}
+
+/** Normalize add, edit and reset before any list mutation. */
+export function prepareFilterList(
+  menu: string,
+  changes: Record<string, string | boolean | number>,
+  creating: boolean,
+) {
+  if (
+    (creating || changes.list !== undefined) &&
+    (typeof changes.list !== "string" || !changes.list.trim())
+  )
+    return "Error: Supply a nonempty routing filter list name.";
+  if (menu === "/routing/filter/num-list") {
+    if (changes.range !== undefined) {
+      const range = canonicalRange(String(changes.range));
+      if (!range || (typeof changes.range === "number" && !Number.isSafeInteger(changes.range)))
+        return `Error: ${filterRange.description}`;
+      changes.range = range;
+    }
+    return;
+  }
+  if (changes.communities !== undefined && changes.regexp !== undefined)
+    return "Error: Supply either communities or regexp. Each replaces the other.";
+  if (
+    creating &&
+    (changes.communities === undefined || changes.communities === "") &&
+    !changes.regexp
+  )
+    return "Error: Supply communities or regexp for the new entry.";
+  if (changes.regexp !== undefined && typeof changes.regexp !== "string")
+    return "Error: Supply a text regexp.";
+  if (changes.communities !== undefined && changes.communities !== "") {
+    if (typeof changes.communities === "number" && !Number.isSafeInteger(changes.communities))
+      return "Error: Supply raw community integers as exact strings.";
+    const values = String(changes.communities)
+      .split(",")
+      .map((token) => communityValue(menu, token.trim()));
+    if (values.includes(undefined))
+      return "Error: Invalid communities. Use AS:value or a well-known name for standard lists, three uint32 values for large lists, and rt:target, soo:target or raw 64-bit integers for extended lists.";
+    changes.communities = values.join(",");
+  }
+}
+
+/** Match the active form and all supplied properties on the exact row. */
+export async function verifyFilterList(
+  ctx: ToolContext,
+  path: string,
+  id: string,
+  fields: {
+    list?: string;
+    range?: string;
+    communities?: string;
+    regexp?: string;
+    comment?: string;
+    disabled?: boolean;
+  },
+  unset: string[] = [],
+) {
+  const check = new Cmd(`${path} print count-only where`).set(".id", id);
+  if (fields.disabled !== undefined) check.raw("and").switch("disabled", fields.disabled);
+  for (const key of ["list", "range", "comment", "communities", "regexp"] as const) {
+    let value = fields[key];
+    if (key === "communities" || key === "regexp") {
+      if (
+        value === undefined &&
+        (unset.length || fields.communities !== undefined || fields.regexp !== undefined)
+      )
+        value = "";
+      if (key === "communities" && value)
+        value = value
+          .split(",")
+          .map((v) => (v.startsWith("-") ? String(BigInt.asUintN(64, BigInt(v))) : v))
+          .join(";");
+    }
+    if (value !== undefined) check.raw("and").raw(`([:tostr $"${key}"]=${quoted(value)})`);
+  }
+  if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
+    return "Error: Routing filter list entry unconfirmed. Read the row before retrying.";
+}
 
 const filterChain = z.string().min(1);
 const ruleReference = z
@@ -325,7 +460,7 @@ export const routingFilterTools: ToolModule = [
       const filters: string[] = [];
       if (a.list_filter) filters.push(`list=${quoted(a.list_filter)}`);
       const result = await executeMikrotikCommand(
-        `/routing filter num-list print detail${whereClause(filters)}`,
+        `/routing filter num-list print detail show-ids${whereClause(filters)}`,
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;
@@ -349,25 +484,25 @@ export const routingFilterTools: ToolModule = [
     inputSchema: {
       ...addSelectors,
       disabled: z.boolean().optional(),
-      list: z.string().describe("Num-list name to add to"),
-      range: z.string().describe('Numeric range or single value, e.g. "65000-65010" or "100"'),
+      list: z
+        .string()
+        .refine((value) => !!value.trim())
+        .describe("Num-list name to add to"),
+      range: filterRange,
       comment: z.string().optional(),
     },
     async handler(a, ctx) {
       ctx.info(`Adding num-list entry to ${a.list}`);
+      const range = canonicalRange(a.range);
+      if (!range) return `Error: ${filterRange.description}`;
       const cmd = new Cmd("/routing filter num-list add")
         .set("list", a.list)
-        .set("range", a.range)
+        .set("range", range)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled);
-      if (a.place_before || a.copy_from)
-        return addVerifiedRow("/routing filter num-list", cmd, ctx, a);
-
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-      if (commandUnsupported(result)) return UNSUPPORTED;
-      if (looksLikeError(result)) return `Failed to add num-list entry: ${result}`;
-      const t = result.trim();
-      return t ? `Num-list entry added (id ${t}).` : "Num-list entry added successfully.";
+      return addVerifiedRow(numList, cmd, ctx, a, (id) =>
+        verifyFilterList(ctx, numList, id, { ...a, range }),
+      );
     },
   }),
 
@@ -380,16 +515,28 @@ export const routingFilterTools: ToolModule = [
       '`entry_id` takes the `.id` from list_routing_filter_num_lists (e.g. `"*3"`). ' +
       "Removing an entry affects any routing filter rule that matches against the parent list by name. " +
       "To add entries use add_routing_filter_num_list.",
-    inputSchema: { entry_id: z.string().describe('Entry id, e.g. "*3"') },
+    inputSchema: {
+      entry_id: ruleReference.describe(
+        "One stable .id from list_routing_filter_num_lists or one zero-based row position.",
+      ),
+    },
     async handler(a, ctx) {
       ctx.info(`Removing num-list entry ${a.entry_id}`);
+      const id = await ruleResolver(numList)(a.entry_id, ctx);
+      if (!id)
+        return commandUnsupported(await executeMikrotikCommand(`${numList} print count-only`, ctx))
+          ? UNSUPPORTED
+          : "Error: Entry not found. Refresh list_routing_filter_num_lists.";
       const result = await executeMikrotikCommand(
-        `/routing filter num-list remove ${quoteValue(a.entry_id)}`,
+        new Cmd(`${numList} remove`).set("numbers", id).build(),
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to remove num-list entry: ${result}`;
-      return `Num-list entry '${a.entry_id}' removed successfully.`;
+      const check = new Cmd(`${numList} print count-only where`).set(".id", id);
+      if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "0")
+        return "Error: Removal unconfirmed. Refresh list_routing_filter_num_lists.";
+      return `Num-list entry '${id}' removed successfully.`;
     },
   }),
   defineTool({

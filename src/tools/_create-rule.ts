@@ -2,7 +2,7 @@ import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolContext } from "../core/context";
 import { rowId, addressLiteral, interfaceCondition, interfaceNameError } from "./_row-operation";
-import { routerOSVersion, printWithRowIds } from "../core/routeros-v6";
+import { routerOSVersion, printWithRowIds, isRouterOS7172 } from "../core/routeros-v6";
 import {
   Cmd,
   commandUnsupported,
@@ -99,8 +99,9 @@ export async function addVerifiedRow(
   if (before && (appendsOnly || bridgeZero)) {
     const version = await routerOSVersion(ctx.device);
     const v7253 = version?.major === 7 && version.minor === 25 && version.patch === 3;
-    if (appendsOnly && (v7253 || version?.raw === "7.26rc4"))
-      return `Error: RouterOS ${v7253 ? "7.25.3" : "7.26rc4"} ignores place-before for this list. No row added.`;
+    const oldList = path.startsWith("/routing filter ") && isRouterOS7172(version);
+    if (appendsOnly && (oldList || v7253 || version?.raw === "7.26rc4"))
+      return `Error: RouterOS ${oldList ? "7.17.2" : v7253 ? "7.25.3" : "7.26rc4"} ignores place-before for this list. No row added.`;
     if (bridgeZero && v7253 && (await listItemIds(path, ctx))[0] !== "*0")
       return "Error: RouterOS 7.25.3 cannot insert before bridge port *0 outside the first position. No row added.";
   }

@@ -5,7 +5,8 @@
   "properties": {
     "entry_id": {
       "type": "string",
-      "description": "Entry id, e.g. \"*3\""
+      "pattern": "^(?:\\*[0-9a-fA-F]+|\\d+)$",
+      "description": "One stable .id from list_routing_filter_num_lists or one zero-based row position."
     }
   },
   "required": ["entry_id"]

@@ -60,7 +60,14 @@ import {
 } from "./_logging-action";
 import { flowMenu, flowSource, flowPath, flowAddress, verifyFlowTarget } from "./_flow-target";
 import { macAccessCommand } from "./tool-mac-server";
-import { filterMismatch } from "./routing-filter";
+import {
+  filterLists,
+  filterListWarning,
+  prepareFilterList,
+  verifyFilterList,
+  filterRange,
+  filterMismatch,
+} from "./routing-filter";
 import {
   firewallResetError,
   firewallSnapshot,
@@ -1089,6 +1096,7 @@ const policyRows = new Set([
 ]);
 const vteps = "/interface/vxlan/vteps";
 const verifiedIpRows = new Set([
+  ...filterLists,
   "/interface/list",
   "/interface/list/member",
   "/ipv6/nd",
@@ -2680,6 +2688,11 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
         "Use comma-separated IPv4 or IPv6 start-end pairs in ascending order, e.g. 192.0.2.1-192.0.2.15. Repeat the address for one host. Use an empty string to clear.",
       ),
   },
+  "/routing/filter/num-list": {
+    range: z
+      .union([filterRange, z.number().int().nonnegative()])
+      .describe(filterRange.description!),
+  },
   [selectRule]: {
     "do-take": integer(-2147483648, 2147483647).describe(
       "Use one do-* action. Supply an integer from -2147483648 to 2147483647.",
@@ -3370,6 +3383,7 @@ async function verifyRowSettings(
   changes: NonNullable<z.infer<typeof properties>>,
   unset: string[] = [],
 ) {
+  if (path.startsWith("/routing filter ")) return verifyFilterList(ctx, path, id, changes, unset);
   if (path === flowPath) return verifyFlowTarget(ctx, id, changes);
   if (path === "/ipv6 nd" || path === "/ipv6 nd prefix" || path === "/ipv6 nd proxy")
     return verifyNdRow(ctx, path, id, ndFields(changes));
@@ -4759,11 +4773,31 @@ async function applyFields(
     const queueError = await pppQueueError(ctx, changes["queue-type"]);
     if (queueError) return queueError;
   }
+  if (filterLists.includes(menu)) {
+    const error = prepareFilterList(menu, changes, !row && !reset && !changes["copy-from"]);
+    if (error) return error;
+  }
   if (new Set(unset).size !== unset.length) return "Error: Duplicate unset field.";
   for (const key of unset) {
     if (!clearable.includes(key))
       return "Error: Field cannot be unset here. Preview the menu to see supported fields.";
     if (Object.hasOwn(changes, key)) return "Error: Cannot set and unset the same field.";
+    if (filterLists.includes(menu)) {
+      // !regexp can resurrect old communities. An empty value clears both modes.
+      if (key !== unset[0] || changes.communities !== undefined || changes.regexp !== undefined)
+        continue;
+      if (unset.length === 1 && row) {
+        const other = key === "regexp" ? "communities" : "regexp";
+        const check = new Cmd(`${queuePath} print count-only where`)
+          .set(".id", row)
+          .raw("and")
+          .raw(`([:tostr $"${other}"]="")`);
+        if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
+          return "Error: The other matcher may be active. Read the row or explicitly unset both communities and regexp.";
+      }
+      cmd.set("communities", "");
+      continue;
+    }
     // A template requires the interfaces property even when it has no members.
     if (menu === isisTemplate && key === "interfaces") cmd.set(key, "");
     else if (
@@ -6911,6 +6945,7 @@ export const routerConfigTools: ToolModule = [
       const warning =
         definition?.warning ??
         poolReset?.warning ??
+        (filterLists.includes(menu) ? filterListWarning : undefined) ??
         ndReset?.warning ??
         listReset?.warning ??
         dnsReset?.warning ??
@@ -8274,7 +8309,9 @@ export const routerConfigTools: ToolModule = [
         if (after && id && verifiedIpRows.has(menu))
           return (
             (await verifyRowSettings(ctx, path, id, properties)) ??
-            "Reset accepted. Requested IP settings verified. Review omitted defaults."
+            (filterLists.includes(menu)
+              ? "Routing filter list reset verified. Omitted fields may persist."
+              : "Reset accepted. Requested IP settings verified. Review omitted defaults.")
           );
         if (after && id && ipsecRow)
           return (
@@ -9364,9 +9401,11 @@ export const routerConfigTools: ToolModule = [
       if (verifiedIpRows.has(menu))
         return (
           (await verifyRowSettings(ctx, path, id, changes, unset)) ??
-          (listResets[menu]
-            ? "Edit accepted. Interface list settings verified."
-            : "Edit accepted. Requested IP settings verified.")
+          (filterLists.includes(menu)
+            ? "Edit accepted. Routing filter list entry verified."
+            : listResets[menu]
+              ? "Edit accepted. Interface list settings verified."
+              : "Edit accepted. Requested IP settings verified.")
         );
       if (menu === ipsecMode || menu === ipsecGroup)
         return (
@@ -11263,6 +11302,7 @@ export const routerConfigTools: ToolModule = [
                   warning:
                     definition?.warning ??
                     poolReset?.warning ??
+                    (filterLists.includes(a.menu) ? filterListWarning : undefined) ??
                     ndReset?.warning ??
                     listReset?.warning ??
                     dnsReset?.warning ??
