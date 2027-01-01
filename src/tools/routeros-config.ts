@@ -384,7 +384,7 @@ import { wireguardKeepalive, wireguardMtu, clientMtu, preservePeerPort } from ".
 import { dot1xTimer } from "./dot1x-server";
 import { lteFields, ltePin, legacyLte } from "./lte";
 import { queueField, queueFieldError, queueReferences, verifyQueue } from "./_queue-settings";
-import { graphAddress, graphCommentError } from "./tool-graphing";
+import { graphAddress, graphCommentError, graphTargetError } from "./tool-graphing";
 import { bgpOutputFile, bgpFileError, checkBgpOutput } from "./_bgp-output";
 import {
   pairedFields,
@@ -694,10 +694,27 @@ const relayReset = {
   warning:
     "Repeat name, interface, dhcp-server and disabled. Reset can erase the relay name. Check the VRF, Option 82 or DHCPv6 link address and options before forwarding.",
 };
+const graphRule = ["allow-address", "disabled", "store-on-disk"];
+const graphWarning =
+  "Specify allow-address, disabled and store-on-disk. Graphs require no login. For IPv6, reset disabled with loopback access then apply the prefix. Check both steps before enabling.";
 const linkResets: Readonly<Record<string, { required: readonly string[]; warning: string }>> = {
   ...attachmentResets,
   ...addressResets,
   ...deviceResets,
+  "/tool/graphing/interface": {
+    required: [...graphRule, "interface"],
+    warning: `${graphWarning} Repeat the current interface.`,
+  },
+  "/tool/graphing/queue": {
+    required: [...graphRule, "simple-queue", "allow-target"],
+    warning: `${graphWarning} Repeat the current simple-queue and specify allow-target. It defaults to yes.`,
+  },
+  "/tool/graphing/resource": { required: graphRule, warning: graphWarning },
+  "/ip/packing": {
+    required: ["interface", "disabled"],
+    warning:
+      "Specify interface and disabled. Omitted packing and unpacking default to simple and aggregated-size to 1500.",
+  },
   "/ip/dhcp-relay": relayReset,
   "/ipv6/dhcp-relay": relayReset,
   ...Object.fromEntries(
@@ -1239,6 +1256,10 @@ const policyRows = new Set([
 ]);
 const vteps = "/interface/vxlan/vteps";
 const verifiedIpRows = new Set([
+  "/ip/packing",
+  "/tool/graphing/interface",
+  "/tool/graphing/queue",
+  "/tool/graphing/resource",
   gmpMenu,
   mfcMenu,
   ...filterLists,
@@ -3097,6 +3118,13 @@ const routeFields = z
     "target-scope": integer(0, 255),
   })
   .partial();
+/** RouterOS represents a zero refresh interval as never. */
+function graphSetting(key: string, value: unknown) {
+  return key === "page-refresh" && value !== "never"
+    ? String(Number(value) || "never")
+    : String(value);
+}
+
 const graphFields = z.object({ "allow-address": graphAddress }).partial();
 const vlanFields = z
   .object({ "vlan-ids": z.union([vlanRanges, z.int().min(1).max(4094)]) })
@@ -3351,6 +3379,26 @@ async function ipRowError(
   changes: NonNullable<z.infer<typeof properties>>,
   row?: string,
 ) {
+  if (menu === "/ip/packing" && changes.interface !== undefined) {
+    if (typeof changes.interface !== "string")
+      return "Error: Specify the complete packing interface name.";
+    return interfaceNameError(ctx, changes.interface);
+  }
+  if (menu.startsWith("/tool/graphing/")) {
+    const queue = menu === "/tool/graphing/queue";
+    const field = queue ? "simple-queue" : "interface";
+    const target = changes[field];
+    if (target === undefined) return;
+    if (typeof target !== "string" || !target.trim())
+      return `Error: Supply the complete ${field} name or all.`;
+    if (row && !(await isRouterOS6(ctx))) {
+      const current = new Cmd(`${cli(menu)} get`).set("number", row).set("value-name", field);
+      if ((await executeMikrotikCommand(`:put [${current.build()}]`, ctx)).trim() !== target)
+        return `Error: Repeat the current ${field}. Create a new graph rule to change it.`;
+      return;
+    }
+    return graphTargetError(ctx, queue ? "queue" : "interface", target);
+  }
   if (menu === vteps) {
     const source = operation === "set" ? row : changes["copy-from"];
     return vtepError(ctx, changes, typeof source === "string" ? source : undefined);
@@ -3578,6 +3626,15 @@ async function verifyRowSettings(
   const attachment = Object.hasOwn(attachmentResets, path.replaceAll(" ", "/"));
   for (const [key, value] of Object.entries(changes)) {
     if (key === "copy-from" || key === "place-before") continue;
+    if (key === "allow-address" && path.startsWith("/tool graphing ")) {
+      const [address, prefix] = String(value).split("/");
+      const host = ipaddr.parse(address!);
+      const expected = `${host.toString()}/${prefix ?? (host.kind() === "ipv4" ? 32 : 128)}`;
+      check.raw(
+        `and ([:tostr [${path} get number=$".id" value-name=allow-address]]=${quoted(expected)})`,
+      );
+      continue;
+    }
     if (attachment) {
       const field =
         path === "/interface bridge mdb" && key === "interface"
@@ -4348,6 +4405,10 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
       "action-data": z.string(),
     })
     .partial(),
+  "/tool/graphing": z.object({
+    "page-refresh": integer(0, 86400).or(z.literal("never")).optional(),
+  }),
+  "/ip/media/settings": z.object({ thumbnails: z.string().optional() }),
   "/tool/graphing/interface": graphFields,
   "/tool/graphing/queue": graphFields,
   "/tool/graphing/resource": graphFields,
@@ -5269,6 +5330,18 @@ async function applyFields(
       }
       const choices = configChoices[menu]?.[key];
       // Tunnel callers used false before dont-fragment became a no/inherit enum.
+      // CHR 7.17.2 through 7.26rc4 turn IPv6 graph prefixes into 0.0.0.0/0 on reset.
+      if (
+        reset &&
+        fieldChecks[menu] === graphFields &&
+        key === "allow-address" &&
+        String(value).includes(":")
+      ) {
+        if (changes.disabled !== true)
+          return "Error: Use disabled=true for an IPv6 graph reset. Verify access before enabling.";
+        cmd.set(key, "127.0.0.1/32");
+        continue;
+      }
       const scalar = key === "dont-fragment" && choices && value === false ? "no" : value;
       if (typeof scalar === "boolean") return `Error: Expected a string or number for ${key}.`;
       if (choices && !choices.includes(String(scalar)))
@@ -7506,11 +7579,9 @@ export const routerConfigTools: ToolModule = [
                                       ? " Specify interface and disabled. Reset removes the previous event script unless you supply a reviewed saved script. Clients can accept peer DNS and routes again."
                                       : menu === ipsecMode
                                         ? " Omitted static DNS, IPv6 allocations and split routes can persist. Review the saved mode-config before using it."
-                                        : menu.startsWith("/tool/graphing/")
-                                          ? " Omitted allow-address can expose graphs to all clients."
-                                          : menu === "/system/clock"
-                                            ? " RouterOS can interpret a combined time change using the old UTC offset. Use set_system_clock to change the zone, date and time separately."
-                                            : ""
+                                        : menu === "/system/clock"
+                                          ? " RouterOS can interpret a combined time change using the old UTC offset. Use set_system_clock to change the zone, date and time separately."
+                                          : ""
                         }`);
       if (trap_community_id && (menu !== "/snmp" || !properties))
         return "Error: Supply trap_community_id with /snmp reset properties only.";
@@ -8032,6 +8103,14 @@ export const routerConfigTools: ToolModule = [
       if (verifiedIpRows.has(menu)) {
         const error = await ipRowError(ctx, menu, "reset", properties, id);
         if (error) return error;
+        const access = properties["allow-address"];
+        if (
+          id &&
+          fieldChecks[menu] === graphFields &&
+          typeof access === "string" &&
+          access.includes(":")
+        )
+          cmd.raw(`; ${path} set`).set("numbers", id).set("allow-address", access);
         // CHR 7.17.2 through 7.26rc4 store :: for IPv4 on reset. A legacy set also clears an omitted comment.
         const remote = properties["remote-ip"];
         if (
@@ -8960,6 +9039,7 @@ export const routerConfigTools: ToolModule = [
           const settings = parseKeyValues(after);
           const matches = keys.every((key) => {
             const value = properties[key];
+            if (menu === "/tool/graphing") return settings[key] === graphSetting(key, value);
             if (menu === ipsecSettings) return ipsecMatches(settings, key, value);
             if (typeof value === "boolean") return settings[key] === yesno(value);
             if (menu === "/user/settings" || key === "max-block-size")
@@ -9325,6 +9405,18 @@ export const routerConfigTools: ToolModule = [
           } else if (actual !== String(Number(value))) return failed;
         }
         return "Settings accepted. Wireless diagnostic settings verified.";
+      }
+      if (menu === "/tool/graphing" && !looksLikeError(result)) {
+        const settings = parseKeyValues(
+          await executeMikrotikCommand("/tool graphing print", ctx).catch(() => ""),
+        );
+        if (
+          !Object.entries(changes).every(
+            ([key, value]) => settings[key] === graphSetting(key, value),
+          )
+        )
+          return "Error: Graphing settings unconfirmed. Read the settings before retrying.";
+        return "Settings accepted. Graphing settings verified.";
       }
       if (menu === ipsecSettings && !looksLikeError(result)) {
         const settings = parseKeyValues(

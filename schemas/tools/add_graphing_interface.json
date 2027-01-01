@@ -35,7 +35,7 @@
           "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
         }
       ],
-      "description": "Clients allowed to view graphs, as an IPv4 or IPv6 address or prefix."
+      "description": "Graphs need no login. Restrict access to a host or network. The default 0.0.0.0/0 allows every IPv4 client."
     },
     "store_on_disk": {
       "type": "boolean"
@@ -45,7 +45,7 @@
       "type": "boolean"
     },
     "comment": {
-      "description": "Free-text comment for the rule",
+      "description": "Omit on RouterOS 6, 7.17.2, 7.25.3 and 7.26 where graph comments are discarded.",
       "type": "string"
     }
   }

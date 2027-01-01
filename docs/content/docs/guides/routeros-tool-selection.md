@@ -2738,7 +2738,19 @@ Access rules accept individual ports or ranges from 0 to 65535, IPv4 ranges, IPv
 
 On 7.26rc4 an IPv4 override on an existing IPv6 reverse proxy rule or a copy silently retained the IPv6 backend. For an IPv4 destination, create a separate disabled rule with a distinct SNI and verify the backend before enabling it.
 
+## Control access to RouterOS graphs
+
+[Graphing](https://manual.mikrotik.com/docs/cli-reference/tool/graphing/) pages need no login. Set `allow_address` on new rules. The default `0.0.0.0/0` allows all IPv4 clients. On [queue rules](https://manual.mikrotik.com/docs/cli-reference/tool/graphing/queue/), set `allow_target=false` to exclude queue targets from this rule unless they match the prefix. Check other rules too. Any matching rule grants access.
+
+Use a host or a network prefix without host bits. On CHR 6.49.18, 7.17.2, 7.25.3 and 7.26rc4, even `0.0.0.0/32` and `::/0` were stored as `0.0.0.0/0`. The tools reject those inputs. These builds also discarded graph comments. Use the complete queue or interface name, or explicitly select `all`. Use `list_graphing` for stable IDs. On RouterOS 7, create a new rule to change the target.
+
+For a reset, supply `allow-address`, `store-on-disk` and `disabled`. Repeat the current `interface` or both `simple-queue` and `allow-target` where applicable. On all three RouterOS 7 builds, a native IPv6 reset silently restored unrestricted IPv4 access. For IPv6, specify `disabled=true`. The preview stages the disabled rule with `127.0.0.1/32` and applies the IPv6 prefix to the same ID with a second command. An interruption can leave the first change in place. Check the prefix before enabling the rule.
+
+Set `page-refresh` in seconds from 0 to 86400, or use `never`. Zero reads back as `never`. The `store-every` choices are `5min`, `hour` and `24hours`. For [IP packing](https://manual.mikrotik.com/docs/cli-reference/ip/packing/), reset with the complete interface name and explicit `disabled` state. On CHR the virtual Ethernet interface accepted packing, while a bridge rejected it. Omitted packing modes reset to `simple` and the aggregate size to 1500.
+
 ## Reset file access and DLNA sharing
+
+Use `update_media_settings` with `thumbnails` for [DLNA cover filenames](https://manual.mikrotik.com/docs/cli-reference/ip/media/settings/), for example `Cover.jpg,Folder.jpg`. An empty string clears the list. RouterOS 7.17.2, 7.25.3 and 7.26rc4 expose only this global field. Use `update_media_share` with the share ID for `interface` and `disabled`.
 
 For `reset_routeros_properties`, select a disabled static row by `menu` and `id`. Include `disabled=true` in `properties`. Review the command, then repeat the same request with `confirm_target`. Check client access before enabling the result.
 

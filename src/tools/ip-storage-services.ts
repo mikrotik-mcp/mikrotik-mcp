@@ -1,4 +1,5 @@
 /** IP Storage & Media Services — `/ip smb`, `/ip tftp`, and `/ip media`. */
+import { parseKeyValues } from "../core/routeros-parse";
 import { projectedText } from "./_projected-rows";
 import { rowOperation } from "./_row-operation";
 import { isRouterOS6, isRouterOS725OrLater } from "../core/routeros-v6";
@@ -293,24 +294,21 @@ export const ipStorageServicesTools: ToolModule = [
     title: "Update DLNA Media Server Settings",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Configure DLNA media settings. RouterOS 7.17 supports thumbnails here. Enable or disable individual shares using update_media_share.",
+      "Set the comma-separated thumbnail filenames for DLNA media. Use update_media_share for share settings.",
     inputSchema: {
-      enabled: z.boolean().optional(),
-      interface: z.string().optional(),
       thumbnails: z
         .string()
-        .optional()
-        .describe("Thumbnail storage path. An empty string clears the setting."),
+        .describe("Cover filenames such as Cover.jpg,Folder.jpg. An empty string clears the list."),
     },
     async handler(a, ctx) {
+      if (a.thumbnails === undefined) return "No updates specified.";
       ctx.info("Updating /ip media settings");
-      const settings = new Cmd("/ip media settings set");
-      if (a.thumbnails !== undefined) settings.set("thumbnails", a.thumbnails);
-      const cmd = settings.bool("enabled", a.enabled).opt("interface", a.interface).build();
-      if (cmd === "/ip media settings set") return "No updates specified.";
+      const cmd = new Cmd("/ip media settings set").set("thumbnails", a.thumbnails).build();
       const result = await executeMikrotikCommand(cmd, ctx);
       if (looksLikeError(result)) return `Failed to update media settings: ${result}`;
       const details = await executeMikrotikCommand("/ip media settings print", ctx);
+      if (looksLikeError(details) || parseKeyValues(details).thumbnails !== a.thumbnails)
+        return "Error: Media thumbnails unconfirmed. Read the settings before retrying.";
       return `Media settings updated successfully:\n\n${details}`;
     },
   }),

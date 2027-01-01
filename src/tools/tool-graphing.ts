@@ -1,20 +1,51 @@
 /** Graphing — `/tool graphing` (interface / queue / resource graph rules). */
 import { z } from "zod";
+import ipaddr from "ipaddr.js";
+import { rowId, interfaceNameError } from "./_row-operation";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { whereClause, looksLikeError, isEmpty, Cmd, quoted, quoteValue } from "../core/routeros";
+import { looksLikeError, isEmpty, Cmd, quoteValue } from "../core/routeros";
 
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import type { ToolContext } from "../core/context";
-import { isRouterOS7253 } from "../core/routeros-v6";
+import { isRouterOS6, isRouterOS6Or7172, legacyPrint, routerOSVersion } from "../core/routeros-v6";
 export const graphAddress = z
   .union([z.ipv4(), z.ipv6(), z.cidrv4(), z.cidrv6()])
-  .describe("Clients allowed to view graphs, as an IPv4 or IPv6 address or prefix.");
+  .refine((value) => {
+    // CHR stores both 0.0.0.0/32 and ::/0 as unrestricted IPv4 access.
+    if (value === "0.0.0.0/0") return true;
+    if (value.split("/")[0] === "0.0.0.0" || value.endsWith("/0")) return false;
+    if (!value.includes("/")) return true;
+    const [host] = ipaddr.parseCIDR(value);
+    const family = host.kind() === "ipv6" ? ipaddr.IPv6 : ipaddr.IPv4;
+    return host.toString() === family.networkAddressFromCIDR(value).toString();
+  }, "Supply a host or a network prefix without host bits. Only 0.0.0.0/0 explicitly permits all IPv4 clients.")
+  .describe(
+    "Graphs need no login. Restrict access to a host or network. The default 0.0.0.0/0 allows every IPv4 client.",
+  );
 export async function graphCommentError(ctx: ToolContext, comment: unknown) {
   if (comment === undefined) return;
-  if (await isRouterOS7253(ctx))
-    return "Error: RouterOS 7.25.3 silently discards graphing comments. Omit comment. No change sent.";
+  const version = await routerOSVersion(ctx.device);
+  if (
+    isRouterOS6Or7172(version) ||
+    (version?.major === 7 &&
+      ((version.minor === 25 && version.patch === 3) || version.minor === 26))
+  )
+    return "Error: This RouterOS version silently discards graphing comments. Omit comment. No change sent.";
+}
+
+/** A unique prefix can silently select another interface or queue for public graphs. */
+export async function graphTargetError(
+  ctx: ToolContext,
+  kind: "interface" | "queue",
+  name: string | undefined,
+) {
+  if (name === undefined || name === "all") return;
+  if (kind === "interface") return interfaceNameError(ctx, name);
+  const find = new Cmd("/queue simple print count-only where").set("name", name);
+  if (!name.trim() || (await executeMikrotikCommand(find.build(), ctx)).trim() !== "1")
+    return "Error: Use the complete simple queue name or all.";
 }
 const Kind = z.enum(["interface", "queue", "resource"]);
 
@@ -37,12 +68,19 @@ export const graphingTools: ToolModule = [
       allow_address: graphAddress.optional(),
       store_on_disk: z.boolean().optional(),
       disabled: z.boolean().optional().describe("Whether the graphing rule is disabled"),
-      comment: z.string().optional().describe("Free-text comment for the rule"),
+      comment: z
+        .string()
+        .optional()
+        .describe(
+          "Omit on RouterOS 6, 7.17.2, 7.25.3 and 7.26 where graph comments are discarded.",
+        ),
     },
     async handler(a, ctx) {
       const error = await graphCommentError(ctx, a.comment);
       if (error) return error;
       const target = a.interface ?? (a.copy_from ? undefined : "all");
+      const issue = await graphTargetError(ctx, "interface", target);
+      if (issue) return issue;
       ctx.info(`Adding interface graphing: interface=${target ?? "inherited"}`);
       const cmd = new Cmd("/tool graphing interface add")
         .opt("interface", target)
@@ -72,18 +110,30 @@ export const graphingTools: ToolModule = [
       "Returns a confirmation string on success.",
     inputSchema: {
       copy_from: addSelectors.copy_from,
-      allow_target: z.boolean().optional(),
+      allow_target: z
+        .boolean()
+        .optional()
+        .describe(
+          "Queue targets can also see their graphs by default. Use false to limit this rule to allow_address.",
+        ),
 
       simple_queue: z.string().optional().describe("Simple queue to graph, or 'all'"),
       allow_address: graphAddress.optional(),
       store_on_disk: z.boolean().optional(),
       disabled: z.boolean().optional().describe("Whether the graphing rule is disabled"),
-      comment: z.string().optional().describe("Free-text comment for the rule"),
+      comment: z
+        .string()
+        .optional()
+        .describe(
+          "Omit on RouterOS 6, 7.17.2, 7.25.3 and 7.26 where graph comments are discarded.",
+        ),
     },
     async handler(a, ctx) {
       const error = await graphCommentError(ctx, a.comment);
       if (error) return error;
       const target = a.simple_queue ?? (a.copy_from ? undefined : "all");
+      const issue = await graphTargetError(ctx, "queue", target);
+      if (issue) return issue;
       ctx.info(`Adding queue graphing: simple_queue=${target ?? "inherited"}`);
       const cmd = new Cmd("/tool graphing queue add")
         .opt("simple-queue", target)
@@ -115,7 +165,12 @@ export const graphingTools: ToolModule = [
       allow_address: graphAddress.optional(),
       store_on_disk: z.boolean().optional(),
       disabled: z.boolean().optional().describe("Whether the graphing rule is disabled"),
-      comment: z.string().optional().describe("Free-text comment for the rule"),
+      comment: z
+        .string()
+        .optional()
+        .describe(
+          "Omit on RouterOS 6, 7.17.2, 7.25.3 and 7.26 where graph comments are discarded.",
+        ),
     },
     async handler(a, ctx) {
       const error = await graphCommentError(ctx, a.comment);
@@ -148,10 +203,12 @@ export const graphingTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Listing ${a.kind} graphing rules`);
+      const read = `/tool graphing ${quoteValue(a.kind)} print detail show-ids`;
       const result = await executeMikrotikCommand(
-        `/tool graphing ${quoteValue(a.kind)} print${whereClause([])}`,
+        (await isRouterOS6(ctx)) ? legacyPrint(read) : read,
         ctx,
       );
+      if (looksLikeError(result)) return "Error: Cannot read graphing rules.";
       return isEmpty(result)
         ? `No ${a.kind} graphing rules found.`
         : `GRAPHING (${a.kind.toUpperCase()}):\n\n${result}`;
@@ -171,18 +228,18 @@ export const graphingTools: ToolModule = [
       "Returns a confirmation string on success, or a not-found message if the `.id` does not exist.",
     inputSchema: {
       kind: Kind,
-      entry_id: z.string().describe("RouterOS '.id', e.g. '*1'"),
+      entry_id: rowId,
     },
     async handler(a, ctx) {
       ctx.info(`Removing ${a.kind} graphing rule: entry_id=${a.entry_id}`);
-      const count = await executeMikrotikCommand(
-        `/tool graphing ${quoteValue(a.kind)} print count-only where .id=${quoted(a.entry_id)}`,
-        ctx,
-      );
-      if (count.trim() === "0") return `${a.kind} graphing rule '${a.entry_id}' not found.`;
-
+      const path = `/tool graphing ${quoteValue(a.kind)}`;
+      const id = a.entry_id.toUpperCase();
+      const check = new Cmd(`${path} print count-only where`).set(".id", id);
+      const count = (await executeMikrotikCommand(check.build(), ctx)).trim();
+      if (count === "0") return `${a.kind} graphing rule '${a.entry_id}' not found.`;
+      if (count !== "1") return "Error: Cannot confirm one graphing rule.";
       const result = await executeMikrotikCommand(
-        `/tool graphing ${quoteValue(a.kind)} remove [find .id=${quoted(a.entry_id)}]`,
+        new Cmd(`${path} remove`).set("numbers", id).build(),
         ctx,
       );
       if (looksLikeError(result)) return `Failed to remove ${a.kind} graphing rule: ${result}`;

@@ -2465,6 +2465,105 @@ test("bridge relay IDs respect the device byte limit and preserve placeholders",
   }
 });
 
+test("graph rules never expand a narrow prefix to all clients or accept ambiguous targets", async () => {
+  for (const allow_address of [
+    "0.0.0.0",
+    "0.0.0.0/32",
+    "0.0.0.0/8",
+    "::/0",
+    "2001:db8::9/64",
+    "192.0.2.1/24",
+  ])
+    await expect(run("add_graphing_resource", { allow_address })).rejects.toThrow();
+  expect(await run("add_graphing_resource", { comment: "lost" })).toContain("discards");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0").mockResolvedValueOnce("0");
+  expect(await run("add_graphing_interface", { interface: "eth" })).toContain("complete");
+  expect(await run("add_graphing_queue", { simple_queue: "que" })).toContain("complete");
+  expect(command.mock.calls.map(([c]) => c)).toEqual([
+    "/interface print count-only where name=eth",
+    "/queue simple print count-only where name=que",
+  ]);
+});
+
+test("IPv6 graph resets stage loopback access on a disabled row and verify the actual prefix", async () => {
+  const tool = "reset_routeros_properties",
+    menu = "/tool/graphing/queue",
+    id = "*A";
+  const properties = {
+    "simple-queue": "users",
+    "allow-target": false,
+    "store-on-disk": false,
+    disabled: true,
+    "allow-address": "2001:db8::/64",
+  };
+  const input = { menu, id, properties };
+  expect(await run(tool, { ...input, properties: { ...properties, disabled: false } })).toContain(
+    "disabled=true",
+  );
+  expect(command).not.toHaveBeenCalled();
+  let current = "other",
+    matched = false;
+  command.mockImplementation(async (c) => {
+    if (c.startsWith(":put [/tool graphing queue get")) return current;
+    if (c.includes("inspect"))
+      return "self reset cmd\nchild numbers arg\nchild simple-queue arg\nchild allow-target arg\nchild store-on-disk arg\nchild disabled arg\nchild allow-address arg";
+    if (c.includes("count-only"))
+      return c.includes("value-name=allow-address") && !matched ? "0" : "1";
+    if (c.includes("print detail")) return "*A simple-queue=users";
+    return "";
+  });
+  expect(await run(tool, input)).toContain("current simple-queue");
+  current = "users";
+  expect(
+    await run(tool, { menu, id, properties: { "simple-queue": "users", disabled: true } }),
+  ).toContain("allow-target");
+  const plan = JSON.parse(z.string().parse(await run(tool, input)));
+  expect(plan.command).toContain("disabled=yes allow-address=127.0.0.1/32");
+  expect(plan.command).toContain("/tool graphing queue set numbers=*A allow-address=2001:db8::/64");
+  const approved = { ...input, confirm_target: plan.confirm_target };
+  expect(await run(tool, approved)).toContain("unconfirmed");
+  matched = true;
+  expect(await run(tool, approved)).toContain("verified");
+  expect(command.mock.lastCall?.[0]).toContain("2001:db8::/64");
+});
+
+test("graph refresh accepts never and up to one day in seconds", async () => {
+  const menu = "/tool/graphing";
+  const set = (seconds: number | string) =>
+    run("configure_routeros_settings", {
+      menu,
+      confirm_menu: menu,
+      properties: { "page-refresh": seconds },
+    });
+  for (const n of [86401, -1, 1.5, "5m"]) expect(await set(n)).toContain("page-refresh");
+  expect(command).not.toHaveBeenCalled();
+  for (const n of ["never", 0, 86400]) {
+    command.mockResolvedValueOnce("").mockResolvedValueOnce(`page-refresh: ${n || "never"}`);
+    expect(await set(n)).toContain("verified");
+  }
+});
+
+test("graphing lists disclose stable IDs and removal requires one exact match", async () => {
+  command.mockResolvedValueOnce("*A disabled=yes").mockResolvedValueOnce("2");
+  await run("list_graphing", { kind: "resource" });
+  expect(command.mock.calls[0]?.[0]).toContain("show-ids");
+  expect(await run("remove_graphing", { kind: "resource", entry_id: "*a" })).toContain(
+    "Cannot confirm",
+  );
+  expect(command.mock.lastCall?.[0]).toContain("where .id=*A");
+  expect(command).toHaveBeenCalledTimes(2);
+});
+
+test("media settings only change thumbnail names and check the saved list", async () => {
+  await expect(run("update_media_settings", { enabled: true })).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("thumbnails: old.jpg");
+  expect(await run("update_media_settings", { thumbnails: "Cover.jpg,Front.jpg" })).toContain(
+    "unconfirmed",
+  );
+});
+
 test("DHCP relays reject conflicting Option 82 changes and abbreviated destinations", async () => {
   const p = { name: "relay", interface: "lan", dhcp_server: "192.0.2.1" };
   const conflict = { ...p, add_relay_info: false, relay_info_remote_id: "id" };
@@ -4304,6 +4403,7 @@ test("generic add validates selectors and verifies the inserted position in each
                           menu === "/ip/nat-pmp/interfaces" ||
                           menu === "/ip/upnp/interfaces" ||
                           menu.startsWith("/ip/kid-control") ||
+                          menu === "/ip/packing" ||
                           menu === "/ip/media" ||
                           menu === "/ip/hotspot" ||
                           menu === "/ip/hotspot/ip-binding" ||

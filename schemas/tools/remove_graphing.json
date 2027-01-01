@@ -9,7 +9,8 @@
     },
     "entry_id": {
       "type": "string",
-      "description": "RouterOS '.id', e.g. '*1'"
+      "pattern": "^\\*[0-9a-fA-F]+$",
+      "description": "Stable .id from a fresh listing"
     }
   },
   "required": ["kind", "entry_id"]

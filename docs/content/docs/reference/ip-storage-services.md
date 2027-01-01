@@ -119,13 +119,11 @@ No tool-specific parameters.
 
 **Update DLNA Media Server Settings** · Risk: **write-idempotent**
 
-Configure DLNA media settings. RouterOS 7.17 supports thumbnails here. Enable or disable individual shares using update_media_share.
+Set the comma-separated thumbnail filenames for DLNA media. Use update_media_share for share settings.
 
-| Parameter    | Required | Definition                                                                      |
-| ------------ | -------- | ------------------------------------------------------------------------------- |
-| `enabled`    | No       | `{"type":"boolean"}`                                                            |
-| `interface`  | No       | `{"type":"string"}`                                                             |
-| `thumbnails` | No       | Thumbnail storage path. An empty string clears the setting. `{"type":"string"}` |
+| Parameter    | Required | Definition                                                                                         |
+| ------------ | -------- | -------------------------------------------------------------------------------------------------- |
+| `thumbnails` | Yes      | Cover filenames such as Cover.jpg,Folder.jpg. An empty string clears the list. `{"type":"string"}` |
 
 ## add_media_share
 

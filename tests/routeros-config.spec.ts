@@ -64,6 +64,10 @@ const bgpRows = [
   "/routing/bgp/vpls",
 ];
 const checkedIpRows = [
+  "/ip/packing",
+  "/tool/graphing/interface",
+  "/tool/graphing/queue",
+  "/tool/graphing/resource",
   "/routing/gmp",
   "/routing/igmp-proxy/mfc",
   "/interface/list",
@@ -359,6 +363,7 @@ test("each singleton previews its exact field set and emits only the confirmed p
       command.mockResolvedValueOnce("self set cmd\nchild fan-mode arg");
     if (menu === bootMenu) command.mockResolvedValueOnce("self set cmd\nchild auto-upgrade arg");
     command.mockResolvedValueOnce("");
+    if (menu === "/tool/graphing") command.mockResolvedValueOnce("page-refresh: 1");
     if (menu === "/system/clock/manual") command.mockResolvedValueOnce("found\nv=3600");
     if (["/system/package/update", "/console/settings", "/system/console/screen"].includes(menu))
       command.mockResolvedValueOnce("true");
@@ -8371,6 +8376,9 @@ test("singleton resets verify every supported override and detect silent rejecti
     "minimum-password-length": "12",
     "interim-update": "0s",
     "ddos-cookie-threshold": "20",
+    thumbnails: "cover.jpg",
+    "store-every": "hour",
+    "page-refresh": "60",
   };
   for (const [menu, spec] of Object.entries(verifiedResetSettings)) {
     const switches = spec.switches?.split(" ") ?? [];

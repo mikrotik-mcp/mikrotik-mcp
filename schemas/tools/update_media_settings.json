@@ -3,15 +3,10 @@
   "title": "update_media_settings",
   "type": "object",
   "properties": {
-    "enabled": {
-      "type": "boolean"
-    },
-    "interface": {
-      "type": "string"
-    },
     "thumbnails": {
-      "description": "Thumbnail storage path. An empty string clears the setting.",
-      "type": "string"
+      "type": "string",
+      "description": "Cover filenames such as Cover.jpg,Folder.jpg. An empty string clears the list."
     }
-  }
+  },
+  "required": ["thumbnails"]
 }

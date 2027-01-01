@@ -13835,6 +13835,8 @@
               "/tool/mac-server",
               "/tool/mac-server/mac-winbox",
               "/tool/mac-server/ping",
+              "/tool/graphing",
+              "/ip/media/settings",
               "/ip/ipsec/settings",
               "/ip/tftp/settings",
               "/ip/traffic-flow/ipfix",
@@ -13850,7 +13852,6 @@
               "/interface/detect-internet",
               "/interface/lte/settings",
               "/ip/dns",
-              "/ip/media/settings",
               "/console/settings",
               "/interface/wifi/radio/settings",
               "/interface/wireless/align",
@@ -13870,7 +13871,6 @@
               "/system/identity",
               "/system/clock/manual",
               "/system/console/screen",
-              "/tool/graphing",
               "/ipv6/nd/prefix/default",
               "/ipv6/nd/settings",
               "/iot/modbus/security-rules",
@@ -18124,6 +18124,8 @@
               "/tool/mac-server",
               "/tool/mac-server/mac-winbox",
               "/tool/mac-server/ping",
+              "/tool/graphing",
+              "/ip/media/settings",
               "/ip/ipsec/settings",
               "/ip/tftp/settings",
               "/ip/traffic-flow/ipfix",
@@ -18139,7 +18141,6 @@
               "/interface/detect-internet",
               "/interface/lte/settings",
               "/ip/dns",
-              "/ip/media/settings",
               "/console/settings",
               "/interface/wifi/radio/settings",
               "/interface/wireless/align",
@@ -18159,7 +18160,6 @@
               "/system/identity",
               "/system/clock/manual",
               "/system/console/screen",
-              "/tool/graphing",
               "/ipv6/nd/prefix/default",
               "/ipv6/nd/settings",
               "/iot/modbus/security-rules",
@@ -33910,22 +33910,17 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Configure DLNA media settings. RouterOS 7.17 supports thumbnails here. Enable or disable individual shares using update_media_share.",
+      "description": "Set the comma-separated thumbnail filenames for DLNA media. Use update_media_share for share settings.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
-          "enabled": {
-            "type": "boolean"
-          },
-          "interface": {
-            "type": "string"
-          },
           "thumbnails": {
-            "description": "Thumbnail storage path. An empty string clears the setting.",
-            "type": "string"
+            "type": "string",
+            "description": "Cover filenames such as Cover.jpg,Folder.jpg. An empty string clears the list."
           }
-        }
+        },
+        "required": ["thumbnails"]
       }
     },
     {
@@ -78894,7 +78889,7 @@
                 "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
               }
             ],
-            "description": "Clients allowed to view graphs, as an IPv4 or IPv6 address or prefix."
+            "description": "Graphs need no login. Restrict access to a host or network. The default 0.0.0.0/0 allows every IPv4 client."
           },
           "store_on_disk": {
             "type": "boolean"
@@ -78904,7 +78899,7 @@
             "type": "boolean"
           },
           "comment": {
-            "description": "Free-text comment for the rule",
+            "description": "Omit on RouterOS 6, 7.17.2, 7.25.3 and 7.26 where graph comments are discarded.",
             "type": "string"
           }
         }
@@ -78929,6 +78924,7 @@
             "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "allow_target": {
+            "description": "Queue targets can also see their graphs by default. Use false to limit this rule to allow_address.",
             "type": "boolean"
           },
           "simple_queue": {
@@ -78958,7 +78954,7 @@
                 "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
               }
             ],
-            "description": "Clients allowed to view graphs, as an IPv4 or IPv6 address or prefix."
+            "description": "Graphs need no login. Restrict access to a host or network. The default 0.0.0.0/0 allows every IPv4 client."
           },
           "store_on_disk": {
             "type": "boolean"
@@ -78968,7 +78964,7 @@
             "type": "boolean"
           },
           "comment": {
-            "description": "Free-text comment for the rule",
+            "description": "Omit on RouterOS 6, 7.17.2, 7.25.3 and 7.26 where graph comments are discarded.",
             "type": "string"
           }
         }
@@ -79015,7 +79011,7 @@
                 "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
               }
             ],
-            "description": "Clients allowed to view graphs, as an IPv4 or IPv6 address or prefix."
+            "description": "Graphs need no login. Restrict access to a host or network. The default 0.0.0.0/0 allows every IPv4 client."
           },
           "store_on_disk": {
             "type": "boolean"
@@ -79025,7 +79021,7 @@
             "type": "boolean"
           },
           "comment": {
-            "description": "Free-text comment for the rule",
+            "description": "Omit on RouterOS 6, 7.17.2, 7.25.3 and 7.26 where graph comments are discarded.",
             "type": "string"
           }
         }
@@ -79074,7 +79070,8 @@
           },
           "entry_id": {
             "type": "string",
-            "description": "RouterOS '.id', e.g. '*1'"
+            "pattern": "^\\*[0-9a-fA-F]+$",
+            "description": "Stable .id from a fresh listing"
           }
         },
         "required": ["kind", "entry_id"]

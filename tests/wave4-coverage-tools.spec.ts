@@ -928,13 +928,13 @@ describe("Priorities 3 & 4: ZeroTier, IP Storage, Partitions, IoT/LoRa/GPS/UPS, 
       await getTool(ipStorageServicesTools, "get_media_settings").handler({} as never, ctx),
     ).toContain("enabled: no");
 
-    command.mockResolvedValueOnce("").mockResolvedValueOnce("enabled: yes");
+    command.mockResolvedValueOnce("").mockResolvedValueOnce("thumbnails: Cover.jpg");
     expect(
       await getTool(ipStorageServicesTools, "update_media_settings").handler(
-        { enabled: true } as never,
+        { thumbnails: "Cover.jpg" } as never,
         ctx,
       ),
-    ).toContain("enabled: yes");
+    ).toContain("thumbnails: Cover.jpg");
 
     command.mockResolvedValueOnce("").mockResolvedValueOnce("thumbnails:");
     await getTool(ipStorageServicesTools, "update_media_settings").handler(

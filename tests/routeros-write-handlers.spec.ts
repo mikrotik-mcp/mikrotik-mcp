@@ -259,6 +259,7 @@ const cases = moduleCatalog.flatMap((module) => {
     if (tool.name === "add_ipv6_nd") args.interface = "ether1";
     if (tool.name === "add_ipv6_nd_prefix")
       Object.assign(args, { interface: "ether1", prefix: "2001:db8::/64" });
+    if (tool.name.startsWith("add_graphing_")) delete args.comment;
     if (tool.name === "add_ipv6_dhcp_client") args.pool_name = "isp-pd";
     if (tool.name === "create_ipv6_pool")
       Object.assign(args, { prefix: "2001:db8::/48", prefix_length: 64 });
@@ -602,6 +603,12 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
       });
     if (tool.name === "create_ipv6_pool" || tool.name === "update_ipv6_pool")
       Object.assign(args, { prefix: "2001:db8::/48", prefix_length: 64, unset: undefined });
+    if (tool.name.startsWith("add_graphing_")) {
+      delete args.comment;
+      if ("interface" in args) args.interface = "all";
+      if ("simple_queue" in args) args.simple_queue = "all";
+      args.allow_address = "192.0.2.0/24";
+    }
     if (tool.name === "add_ipv6_dhcp_client") args.pool_name = "isp-pd";
     if (tool.name === "add_address_list_entry" || tool.name === "add_ipv6_address_list_entry") {
       delete args.copy_from; // This fixture has no source row.
@@ -659,6 +666,9 @@ test.each(optionalCases)(
     )
       primeCapabilities(ctx.device, { ...unknownCapabilities(), version: parseVersion("7.26") });
     const minimalArgs = argsFor(tool.inputSchema!);
+    if (tool.name.startsWith("add_graphing_")) {
+      if (minimalArgs) delete minimalArgs.comment;
+    }
     if (!minimalArgs) throw new Error(`No minimal fixture for ${tool.name}`);
     if (dhcpAdds.has(tool.name)) command.mockResolvedValueOnce("1");
     await tool.handler(minimalArgs as never, ctx);

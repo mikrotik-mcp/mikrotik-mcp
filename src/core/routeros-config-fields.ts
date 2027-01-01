@@ -1377,6 +1377,8 @@ export const rowSetFields: FieldMap = {
 
 // Reset also changes omitted properties. Only include reviewed menus with no secret or executable fields.
 export const verifiedResetSettings: FieldMap = {
+  "/tool/graphing": globalSetFields["/tool/graphing"]!,
+  "/ip/media/settings": { values: "thumbnails" },
   "/ip/ipsec/settings": globalSetFields["/ip/ipsec/settings"]!,
   "/ip/tftp/settings": globalSetFields["/ip/tftp/settings"]!,
   "/ip/traffic-flow/ipfix": globalSetFields["/ip/traffic-flow/ipfix"]!,
@@ -1517,7 +1519,6 @@ export const resetSettingsFields: FieldMap = {
       "address-list-extra-time cache-max-ttl cache-size doh-max-concurrent-queries doh-max-server-connections doh-timeout max-concurrent-queries max-concurrent-tcp-sessions max-udp-packet-size mdns-repeat-ifaces query-server-timeout query-total-timeout servers use-doh-server vrf",
     switches: "allow-remote-requests verify-doh-cert",
   },
-  "/ip/media/settings": { values: "thumbnails" },
   "/console/settings": globalSetFields["/console/settings"]!,
   "/interface/wifi/radio/settings": globalSetFields["/interface/wifi/radio/settings"]!,
   "/interface/wireless/align": globalSetFields["/interface/wireless/align"]!,
@@ -1542,7 +1543,6 @@ export const resetSettingsFields: FieldMap = {
   "/system/identity": { values: "name" },
   "/system/clock/manual": globalSetFields["/system/clock/manual"]!,
   "/system/console/screen": globalSetFields["/system/console/screen"]!,
-  "/tool/graphing": globalSetFields["/tool/graphing"]!,
   "/ipv6/nd/prefix/default": globalSetFields["/ipv6/nd/prefix/default"]!,
   "/ipv6/nd/settings": globalSetFields["/ipv6/nd/settings"]!,
 };
