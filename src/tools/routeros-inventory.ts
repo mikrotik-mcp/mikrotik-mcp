@@ -14,6 +14,7 @@ import {
   isLinkMenu,
   mdbPortField,
   legacyVteps,
+  legacyBgpVpn,
   vxlanVrfField,
   vrrpGroupField,
   missingIoT7172,
@@ -891,6 +892,7 @@ export const inventoryTools: ToolModule = [
         return "Error: x86 health has no sensor rows. Use read_routeros_settings with get_all or value_name.";
       const route = a.menu === "/ip/route" || a.menu === "/ipv6/route";
       const vteps = a.menu === "/interface/vxlan/vteps";
+      const vpn = a.menu === "/routing/bgp/vpn";
       const previous = legacyFields[a.menu];
       const container = containerFields7172[a.menu];
       const link = isLinkMenu(a.menu) ? a.menu : undefined;
@@ -913,6 +915,7 @@ export const inventoryTools: ToolModule = [
         route ||
         previous ||
         vteps ||
+        vpn ||
         container ||
         early ||
         addressTable ||
@@ -1019,7 +1022,9 @@ export const inventoryTools: ToolModule = [
         return "Error: This RouterOS version accepts only yes or no for advertise-dns.";
       if (unsupported)
         return `Error: RouterOS ${version?.major === 6 ? "6" : isRouterOS7172(version) ? "7.17.2" : "before 7.26"} lacks ${unsupported} on ${a.menu}.`;
+      const legacyVpn = vpn && legacyBgpVpn(version);
       const supported = (field: string) =>
+        (!vpn || field !== (legacyVpn ? "instance" : "import.router-id")) &&
         (!vteps || field !== "port" || legacyVteps(version)) &&
         (!older || !newer?.includes(field)) &&
         !excluded?.includes(field);
@@ -1101,8 +1106,9 @@ export const inventoryTools: ToolModule = [
       if (oid && a.order_by && a.order_scope !== "table")
         return "Error: Sort by ordinary table fields before paging OIDs with order_scope=table.";
       const summary = a.print_mode ? printSummaries[a.menu]?.[a.print_mode] : undefined;
-      const nativeSummary =
-        nativeContainer && (a.menu === "/container" ? "name,status,interface,arch" : "name");
+      const nativeSummary = legacyVpn
+        ? "disabled,import.router-id,name,vrf"
+        : nativeContainer && (a.menu === "/container" ? "name,status,interface,arch" : "name");
       const selected = a.get_all
         ? available
         : [

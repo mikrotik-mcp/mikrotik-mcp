@@ -217,6 +217,11 @@ export function missingLinkFields(
   return fields;
 }
 
+/** BGP VPN imports used a router ID before 7.20 introduced explicit instances. */
+export function legacyBgpVpn(version: Awaited<ReturnType<typeof routerOSVersion>>) {
+  return version?.major === 7 && version.minor < 20;
+}
+
 const bgpPolicy7172Missing = [
   "input.add-path",
   "input.attr-error-handling",

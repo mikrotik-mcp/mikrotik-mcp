@@ -3999,6 +3999,113 @@ test("VXLAN reset infers IPv6, keeping the name only as a guard on 7.17.2", asyn
   expect(command.mock.calls.at(-1)?.[0]).toContain("value-name=vrf");
 });
 
+test("BGP VPN creation validates the mandatory fields, AS widths, export sources and exact references", async () => {
+  const menu = "/routing/bgp/vpn";
+  const add = (properties: Record<string, unknown>) =>
+    run("add_routeros_item", { menu, confirm_menu: menu, properties });
+  const base: Record<string, unknown> = {
+    instance: "fabric",
+    vrf: "blue",
+    "route-distinguisher": "65535:4294967295",
+    "label-allocation-policy": "per-vrf",
+  };
+  for (const key of Object.keys(base)) {
+    const row = { ...base };
+    delete row[key];
+    expect(await add(row)).toContain(key);
+  }
+  for (const [key, value] of [
+    ["route-distinguisher", "bogus"],
+    ["route-distinguisher", "65536:65536"],
+    ["import.route-targets", "65011:1,1.2:65536"],
+    ["export.route-targets", "192.0.2.3:65536"],
+    ["export.redistribute", "static,bgp-mpls-vpn"],
+    ["import.router-id", "rid"],
+  ] as const) {
+    expect(await add({ ...base, [key]: value })).toContain(key);
+  }
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await add({ ...base, instance: "fab" })).toContain("exact existing name for instance");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+  expect(await add({ ...base, vrf: "bl" })).toContain("exact existing name for vrf");
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1");
+  expect(
+    await add({
+      ...base,
+      "export.redistribute": "connected,static,rip,ospf,isis,bgp,vpn,dhcp,fantasy,modem,slaac",
+      "import.route-targets": "65011:1,65011L:11,192.0.2.3:12",
+    }),
+  ).toContain("verified *F");
+});
+
+test("BGP VPN supports import.router-id on older v7 for add, edit and unset", async () => {
+  const menu = "/routing/bgp/vpn",
+    rid = "import.router-id";
+  const add = (properties: Record<string, unknown>) =>
+    run("add_routeros_item", { menu, confirm_menu: menu, properties });
+  const edit = (patch: Record<string, unknown>) =>
+    run("edit_routeros_item", { menu, id: "*A", confirm_target: `${menu} *A`, ...patch });
+  const base = {
+    vrf: "blue",
+    "route-distinguisher": "192.0.2.15:20",
+    "label-allocation-policy": "per-prefix",
+  };
+  version.minor = 20;
+  expect(await edit({ unset: [rid] })).toContain("7.20");
+  version.minor = 17;
+  version.patch = 2;
+  expect(await add({ ...base, instance: "fabric" })).toContain("omit instance");
+  expect(await add({ ...base, "export.redistribute": "static,slaac" })).toContain("slaac");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await edit({ properties: { [rid]: "ri" } })).toContain("exact existing name");
+  expect(command.mock.calls[0]?.[0]).toBe('/routing id print count-only where name="ri"');
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1");
+  expect(await add({ ...base, [rid]: "rid" })).toContain("verified *F");
+  expect(command.mock.calls[3]?.[0]).toContain("import.router-id=rid");
+  for (const patch of [{ properties: { [rid]: "192.0.2.3" } }, { unset: [rid] }]) {
+    command
+      .mockClear()
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("1");
+    expect(await edit(patch)).toContain("accepted");
+    expect(command.mock.calls[1]?.[0]).toContain(
+      patch.unset ? "!import.router-id" : "import.router-id=192.0.2.3",
+    );
+  }
+});
+
+test.each([17, 19, 20, 26])(
+  "BGP VPN inventory selects only the native identifier on 7.%i",
+  async (minor) => {
+    const menu = "/routing/bgp/vpn";
+    version.minor = minor;
+    const [present, absent] =
+      minor < 20 ? ["import.router-id", "instance"] : ["instance", "import.router-id"];
+    for (const options of [
+      { fields: [absent] },
+      { id: "*A", value_name: absent },
+      { filters: [{ field: absent, value: "fabric" }] },
+    ])
+      expect(await run("read_routeros_table", { menu, ...options })).toMatch(/^Error:/);
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce('{"total":0,"rows":[]}');
+    await run("read_routeros_table", { menu, filters: [{ field: present, value: "fabric" }] });
+    expect(command.mock.calls[0]?.[0]).toContain(`where ${present}="fabric"`);
+    expect(command.mock.calls[0]?.[0]).not.toContain(absent);
+  },
+);
+
 test("remote VTEP checks include inherited family, edits and activation", async () => {
   const menu = "/interface/vxlan/vteps",
     id = "*A";

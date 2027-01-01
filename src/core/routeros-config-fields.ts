@@ -1220,9 +1220,9 @@ export const rowSetFields: FieldMap = {
   },
   "/routing/bgp/vpn": {
     unset:
-      "export.filter-chain export.filter-select export.redistribute export.route-targets import.filter-chain import.route-targets name",
+      "export.filter-chain export.filter-select export.redistribute export.route-targets import.filter-chain import.route-targets import.router-id name",
     values:
-      "comment export.filter-chain export.filter-select export.redistribute export.route-targets import.filter-chain import.route-targets instance label-allocation-policy name route-distinguisher vrf",
+      "comment export.filter-chain export.filter-select export.redistribute export.route-targets import.filter-chain import.route-targets import.router-id instance label-allocation-policy name route-distinguisher vrf",
     switches: "disabled",
   },
   "/routing/filter/community-ext-list": {
@@ -4616,7 +4616,7 @@ export const rowAddFields: FieldMap = {
   },
   "/routing/bgp/vpn": {
     values:
-      "comment export.filter-chain export.filter-select export.redistribute export.route-targets import.filter-chain import.route-targets instance label-allocation-policy name route-distinguisher vrf copy-from",
+      "comment export.filter-chain export.filter-select export.redistribute export.route-targets import.filter-chain import.route-targets import.router-id instance label-allocation-policy name route-distinguisher vrf copy-from",
     switches: "disabled",
   },
   "/routing/filter/community-ext-list": {

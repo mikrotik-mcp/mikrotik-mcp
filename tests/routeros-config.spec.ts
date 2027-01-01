@@ -95,6 +95,17 @@ const dudeCases: typeof hotspotCases = [
 const dashboardMenu = "/system/dashboard/settings";
 const wifiHistoryMenu = "/interface/wifi/dashboard/settings";
 function sample(menu: string, spec: FieldList) {
+  if (menu === "/routing/bgp/vpn" && spec === rowAddFields[menu])
+    return {
+      properties: {
+        instance: "lab",
+        vrf: "blue",
+        "route-distinguisher": "65011:20",
+        "label-allocation-policy": "per-vrf",
+      },
+      expected:
+        "instance=lab vrf=blue route-distinguisher=65011:20 label-allocation-policy=per-vrf",
+    };
   if (menu === "/routing/bgp/evpn" && spec === rowSetFields[menu])
     return { properties: { disabled: true }, expected: "disabled=yes" };
   if (menu === "/routing/bgp/evpn" && spec === rowAddFields[menu])
@@ -1115,6 +1126,7 @@ test("all creation menus discover their own fields and check the returned stable
     expect(cliToolForQuery(`${menu}/add`)).toBe("add_routeros_item");
     const find = "/disk btrfs subvolume find where fs=data and fullname=sub";
     if (menu === "/routing/bgp/evpn") command.mockResolvedValueOnce("1");
+    if (menu === "/routing/bgp/vpn") command.mockResolvedValueOnce("1").mockResolvedValueOnce("1");
     if (subvolume) command.mockResolvedValueOnce("0").mockResolvedValueOnce("*E");
     if (menu === vtepMenu) command.mockResolvedValueOnce("ipv4");
     if (transfer || mappingRows.includes(menu)) command.mockResolvedValueOnce("0");
@@ -1138,6 +1150,12 @@ test("all creation menus discover their own fields and check the returned stable
     const path = `/${menu.slice(1).replaceAll("/", " ")}`;
     expect(command.mock.calls.map(([text]) => text)).toEqual([
       ...(menu === vtepMenu ? [vtepParent] : []),
+      ...(menu === "/routing/bgp/vpn"
+        ? [
+            '/routing bgp instance print count-only where name="lab"',
+            '/ip vrf print count-only where name="blue"',
+          ]
+        : []),
       ...(menu === "/routing/bgp/evpn"
         ? ['/routing bgp instance print count-only where name="lab"']
         : []),
@@ -2001,7 +2019,10 @@ test("only documented writable properties can be cleared, including dotted and n
       fields += unset.length;
       continue;
     }
-    const ordinary = unset.filter((key) => !actions.includes(key));
+    const ordinary = unset.filter(
+      (key) =>
+        !actions.includes(key) && !(menu === "/routing/bgp/vpn" && key === "import.router-id"),
+    );
     const profile = menu === "/interface/wifi/configuration";
     if (profile)
       command

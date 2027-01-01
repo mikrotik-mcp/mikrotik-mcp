@@ -989,7 +989,7 @@ const asText = z
       ? asPlain.safeParse(hi).success
       : hi! <= 65535 && lo <= 65535 && (hi !== 0 || lo !== 0);
   }, "Expected AS-Plain or AS-Dot with two 16-bit components.");
-const evpnNumber = /^(?:0|[1-9]\d{0,9}|0x[\da-f]{1,8})$/i;
+const bgpNumber = /^(?:0|[1-9]\d{0,9}|0x[\da-f]{1,8})$/i;
 export const evpnVni = z
   .string()
   .refine((value) =>
@@ -999,8 +999,8 @@ export const evpnVni = z
         extra === undefined &&
         !!lo &&
         !!hi &&
-        evpnNumber.test(lo) &&
-        evpnNumber.test(hi) &&
+        bgpNumber.test(lo) &&
+        bgpNumber.test(hi) &&
         Number(lo) <= Number(hi) &&
         Number(hi) <= 4294967295
       );
@@ -1011,29 +1011,29 @@ export const evpnVni = z
   );
 
 // Four-byte administrators leave only 16 bits for the assigned number.
-function validEvpnTarget(value: string) {
+function validBgpTarget(value: string) {
   const [admin, assigned, extra] = value.split(":");
-  if (!admin || !assigned || extra !== undefined || !evpnNumber.test(assigned)) return false;
+  if (!admin || !assigned || extra !== undefined || !bgpNumber.test(assigned)) return false;
   const asn = admin.replace(/L$/i, "");
-  if (evpnNumber.test(asn) && Number(asn) <= 4294967295) {
+  if (bgpNumber.test(asn) && Number(asn) <= 4294967295) {
     return Number(assigned) <= (asn === admin && Number(asn) <= 65535 ? 4294967295 : 65535);
   }
   const dot = admin.split(".");
   return (
     Number(assigned) <= 65535 &&
     (z.ipv4().safeParse(admin).success ||
-      (dot.length === 2 && dot.every((n) => evpnNumber.test(n) && Number(n) <= 65535)))
+      (dot.length === 2 && dot.every((n) => bgpNumber.test(n) && Number(n) <= 65535)))
   );
 }
-export const evpnRd = z
+export const bgpRd = z
   .string()
-  .refine(validEvpnTarget)
+  .refine(validBgpTarget)
   .describe(
     "Use one route distinguisher such as 192.0.2.1:1010 or 65011:1010. A four-byte AS or IPv4 address allows a suffix of 0..65535.",
   );
-export const evpnTargets = z
+export const bgpTargets = z
   .string()
-  .refine((value) => value.split(",").every(validEvpnTarget))
+  .refine((value) => value.split(",").every(validBgpTarget))
   .describe(
     "Use comma-separated route targets, e.g. 65011:1010,65011:1020. A four-byte AS or IPv4 address allows a suffix of 0..65535.",
   );
@@ -1124,6 +1124,11 @@ export const ripRedistribute = routingList(
   routingSelection,
 );
 export const bgpRedistribute = routingList(routeSources, "BGP route sources");
+export const vpnRedistribute = routingList(
+  routeSources.filter((source) => source !== "bgp-mpls-vpn"),
+  "VPN export sources",
+  true,
+);
 export const isisRedistribute = routingList(
   routeSources.filter((source) => source !== "isis"),
   "IS-IS route sources",

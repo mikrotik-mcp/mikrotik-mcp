@@ -2961,6 +2961,32 @@ For example, to add a [remote VTEP](https://manual.mikrotik.com/docs/cli-referen
 
 [RouterOS ignores destinations of the opposite family](https://manual.mikrotik.com/docs/bridging-and-switching/vxlan/). Check `ignored_vteps` in `audit_evpn_vxlan` after changing a tunnel address. A null result means the address family or the remote table could not be verified. An empty list alone does not establish connectivity.
 
+### BGP VPN route exchange
+
+Use `add_routeros_item` for [BGP VPN entries](https://manual.mikrotik.com/docs/cli-reference/routing/bgp/vpn/). Supply the exact VRF and BGP instance names, a route distinguisher and a label policy of `per-vrf` or `per-prefix`. This example stages the entry disabled.
+
+```json
+{
+  "menu": "/routing/bgp/vpn",
+  "confirm_menu": "/routing/bgp/vpn",
+  "properties": {
+    "name": "blue-vpn",
+    "instance": "fabric",
+    "vrf": "blue",
+    "route-distinguisher": "65011:1",
+    "label-allocation-policy": "per-vrf",
+    "export.redistribute": "connected",
+    "export.route-targets": "65011:1",
+    "import.route-targets": "65011:2",
+    "disabled": true
+  }
+}
+```
+
+On RouterOS v7 before 7.20, omit `instance`. Optionally set `import.router-id` to an IPv4 address or the exact name from `/routing/id`. Use `unset: ["import.router-id"]` to clear it. Select the corresponding identifier in `read_routeros_table` for the device version. RouterOS 7.17.2 rejects `slaac` in `export.redistribute`. The VPN menu also excludes `bgp-mpls-vpn`.
+
+A route distinguisher separates overlapping prefixes. Route targets control which routes a VRF imports. Review both directions and the filter chains before enabling the entry. [Matching route targets can exchange routes on the same router](https://manual.mikrotik.com/docs/user-guides/routing-and-networking-protocols/vrf/) without an established BGP peer. Verify the resulting IPv4 and IPv6 routes in each VRF. Reset clears omitted targets, filters, redistribution sources and the legacy import router ID.
+
 ### EVPN bundles
 
 Use the exact BGP instance name. A single VNI can use automatic route targets. For [an EVPN bundle](https://manual.mikrotik.com/docs/cli-reference/routing/bgp/evpn/), specify a route distinguisher and both route target lists before enabling it. For example, stage this entry with `add_routeros_item`.

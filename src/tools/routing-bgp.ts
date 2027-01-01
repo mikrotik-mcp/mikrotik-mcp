@@ -112,13 +112,15 @@ export async function bgpReferenceError(
 ) {
   const refs = {
     instance: "/routing bgp instance",
+    "import.router-id": "/routing id",
     templates: "/routing bgp template",
     "routing-table": "/routing table",
     vrf: "/ip vrf",
   };
   for (const [k, path] of Object.entries(refs)) {
     const value = values[k];
-    if (value === undefined) continue;
+    if (value === undefined || (k === "import.router-id" && z.ipv4().safeParse(value).success))
+      continue;
     if (typeof value !== "string") return `Error: Supply an exact existing name for ${k}.`;
     const names = k === "templates" ? value.split(",") : [value];
     if (

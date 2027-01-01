@@ -313,8 +313,9 @@ import {
   bgpAs,
   bgpConfederationAs,
   evpnVni,
-  evpnRd,
-  evpnTargets,
+  bgpRd,
+  bgpTargets,
+  vpnRedistribute,
   bgpAllowAs,
   bgpHoldTime,
   bgpKeepaliveTime,
@@ -402,6 +403,7 @@ import {
   netwatchEarlyFields,
   bgpFamilyField,
   missingBgp7172,
+  legacyBgpVpn,
   missingIoT7172,
   isRouterOS6Or7172,
   missingAddressFields,
@@ -544,6 +546,9 @@ function preview(menu: string, spec: FieldList, creating = false) {
   return JSON.stringify({
     menu,
     ...fieldsOf(spec, creating),
+    ...(menu === "/routing/bgp/vpn" && {
+      vpn: "Use exact VRF and instance names. Before RouterOS 7.20 omit instance and optionally supply import.router-id as IPv4 or an exact routing ID name.",
+    }),
     ...(spec.values?.split(" ").includes("sim-slot") && { warning: lteWarning }),
     ...(menu === "/zerotier" &&
       creating && {
@@ -1705,9 +1710,24 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
   },
   "/routing/bgp/evpn": {
     vni: scalarText(evpnVni),
-    rd: evpnRd,
-    "import.route-targets": evpnTargets,
-    "export.route-targets": evpnTargets,
+    rd: bgpRd,
+    "import.route-targets": bgpTargets,
+    "export.route-targets": bgpTargets,
+  },
+  "/routing/bgp/vpn": {
+    "route-distinguisher": bgpRd,
+    "import.route-targets": bgpTargets,
+    "export.route-targets": bgpTargets,
+    "export.redistribute": vpnRedistribute,
+    "import.router-id": z
+      .string()
+      .min(1)
+      .describe("Before RouterOS 7.20 only. Supply an IPv4 address or exact /routing/id name."),
+    instance: z
+      .string()
+      .min(1)
+      .describe("Exact BGP instance name. Required for creation from RouterOS 7.20."),
+    vrf: z.string().min(1).describe("Exact VRF name."),
   },
   "/routing/bgp/instance": { multipath: scaledUint32 },
   "/system/console": { channel: scaledUint32 },
@@ -4523,6 +4543,30 @@ async function applyFields(
     } else
       return "Error: Property is unavailable for this menu. Omit properties to inspect accepted fields.";
   }
+  if (menu === "/routing/bgp/vpn") {
+    const version = await routerOSVersion(ctx.device);
+    const legacy = legacyBgpVpn(version);
+    if (legacy && changes.instance !== undefined)
+      return "Error: Before RouterOS 7.20 omit instance and optionally use import.router-id.";
+    if (
+      !legacy &&
+      (changes["import.router-id"] !== undefined || unset.includes("import.router-id"))
+    )
+      return "Error: import.router-id is only available before RouterOS 7.20. Use instance on later releases.";
+    if (
+      isRouterOS7172(version) &&
+      String(changes["export.redistribute"]).split(",").includes("slaac")
+    )
+      return "Error: RouterOS 7.17.2 lacks slaac for VPN export.redistribute.";
+    if (spec === rowAddFields[menu] && !changes["copy-from"]) {
+      for (const key of requiredOnCreate[menu]!.split(" ")) {
+        if (legacy && key === "instance") continue;
+        if (!changes[key]) return `Error: Supply ${key} for ${menu}.`;
+      }
+    }
+    const issue = await bgpReferenceError(ctx, changes);
+    if (issue) return issue;
+  }
   if (menu === "/routing/bgp/evpn") {
     const source = row ?? changes["copy-from"];
     if (spec === rowAddFields[menu] && !source && !changes.instance)
@@ -6279,6 +6323,9 @@ export const routerConfigTools: ToolModule = [
           }`
         : undefined;
       const warning =
+        (menu === "/routing/bgp/vpn"
+          ? "Reset clears omitted route targets, filters, export.redistribute and legacy import.router-id. Review route exchange before confirming."
+          : undefined) ??
         (menu === "/interface/vxlan"
           ? "Reset can change the underlay to IPv4 and leave IPv6 VTEPs unused. Repeat the required local-address, vteps-ip-version, port, VRF and disabled state."
           : undefined) ??
