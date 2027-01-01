@@ -53,6 +53,7 @@ import {
   namedReferenceCondition,
   jobScriptCondition,
   sharedLeaseCondition,
+  leaseAddressCondition,
   matcherCondition,
 } from "./_row-operation";
 import {
@@ -1558,6 +1559,13 @@ export const inventoryTools: ToolModule = [
         ) {
           return matcherCondition(field, value, operator);
         }
+        if (
+          a.menu === "/ip/dhcp-server/lease" &&
+          field === "address" &&
+          typeof value === "string" &&
+          (operator === "=" || operator === "!=")
+        )
+          return leaseAddressCondition(value, operator);
         if (a.menu === "/ip/dhcp-server/lease" && field === "server" && value === "all") {
           if (operator === "=") return sharedLeaseCondition;
           if (operator === "!=") return `!${sharedLeaseCondition}`;

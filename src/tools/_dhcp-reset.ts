@@ -1,10 +1,14 @@
 import ipaddr from "ipaddr.js";
-import { z } from "zod";
 import type { ToolContext } from "../core/context";
 import { Cmd, quoted } from "../core/routeros";
 import { routerOSDurationNanos } from "../core/routeros-time";
 import { dhcpNetworkPrefix, ipv4Netmask } from "../core/schema";
-import { resolveSingleRowId, namedReferenceCondition, rowId } from "./_row-operation";
+import {
+  resolveSingleRowId,
+  namedReferenceCondition,
+  rowId,
+  leaseAddressCondition,
+} from "./_row-operation";
 import { executeMikrotikCommand } from "../core/connector";
 
 const network = "/ip/dhcp-server/network";
@@ -54,14 +58,6 @@ export async function prepareDhcpAllocation(
       )
     )
       return "Error: Supply a client MAC, client-id or relay identifier for the static lease.";
-    if (typeof fields.address !== "string" || !fields.address.trim())
-      return "Error: Supply the lease address or pool.";
-    if (!z.ipv4().safeParse(fields.address).success) {
-      const value = fields.address;
-      const id = await exactId(ctx, "/ip pool", value);
-      if (!id) return "Error: Use an IPv4 address or one existing address pool.";
-      fields.address = id;
-    }
   } else {
     const address = fields.address;
     if (
@@ -87,11 +83,7 @@ export async function prepareDhcpAllocation(
   }
 }
 
-function exactId(
-  ctx: ToolContext,
-  path: "/ip pool" | "/ip dhcp-server" | "/ipv6 dhcp-server",
-  value: string,
-) {
+function exactId(ctx: ToolContext, path: "/ip dhcp-server" | "/ipv6 dhcp-server", value: string) {
   const byId = rowId.safeParse(value).success;
   return resolveSingleRowId(path, "name", byId ? undefined : value, byId ? value : undefined, ctx);
 }
@@ -127,9 +119,7 @@ export function allocationCondition(menu: string, key: string, raw: Fields[strin
     else if (menu === binding) {
       const [host, bits = "128"] = value.split("/");
       value = `${ipaddr.IPv6.parse(host!).toRFC5952String()}/${bits}`;
-    } else if (rowId.safeParse(value).success)
-      return namedReferenceCondition("/ip pool", "address", value, true);
-    else if (value === "0.0.0.0") value = "";
+    } else return leaseAddressCondition(value);
   }
   if (key === "netmask") {
     const bits = ipv4Netmask.safeParse(value).success

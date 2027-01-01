@@ -477,6 +477,8 @@ import {
 import { listEntryError, listResetCheck } from "./_address-list";
 import {
   resolveNextPool,
+  leaseAddress,
+  resolveLeaseAddress,
   matcherCondition,
   matcherReferences,
   matcherReference,
@@ -1735,6 +1737,7 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
   },
   ...dhcpCodeFields,
   "/ip/dhcp-server/lease": {
+    address: leaseAddress,
     "agent-circuit-id": dhcpAgentId,
     "agent-remote-id": dhcpAgentId,
     "mac-address": z.mac().describe("Client MAC address."),
@@ -4637,6 +4640,13 @@ async function applyFields(
       if (typeof scalar === "boolean") return `Error: Expected a string or number for ${key}.`;
       if (choices && !choices.includes(String(scalar)))
         return `Error: Expected ${choices.join(" or ")} for ${key}.`;
+      if (menu === "/ip/dhcp-server/lease" && key === "address") {
+        const address = await resolveLeaseAddress(ctx, String(scalar).trim());
+        if (!address) return "Error: Use an IPv4 address or one existing address pool.";
+        cmd.set(key, address);
+        if (reset) changes[key] = address;
+        continue;
+      }
       const sources = dhcpAssignment(menu, key);
       if (sources) {
         const resolved = await resolveDhcpAssignment(ctx, sources, key, scalar);

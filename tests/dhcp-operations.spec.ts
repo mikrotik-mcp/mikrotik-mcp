@@ -96,6 +96,38 @@ test("generic DHCP lookups never match an interface by a shorter prefix", async 
     expect(command.mock.lastCall?.[0]).toContain('where ([:tostr $"interface"]="lab")');
   }
 });
+test("lease updates resolve exact pool names and verify the stored reservation", async () => {
+  const input = { id: "*A", server: "all", address: "Office", confirm: true };
+  command.mockResolvedValueOnce("");
+  expect(await run("update_dhcp_lease", input)).toContain("one existing address pool");
+  expect(command).toHaveBeenCalledTimes(1);
+  expect(command.mock.calls[0]?.[0]).toBe(":put [/ip pool find where name=Office]");
+  command
+    .mockReset()
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1");
+  await run("update_dhcp_lease", input);
+  expect(command.mock.calls[2]?.[0]).toBe("/ip dhcp-server lease set numbers=*A address=*F");
+  expect(command.mock.lastCall?.[0]).toContain(
+    'and !dynamic and ([:tostr $"address"]=[/ip pool get number=*F value-name=name])',
+  );
+});
+test("lease filters compare the stored pool name and treat the server default as empty", async () => {
+  command.mockResolvedValue("0");
+  await run("list_dhcp_leases", { address: "0.0.0.0" });
+  expect(command.mock.lastCall?.[0]).toContain('[:tostr $"address"]=""');
+  const menu = "/ip/dhcp-server/lease";
+  await run("read_routeros_table", {
+    menu,
+    count_only: true,
+    filters: [{ field: "address", operator: "!=", value: "Office" }],
+  });
+  expect(command.mock.lastCall?.[0]).toContain('[:tostr $"address"]!="Office"');
+});
+
 test("DHCP print preserves exact scope and does not turn active columns into a status filter", async () => {
   command.mockResolvedValue("*1 waiting");
   await run("list_dhcp_leases", {

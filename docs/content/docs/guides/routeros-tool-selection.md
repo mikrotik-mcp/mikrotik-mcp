@@ -2962,6 +2962,10 @@ Before resetting an option, set or [IPv4 matcher](https://manual.mikrotik.com/do
 
 On RouterOS 6 use `edit_routeros_item` for option and set changes. These menus lack both reset and comments. On 7.17.2 only the option sets lack comments. On supported versions, request `fields: ["name", "comment"]` in `read_routeros_table` to check notes without reading option values.
 
+## Choose a pool for a static IPv4 lease
+
+For `update_dhcp_lease` and `add_routeros_item` on `/ip/dhcp-server/lease`, set `address` to a fixed IPv4 address, a complete pool name or a stable pool ID. The tools resolve the exact pool before writing because the console can expand a partial name. Use `0.0.0.0` to inherit the server pool. RouterOS then leaves the stored address empty. Find those leases with `list_dhcp_leases` and `address: "0.0.0.0"` or the equivalent equality filter in `read_routeros_table`.
+
 ## Reset a DHCP network or static assignment
 
 Use `reset_routeros_properties` on RouterOS 7. Start with `menu` alone for required fields and warnings. Review the current static row and the preview before repeating the request with its `confirm_target`. On RouterOS 6 these three menus lack reset. Edit individual properties instead.

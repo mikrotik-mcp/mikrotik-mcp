@@ -333,6 +333,37 @@ export async function interfaceNameError(ctx: ToolContext, name: string) {
     return "Error: Expected one existing destination interface. Use the complete name.";
 }
 
+export const leaseAddress = z
+  .string()
+  .trim()
+  .min(1)
+  .regex(/^\P{Cc}+$/u)
+  .describe("IPv4 address, complete pool name or stable pool ID. Use 0.0.0.0 for the server pool.");
+
+/** RouterOS expands partial pool names even for a static reservation. */
+export async function resolveLeaseAddress(ctx: ToolContext, value: string) {
+  if (z.ipv4().safeParse(value).success) return value;
+  const byId = rowId.safeParse(value).success;
+  return resolveSingleRowId(
+    "/ip pool",
+    "name",
+    byId ? undefined : value,
+    byId ? value : undefined,
+    ctx,
+  );
+}
+
+/** A reservation that inherits the server pool has no stored address. */
+export function leaseAddressCondition(value: string, operator: "=" | "!=" = "=") {
+  return namedReferenceCondition(
+    "/ip pool",
+    "address",
+    value === "0.0.0.0" ? "" : value,
+    true,
+    operator,
+  );
+}
+
 // Shared leases can omit the server property entirely on RouterOS 7.25.3.
 export const sharedLeaseCondition = "(!server or server=all)";
 export function matchLeaseServer(cmd: Cmd, server?: string) {

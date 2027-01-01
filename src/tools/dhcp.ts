@@ -28,6 +28,9 @@ import { setupDhcpServer } from "./_dhcp-setup";
 import {
   rowOperation,
   matchLeaseServer,
+  leaseAddress,
+  resolveLeaseAddress,
+  leaseAddressCondition,
   interfaceCondition,
   interfaceNameError,
 } from "./_row-operation";
@@ -494,14 +497,14 @@ export const dhcpTools: ToolModule = [
       "Read leases by server, status, static/dynamic state, MAC or address. Omit server for every server. Use all for leases shared by all servers. By default returns stable IDs, lease status and addressing without client scripts.",
     inputSchema: {
       server: z.string().trim().min(1).optional(),
-      address: z.ipv4().optional(),
+      address: leaseAddress.optional(),
       mac_address: z.mac().optional(),
       status: dhcpLeaseStatus.optional(),
       ...dhcpPrintInput,
     },
     async handler(a, ctx) {
       const where = matchLeaseServer(new Cmd("where"), a.server)
-        .opt("address", a.address)
+        .raw(a.address === undefined ? undefined : leaseAddressCondition(a.address))
         .opt("mac-address", a.mac_address)
         .opt("status", a.status)
         .bool("dynamic", a.dynamic)
@@ -531,7 +534,7 @@ export const dhcpTools: ToolModule = [
         .min(1)
         .regex(/^\P{Cc}+$/u)
         .optional(),
-      address: z.ipv4().optional(),
+      address: leaseAddress.optional(),
       mac_address: z.mac().optional(),
       lease_time: dhcpAllocationTime.optional(),
       rate_limit: z.string().trim().min(1).optional(),
@@ -548,6 +551,14 @@ export const dhcpTools: ToolModule = [
     },
     staticOnly: true,
     serverSelector: true,
+    async verify(a, id, ctx) {
+      if (typeof a.address !== "string") return true;
+      const check = new Cmd("/ip dhcp-server lease print count-only where")
+        .set(".id", id)
+        .raw("and !dynamic and")
+        .raw(leaseAddressCondition(a.address));
+      return (await executeMikrotikCommand(check.build(), ctx)).trim() === "1";
+    },
     async validate(a, _op, ctx) {
       const unset = Array.isArray(a.unset) ? a.unset.map((key) => key.replaceAll("_", "-")) : [];
       const unsupported = missingAddressFields(
@@ -555,6 +566,11 @@ export const dhcpTools: ToolModule = [
         await routerOSVersion(ctx.device),
       ).find((key) => a[key.replaceAll("-", "_")] !== undefined || unset.includes(key));
       if (unsupported) return `This RouterOS version lacks ${unsupported} on DHCP leases.`;
+      if (typeof a.address === "string") {
+        const address = await resolveLeaseAddress(ctx, a.address);
+        if (!address) return "Use an IPv4 address or one existing address pool.";
+        a.address = address;
+      }
       for (const field of ["dhcp-option", "dhcp-option-set"]) {
         const key = field.replaceAll("-", "_");
         if (unset.includes(field)) {
