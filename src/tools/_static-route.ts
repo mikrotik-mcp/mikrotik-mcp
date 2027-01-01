@@ -3,6 +3,7 @@ import type { ToolContext } from "../core/context";
 import {
   Cmd,
   parseItemId,
+  commandRejection,
   looksLikeError,
   readBackUnavailable,
   routeTypeArg,
@@ -177,8 +178,18 @@ export async function addStaticRoute(
     const source = new Cmd(`${path} find where`).set(".id", a.copy_from).raw("and static=yes");
     write = `:if ([:len [${source.build()}]] = 1) do={ ${write} } else={ :put "skipped" }`;
   }
-  const reply = (await executeMikrotikCommand(write, ctx)).trim();
+  const tableError =
+    /^(?:failure:\s*)?(?:invalid or unexpected (?:vrf or )?routing[- ]table|input does not match any value of (?:vrf|routing-table))/i;
+  const reply = (
+    await executeMikrotikCommand(write, ctx).catch((error) => {
+      const rejection = commandRejection(error);
+      if (rejection && tableError.test(rejection)) return rejection;
+      throw error;
+    })
+  ).trim();
   if (reply === "skipped") return "Error: No matching static source route. Refresh the table.";
+  if (tableError.test(reply))
+    return "Error: RouterOS rejected the VRF or routing table. Check the gateway lookup table after @ and the destination routing_table separately. Verify both exist on this router.";
   if (looksLikeError(reply)) return `Failed to add ${ipv6 ? "IPv6 " : ""}route: ${reply}`;
   const id = parseItemId(reply);
   if (!id?.startsWith("*"))

@@ -260,3 +260,18 @@ test("v7 cache flush is a no-op and route statistics preserve five counters", as
     "/ip route print count-only where disabled=yes",
   ]);
 });
+
+test.each([
+  "invalid or unexpected vrf or routing table value (/ip/route/add (gateway); line 1)",
+  "input does not match any value of routing-table",
+])("route rejection identifies both table roles without retrying: %s", async (error) => {
+  command.mockResolvedValueOnce(error);
+  expect(
+    await run("add_route", {
+      dst_address: "192.0.2.0/24",
+      gateway: "198.51.100.1@main",
+      routing_table: "fixture",
+    }),
+  ).toMatch(/rejected.*gateway lookup table.*destination routing_table/);
+  expect(command).toHaveBeenCalledTimes(1);
+});
