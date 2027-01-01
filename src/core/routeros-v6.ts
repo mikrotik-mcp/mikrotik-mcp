@@ -138,6 +138,16 @@ export function isLinkMenu(menu: string): menu is LinkMenu {
   return linkMenus.some((path) => path === menu);
 }
 
+/** Before 7.18 each remote VTEP could override the UDP destination port. */
+export function legacyVteps(version: Awaited<ReturnType<typeof routerOSVersion>>) {
+  return version?.major === 7 && version.minor < 18;
+}
+
+/** 7.20 renamed the underlay routing table without changing its role. */
+export function vxlanVrfField(version: Awaited<ReturnType<typeof routerOSVersion>>) {
+  return version?.major === 7 && version.minor < 20 ? "vrf" : "vtep-vrf";
+}
+
 /** RouterOS 7.19 renamed both configured and learned MDB port lists. */
 export function mdbPortField(version: Awaited<ReturnType<typeof routerOSVersion>>) {
   return version && (version.major === 6 || (version.major === 7 && version.minor < 19))

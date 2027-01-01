@@ -863,6 +863,27 @@ test("audit_vrrp_pair handles scoped evidence", async () => {
   expect(r.status).toMatch(/multiple/);
 });
 
+test("VXLAN audit recognizes both VRF spellings and identifies ignored remote families", async () => {
+  command.mockImplementation(async (cmd, c) => {
+    if (cmd.includes("/interface vxlan find"))
+      return JSON.stringify([
+        {
+          name: "vx6",
+          vni: 120,
+          [c.device === "edge" ? "vrf" : "vtep-vrf"]: "blue",
+          "vteps-ip-version": "ipv6",
+        },
+      ]);
+    if (cmd.includes("vxlan vteps find"))
+      return JSON.stringify([{ "remote-ip": "2001:db8::2" }, { "remote-ip": "192.0.2.3" }]);
+    return "[]";
+  });
+  const r = await json("audit_evpn_vxlan", { devices: ["edge", "core"], vni: 120, vrf: "blue" });
+  expect(r.sites).toHaveLength(2);
+  for (const site of r.sites)
+    expect(site).toMatchObject({ tunnel: { name: "vx6" }, ignored_vteps: ["192.0.2.3"] });
+});
+
 test("audit_evpn_vxlan handles scoped evidence", async () => {
   command.mockResolvedValue("[]");
   const r = await json("audit_evpn_vxlan", { devices: ["edge", "core"], vni: 120 });

@@ -1,7 +1,13 @@
+import { projectedRows } from "./_projected-rows";
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
 import ipaddr from "ipaddr.js";
-import { ldpKeyVersionError, printWithRowIds } from "../core/routeros-v6";
+import {
+  ldpKeyVersionError,
+  printWithRowIds,
+  legacyVteps,
+  routerOSVersion,
+} from "../core/routeros-v6";
 import { unsetProperties } from "../core/schema";
 import {
   Cmd,
@@ -186,6 +192,63 @@ export async function routingReferenceError(
     }
     return `Error: Supply the exact ${protocol} ${parent} name for ${field}.`;
   }
+}
+
+/** RouterOS accepts remote VTEPs of the wrong family but never forwards to them. */
+export async function vtepError(
+  ctx: ToolContext,
+  changes: Record<string, unknown>,
+  source?: string,
+) {
+  const legacy = legacyVteps(await routerOSVersion(ctx.device));
+  if (legacy && changes.disabled !== undefined)
+    return "Error: This RouterOS release cannot disable individual VTEPs. No change sent.";
+  if (!legacy && changes.port !== undefined)
+    return "Error: Set port on the VXLAN interface. Only RouterOS before 7.18 supports a separate VTEP port.";
+  if (
+    source &&
+    changes.disabled !== false &&
+    changes.interface === undefined &&
+    changes["remote-ip"] === undefined &&
+    changes["copy-from"] === undefined &&
+    changes.port === undefined
+  )
+    return;
+  let iface = changes.interface,
+    remote = changes["remote-ip"];
+  if (source && (iface === undefined || remote === undefined)) {
+    const rows = await projectedRows(
+      new Cmd("/interface vxlan vteps print"),
+      [".id", "interface", "remote-ip", ...(legacy ? [] : ["dynamic"])],
+      ctx,
+      new Cmd("where").set(".id", source),
+    );
+    if (
+      rows?.length !== 1 ||
+      rows[0]?.[".id"]?.toUpperCase() !== source.toUpperCase() ||
+      (rows[0].dynamic && rows[0].dynamic !== "false" && rows[0].dynamic !== "no")
+    )
+      return "Error: Cannot verify the existing static VTEP. Refresh the table.";
+    iface ??= rows[0].interface;
+    remote ??= rows[0]["remote-ip"];
+  }
+  if (
+    typeof iface !== "string" ||
+    !iface.trim() ||
+    typeof remote !== "string" ||
+    !ipaddr.isValid(remote)
+  )
+    return "Error: Supply the full VXLAN interface name and remote-ip.";
+  const parent = new Cmd("/interface vxlan find where").set("name", iface);
+  const version = await executeMikrotikCommand(
+    `:local ids [${parent.build()}]; :if ([:len $ids]=1) do={ :put [/interface vxlan get [:pick $ids 0] vteps-ip-version] }`,
+    ctx,
+  ).catch(() => "");
+  const family = version.trim();
+  if (family !== "ipv4" && family !== "ipv6")
+    return "Error: Cannot verify the VXLAN interface. Use the complete name.";
+  if (ipaddr.parse(remote).kind() !== family)
+    return `Error: remote-ip must match vteps-ip-version=${family}. RouterOS ignores other destinations.`;
 }
 
 export async function interfaceNameError(ctx: ToolContext, name: string) {

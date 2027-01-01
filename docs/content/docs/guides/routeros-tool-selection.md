@@ -2943,6 +2943,24 @@ For `create_bridge` and `update_bridge`, use `mtu="auto"` to follow the bridge p
 
 On VLAN, MACVLAN and VXLAN interfaces, specify whole seconds for `arp_timeout` and loop protection timers. ARP also accepts `auto`. A send interval starts at one second. A disable time of zero keeps the interface disabled indefinitely after a loop. VXLAN accepts `max_fdb_size` from 1 to 65535.
 
+### VXLAN underlay and remote endpoints
+
+Use `vtep_vrf` on `create_vxlan_tunnel` and `update_vxlan_tunnel`. Use `vtep-vrf` in inventory, filters and resets. The tools send `vrf` before RouterOS 7.20. For multicast flooding, supply both `group` and the outgoing `interface` in the main routing table. Use the same address family for the group, local address and VTEPs. An IPv6 address on reset also selects `vteps-ip-version=ipv6`. On 7.17.2 the reset preview keeps the current interface name in the identity check and omits it from the command.
+
+RouterOS 7.18 changed the default UDP port from 8472 to 4789. Specify `port` explicitly when joining peers with different defaults. On 7.17.2, each remote VTEP can have its own port and lacks an individual disabled flag. On 7.25.3 and 7.26rc4, configure the port on the parent. Both versions read back `ttl=auto` as zero. Automatic TTL uses 64 for unicast and 1 for multicast.
+
+For example, to add a [remote VTEP](https://manual.mikrotik.com/docs/cli-reference/interface/vxlan/vteps/) on an IPv6 tunnel named `vx6`, call `add_routeros_item` with these arguments.
+
+```json
+{
+  "menu": "/interface/vxlan/vteps",
+  "properties": { "interface": "vx6", "remote-ip": "2001:db8::2" },
+  "confirm_menu": "/interface/vxlan/vteps"
+}
+```
+
+[RouterOS ignores destinations of the opposite family](https://manual.mikrotik.com/docs/bridging-and-switching/vxlan/). Check `ignored_vteps` in `audit_evpn_vxlan` after changing a tunnel address. A null result means the address family or the remote table could not be verified. An empty list alone does not establish connectivity.
+
 ## Reset one disabled firewall rule
 
 Use `reset_routeros_properties` for a static, disabled rule in the IPv4 or IPv6 `filter`, `nat`, `mangle` or `raw` table, or in Bridge `filter` or `nat`. Use `reset_firewall_rule_counters` to clear counters alone. Resetting rule properties can remove match conditions and broaden a rule. The existing comment can survive a reset. Supply `"comment": ""` to clear it.

@@ -2368,7 +2368,7 @@ export const tableQueryFields = {
   "/interface/l2tp-server": `${tableSummaryFields["/interface/l2tp-server"]},disabled,dynamic,running`,
   "/interface/pptp-server": `${tableSummaryFields["/interface/pptp-server"]},disabled,dynamic,running`,
   "/interface/sstp-server": `${tableSummaryFields["/interface/sstp-server"]},disabled,dynamic,hw-crypto,running`,
-  "/interface/vxlan/vteps": `${tableSummaryFields["/interface/vxlan/vteps"]},hw-offloaded`,
+  "/interface/vxlan/vteps": `${tableSummaryFields["/interface/vxlan/vteps"]},hw-offloaded,port`,
   "/ip/arp": `${tableSummaryFields["/ip/arp"]},complete,dhcp,invalid`,
   "/ip/hotspot": `${tableSummaryFields["/ip/hotspot"]},HTTPS,disabled,invalid`,
   "/ip/hotspot/user": `${tableSummaryFields["/ip/hotspot/user"]},address,mac-address,routes,default,dynamic`,

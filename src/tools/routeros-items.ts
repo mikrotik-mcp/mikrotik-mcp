@@ -44,7 +44,7 @@ import {
   privateSample,
   progressFileCommand,
 } from "./_diagnostic-file";
-import { referenceCondition } from "./_row-operation";
+import { referenceCondition, vtepError } from "./_row-operation";
 import { projectedRows } from "./_projected-rows";
 import { inspectArguments, pppQuotaWrite } from "./_checked-write";
 import { ip } from "./operations/read";
@@ -124,6 +124,10 @@ async function changeState(
   if (scope && !enablingNetinstall)
     return "Error: confirm_netinstall_interface is for Netinstall activation only.";
   if ((await countById(path, a.id, ctx)) !== 1) return "Error: Target missing or inaccessible.";
+  if (a.menu === "/interface/vxlan/vteps") {
+    const issue = await vtepError(ctx, { disabled: !a.enabled }, a.id);
+    if (issue) return issue;
+  }
   const requested = a.enabled ? "disabled=no" : "disabled=yes";
   const previous = await countById(path, a.id, ctx, requested);
   if (previous === null) return "Error: Could not determine current state.";

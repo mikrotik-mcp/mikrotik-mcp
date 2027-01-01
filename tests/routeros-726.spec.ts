@@ -2984,6 +2984,7 @@ test.each([
 );
 test("generic add validates selectors and verifies the inserted position in each supported menu", async () => {
   const examples: Record<string, Record<string, string | number | boolean>> = {
+    "/interface/vxlan/vteps": { interface: "vx57", "remote-ip": "192.0.2.7" },
     "/disk/btrfs/transfer": { type: "send", file: "disk1/new.send" },
     "/routing/pimsm/igmp-interface-template": { instance: "lab", disabled: true },
     "/routing/filter/select-rule": { chain: "test", "do-take": 1 },
@@ -3083,17 +3084,19 @@ test("generic add validates selectors and verifies the inserted position in each
         "/ip/firewall/layer7-protocol",
       ].includes(menu);
       const checks =
-        menu === "/system/keymat-provider"
-          ? ["1"]
-          : menu === "/iot/lora/servers" || menu === "/interface/macsec"
-            ? ["1", "0"]
-            : menu === "/interface/l2tp-ether"
-              ? ["0", "0"]
-              : uniqueCheck
-                ? ["0"]
-                : menu === "/ip/hotspot/profile"
-                  ? ["true"]
-                  : [];
+        menu === "/interface/vxlan/vteps"
+          ? ["ipv4"]
+          : menu === "/system/keymat-provider"
+            ? ["1"]
+            : menu === "/iot/lora/servers" || menu === "/interface/macsec"
+              ? ["1", "0"]
+              : menu === "/interface/l2tp-ether"
+                ? ["0", "0"]
+                : uniqueCheck
+                  ? ["0"]
+                  : menu === "/ip/hotspot/profile"
+                    ? ["true"]
+                    : [];
       for (const check of checks) command.mockResolvedValueOnce(check);
       command.mockResolvedValueOnce("0");
       expect(await create("*A")).toContain("missing");
@@ -3114,6 +3117,7 @@ test("generic add validates selectors and verifies the inserted position in each
             : menu === "/disk/btrfs/transfer"
               ? "done"
               : menu === "/interface/lte" ||
+                  menu === "/interface/vxlan/vteps" ||
                   menu.startsWith("/interface/macsec") ||
                   menu === "/ip/socks/access" ||
                   menu === "/ip/reverse-proxy" ||
@@ -3934,6 +3938,115 @@ test.each([
   for (const field of [key, "disabled", "add-default-route"])
     expect(write).not.toContain(` ${field}=`);
 });
+test("VXLAN checks the multicast pair and underlay family before creating a tunnel", async () => {
+  const name = "vx1",
+    group = "239.10.1.1";
+  for (const options of [
+    { group },
+    { interface: "ether1" },
+    { group, interface: "ether1", vtep_vrf: "blue" },
+    { local_address: "2001:db8::1", vteps_ip_version: "ipv4" },
+  ])
+    expect(await run("create_vxlan_tunnel", { name, vni: 101, ...options })).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  await expect(
+    run("create_vxlan_tunnel", { name, vni: 101, group: "192.0.2.1", interface: "ether1" }),
+  ).rejects.toThrow();
+  for (const ttl of [0, "auto", 255]) {
+    await run("update_vxlan_tunnel", { name, vtep_vrf: "main", ttl });
+    expect(command.mock.calls.at(-2)?.[0]).toContain(`vtep-vrf=main ttl=${ttl}`);
+  }
+  version.minor = 17;
+  version.patch = 2;
+  expect(await run("update_vxlan_tunnel", { name, ttl: 1 })).toContain("7.18");
+  await run("create_vxlan_tunnel", { name, vni: 101, vtep_vrf: "main" });
+  expect(command.mock.calls.at(-2)?.[0]).toContain(" vrf=main");
+});
+
+test("VXLAN reset infers IPv6, keeping the name only as a guard on 7.17.2", async () => {
+  version.minor = 17;
+  version.patch = 2;
+  command
+    .mockResolvedValueOnce(
+      "self  reset  cmd\nchild  numbers  arg\nchild  name  arg\nchild  local-address  arg\nchild  vteps-ip-version  arg\nchild  vrf  arg\nchild  disabled  arg",
+    )
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*A name=vx1");
+  const menu = "/interface/vxlan";
+  const plan = JSON.parse(
+    z.string().parse(
+      await run("reset_routeros_properties", {
+        menu,
+        id: "*A",
+        properties: {
+          name: "vx1",
+          "local-address": "2001:db8::1",
+          "vtep-vrf": "main",
+          disabled: true,
+        },
+      }),
+    ),
+  );
+  expect(plan.command).toContain("vteps-ip-version=ipv6");
+  expect(plan.command).toContain(" vrf=main");
+  expect(plan.command).not.toContain(" name=");
+  expect(command.mock.calls[1]?.[0]).toContain("and name=vx1");
+  command.mockResolvedValueOnce("value=main");
+  expect(await run("read_routeros_table", { menu, id: "*A", value_name: "vtep-vrf" })).toContain(
+    "main",
+  );
+  expect(command.mock.calls.at(-1)?.[0]).toContain("value-name=vrf");
+});
+
+test("remote VTEP checks include inherited family, edits and activation", async () => {
+  const menu = "/interface/vxlan/vteps",
+    id = "*A";
+  const saved = JSON.stringify([
+    { ".id": id, interface: "vx1", "remote-ip": "2001:db8::3", dynamic: false },
+  ]);
+  for (const [tool, args] of [
+    [
+      "edit_routeros_item",
+      { id, confirm_target: `${menu} ${id}`, properties: { interface: "vx4" } },
+    ],
+    [
+      "add_routeros_item",
+      { confirm_menu: menu, properties: { "copy-from": id, interface: "vx4" } },
+    ],
+    ["set_routeros_item_enabled", { id, confirm: true, enabled: true }],
+  ] as const) {
+    if (tool === "set_routeros_item_enabled") command.mockResolvedValueOnce("1");
+    command.mockResolvedValueOnce(saved).mockResolvedValueOnce("ipv4");
+    expect(await run(tool, { menu, ...args })).toContain("remote-ip must match");
+  }
+  expect(
+    command.mock.calls.some(
+      ([s]) => s.includes("vteps set") || s.includes("vteps add") || s.includes("vteps enable"),
+    ),
+  ).toBe(false);
+});
+
+test("remote VTEP port is independent on 7.17.2 and disabled is unavailable", async () => {
+  const menu = "/interface/vxlan/vteps";
+  const properties = { interface: "vx1", "remote-ip": "192.0.2.7", port: 6057 };
+  const add = (p: Record<string, unknown>) =>
+    run("add_routeros_item", { menu, confirm_menu: menu, properties: p });
+  expect(await add(properties)).toContain("VXLAN interface");
+  version.minor = 17;
+  version.patch = 2;
+  expect(await add({ ...properties, disabled: true })).toContain("cannot disable");
+  expect(await add({ ...properties, port: 65536 })).toContain("65535");
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("ipv4")
+    .mockResolvedValueOnce("*A")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1");
+  expect(await add(properties)).toContain("verified *A");
+  expect(command.mock.calls[1]?.[0]).toContain("remote-ip=192.0.2.7 port=6057");
+  expect(command.mock.calls[3]?.[0]).toContain("and port=6057");
+});
+
 test("VXLAN lets RouterOS pick the port and preserves explicit legacy ports", async () => {
   const args = { name: "vx", vni: 42 };
   await run("create_vxlan_tunnel", args);

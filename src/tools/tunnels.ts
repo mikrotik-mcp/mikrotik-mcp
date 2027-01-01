@@ -6,6 +6,9 @@
  * lifecycle and follows the canonical tool-module pattern (see `vlan.ts`).
  */
 import { planVpn, vpnInput } from "../core/vpn-resilience";
+import { routerOSVersion, vxlanVrfField, legacyVteps } from "../core/routeros-v6";
+import { interfaceNameError } from "./_row-operation";
+import type { ToolContext } from "../core/context";
 import { cliOptions } from "./_cli-options";
 import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
@@ -30,6 +33,9 @@ import {
   bridgePortFields,
   vxlanFdbSize,
   vxlanTtl,
+  vxlanSource,
+  vxlanGroup,
+  vxlanUnderlayError,
   eoipOptions,
   tunnelKeepalive,
   tunnelMtu,
@@ -44,7 +50,6 @@ const VtepsIpVersion = z.enum(["ipv4", "ipv6"]);
 
 const vxlanOptions = cliOptions({
   "dont-fragment": z.enum(["disabled", "enabled", "auto", "inherit"]),
-  "vtep-vrf": z.string().trim().min(1),
   ttl: vxlanTtl,
   "max-fdb-size": vxlanFdbSize,
   learning: z.boolean(),
@@ -55,6 +60,55 @@ const vxlanOptions = cliOptions({
   "bridge-pvid": vlanId(),
   ...bridgePortFields,
 });
+
+const vxlanUnderlay = {
+  local_address: vxlanSource.optional(),
+  interface: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe("Underlay interface for the multicast group."),
+  group: vxlanGroup.optional(),
+  vteps_ip_version: VtepsIpVersion.optional().describe(
+    "Remote VTEPs of the other family are ignored.",
+  ),
+  vtep_vrf: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe("VXLAN underlay VRF. Uses vrf before RouterOS 7.20."),
+};
+
+/** Translate the underlay fields before sending a create, copy or edit. */
+async function appendVxlanOptions(
+  cmd: Cmd,
+  a: Record<string, unknown>,
+  ctx: ToolContext,
+  fresh: boolean,
+) {
+  const issue = vxlanUnderlayError(
+    a.local_address,
+    a.group,
+    a.interface,
+    a.vteps_ip_version,
+    a.vtep_vrf,
+    fresh,
+  );
+  if (issue) return issue;
+  if (typeof a.interface === "string") {
+    const error = await interfaceNameError(ctx, a.interface);
+    if (error) return error;
+  }
+  if (a.vtep_vrf !== undefined || a.ttl !== undefined || a.dont_fragment === "auto") {
+    const version = await routerOSVersion(ctx.device);
+    if (legacyVteps(version) && (a.ttl !== undefined || a.dont_fragment === "auto"))
+      return "Error: VXLAN ttl and dont-fragment=auto require RouterOS 7.18+. Older releases use inherit for fragmentation.";
+    if (typeof a.vtep_vrf === "string") cmd.set(vxlanVrfField(version), a.vtep_vrf);
+  }
+  return vxlanOptions.append(cmd, a);
+}
 
 export const tunnelTools: ToolModule = [
   defineTool({
@@ -719,21 +773,17 @@ export const tunnelTools: ToolModule = [
       " Use to build scalable L2 overlays across L3 networks — the VNI (VXLAN Network Identifier) scopes the broadcast domain, suited for multi-tenant or data-centre scenarios." +
       " VXLAN is an open standard and works with non-MikroTik peers; for MikroTik-proprietary L2 tunnels use create_eoip_tunnel;" +
       " for L3-only encapsulation use create_gre_tunnel or create_ipip_tunnel." +
-      " RouterOS defaults to UDP port 4789. VNI must match on all participating VTEPs." +
+      " RouterOS 7.18+ defaults to UDP port 4789. Earlier versions use 8472. VNI must match on all participating VTEPs." +
       " Returns the created interface detail including name, VNI, port, and run-time status.",
     inputSchema: {
       copy_from: addSelectors.copy_from,
       ...vxlanOptions.schema,
       name: interfaceName("Name for the new VXLAN interface, e.g. 'vxlan1'"),
       vni: z.number().int().min(1).max(16777215).describe("VXLAN Network Identifier (VNI)"),
-      port: portNumber().optional().describe("UDP port (RouterOS default 4789, inherited on copy)"),
-      local_address: z.string().optional().describe("Local source IP address"),
-      interface: z.string().optional().describe("Source interface"),
-      group: z
-        .string()
+      port: portNumber()
         .optional()
-        .describe("Multicast group address for broadcast/unknown-unicast flooding"),
-      vteps_ip_version: VtepsIpVersion.optional().describe("IP version used for VTEP addressing"),
+        .describe("UDP port (4789 since 7.18, previously 8472, inherited on copy)"),
+      ...vxlanUnderlay,
       mac_address: z.string().optional().describe("MAC address of the VXLAN interface"),
       arp: Arp.optional().describe("Address Resolution Protocol mode for the interface"),
       allow_fast_path: z
@@ -760,7 +810,8 @@ export const tunnelTools: ToolModule = [
         .opt("mtu", a.mtu)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled);
-      const cmd = vxlanOptions.append(builder, a);
+      const cmd = await appendVxlanOptions(builder, a, ctx, !a.copy_from);
+      if (typeof cmd === "string") return cmd;
       if (a.copy_from) return addVerifiedRow("/interface vxlan", cmd, ctx, a);
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to create VXLAN tunnel: ${result}`;
@@ -841,10 +892,7 @@ export const tunnelTools: ToolModule = [
       new_name: interfaceName("Optional new name for the VXLAN interface").optional(),
       vni: z.number().int().min(1).max(16777215).optional(),
       port: portNumber().optional(),
-      local_address: z.string().optional(),
-      interface: z.string().optional(),
-      group: z.string().optional(),
-      vteps_ip_version: VtepsIpVersion.optional(),
+      ...vxlanUnderlay,
       mac_address: z.string().optional(),
       arp: Arp.optional(),
       allow_fast_path: z.boolean().optional(),
@@ -869,7 +917,9 @@ export const tunnelTools: ToolModule = [
         .opt("mtu", a.mtu)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled);
-      const cmd = vxlanOptions.append(builder, a).unset(a.unset).build();
+      const options = await appendVxlanOptions(builder, a, ctx, false);
+      if (typeof options === "string") return options;
+      const cmd = options.unset(a.unset).build();
 
       if (cmd === `/interface vxlan set [find name=${quoted(a.name)}]`) {
         return "No updates specified.";

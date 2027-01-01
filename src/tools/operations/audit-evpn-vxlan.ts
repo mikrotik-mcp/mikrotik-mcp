@@ -13,7 +13,7 @@ export const auditEvpnVxlan = defineTool({
   name: "audit_evpn_vxlan",
   title: "Audit EVPN and VXLAN",
   description:
-    "Compare one VNI on two to eight devices. Join configured VTEPs, learned FDB counts, bridge VLAN membership and EVPN instances. Missing FDB entries alone cannot diagnose underlay failure.",
+    "Compare one VNI on two to eight devices. Join configured VTEPs, learned FDB counts, bridge VLAN membership and EVPN instances. Filter by the underlay VRF with vrf. ignored_vteps lists configured destinations with a different address family. Missing FDB entries alone cannot diagnose underlay failure.",
   annotations: READ,
   inputSchema: input.shape,
   async handler(a: z.infer<typeof input>, ctx) {
@@ -23,10 +23,11 @@ export const auditEvpnVxlan = defineTool({
       const vx = await table(
         c,
         "/interface vxlan",
-        "name,vni,vrf,local-address,port,running,disabled",
+        "name,vni,vrf,vtep-vrf,vteps-ip-version,local-address,port,running,disabled",
         { vni: String(a.vni) },
       );
-      const rows = vx?.filter((r) => !a.vrf || r.vrf === a.vrf),
+      // Underlay VRF was renamed in 7.20. Both keys are safe to project from get.
+      const rows = vx?.filter((r) => !a.vrf || (r["vtep-vrf"] ?? r.vrf) === a.vrf),
         iface = rows?.length === 1 ? rows[0]?.name : undefined;
       if (!iface) {
         sites.push({ device: c.device, status: rows?.length === 0 ? "VNI absent" : "unknown" });
@@ -38,12 +39,21 @@ export const auditEvpnVxlan = defineTool({
         table(c, "/routing bgp evpn", "name,vni,vrf,disabled", { vni: String(a.vni) }),
         a.vlan_id ? table(c, "/interface bridge vlan", "vlan-ids,tagged,untagged,bridge") : null,
       ]);
+      const family = rows?.[0]?.["vteps-ip-version"];
+      const ignored =
+        remote && (family === "ipv4" || family === "ipv6")
+          ? remote.flatMap((r) => {
+              const address = r["remote-ip"];
+              return address && address.includes(":") !== (family === "ipv6") ? [address] : [];
+            })
+          : null;
       const seen = new Set([...(remote ?? []), ...(fdb ?? [])].map((r) => r["remote-ip"]));
       sites.push({
         device: c.device,
         tunnel: rows?.[0],
         evpn,
         fdb_count: fdb?.length,
+        ignored_vteps: ignored,
         unobserved_vteps: remote && fdb ? a.expected_vteps.filter((v) => !seen.has(v)) : null,
         vlan_rows: vlans?.filter(
           (v) =>

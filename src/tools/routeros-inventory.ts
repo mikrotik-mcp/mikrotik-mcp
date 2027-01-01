@@ -13,6 +13,8 @@ import {
   missingLinkFields,
   isLinkMenu,
   mdbPortField,
+  legacyVteps,
+  vxlanVrfField,
   vrrpGroupField,
   missingIoT7172,
   isRouterOS6Or7172,
@@ -96,6 +98,17 @@ const legacyFields: Partial<Record<Menu, string>> = {
 
 // These columns fail the entire print on 7.17.2, even with no matching rows.
 const unavailable7172: Partial<Record<Menu, readonly string[]>> = {
+  "/interface/vxlan": [
+    "arp-accept",
+    "bridge",
+    "bridge-pvid",
+    "checksum",
+    "hw",
+    "hw-offloaded",
+    "learning",
+    "rem-csum",
+    "ttl",
+  ],
   "/routing/ospf/neighbor": ["interface"],
   "/routing/ospf/interface": ["disabled", "interface", "auth", "auth-id", "passive"],
   ...missingBgp7172,
@@ -877,6 +890,7 @@ export const inventoryTools: ToolModule = [
       if (a.menu === "/system/health" && (await x86Health(ctx.device)))
         return "Error: x86 health has no sensor rows. Use read_routeros_settings with get_all or value_name.";
       const route = a.menu === "/ip/route" || a.menu === "/ipv6/route";
+      const vteps = a.menu === "/interface/vxlan/vteps";
       const previous = legacyFields[a.menu];
       const container = containerFields7172[a.menu];
       const link = isLinkMenu(a.menu) ? a.menu : undefined;
@@ -898,6 +912,7 @@ export const inventoryTools: ToolModule = [
         from ||
         route ||
         previous ||
+        vteps ||
         container ||
         early ||
         addressTable ||
@@ -937,6 +952,7 @@ export const inventoryTools: ToolModule = [
         return "Error: Match a RouterOS 6 routing table by name with = or !=.";
       // Deprecated names can accept writes but return empty values from get and print.
       const column = (key: string) => {
+        if (a.menu === "/interface/vxlan" && key === "vtep-vrf") return vxlanVrfField(version);
         if (link === "/interface/bridge/mdb" && mdbPortField(version) === "ports") {
           if (key === "interface") return "ports";
           if (key === "on-interface") return "on-ports";
@@ -972,11 +988,14 @@ export const inventoryTools: ToolModule = [
       };
       const older = version && (version.major < 7 || (version.major === 7 && version.minor < 26));
       const legacyNetwatch = version?.major === 6 && a.menu === "/tool/netwatch";
-      const legacyColumns = legacyNetwatch
-        ? netwatchV6Fields.join(",")
-        : previous && older
-          ? previous
-          : undefined;
+      const legacyColumns =
+        vteps && legacyVteps(version)
+          ? "interface,remote-ip,port"
+          : legacyNetwatch
+            ? netwatchV6Fields.join(",")
+            : previous && older
+              ? previous
+              : undefined;
       if (legacyNetwatch && a.print_mode)
         return "Error: Netwatch on RouterOS 6 has no statistics view.";
       const nativeContainer = container && isRouterOS7172(version) ? container : undefined;
@@ -1001,7 +1020,9 @@ export const inventoryTools: ToolModule = [
       if (unsupported)
         return `Error: RouterOS ${version?.major === 6 ? "6" : isRouterOS7172(version) ? "7.17.2" : "before 7.26"} lacks ${unsupported} on ${a.menu}.`;
       const supported = (field: string) =>
-        (!older || !newer?.includes(field)) && !excluded?.includes(field);
+        (!vteps || field !== "port" || legacyVteps(version)) &&
+        (!older || !newer?.includes(field)) &&
+        !excluded?.includes(field);
       const available = (nativeContainer ?? legacyColumns ?? tableQueryFields[a.menu])
         .split(",")
         .filter(supported);

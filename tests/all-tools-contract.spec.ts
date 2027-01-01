@@ -371,6 +371,12 @@ function fixture(name: string) {
     delete input.tmpfs_max_size;
     delete input.ramdisk_size;
   }
+  if (name === "update_vxlan_tunnel") {
+    input.local_address = "192.0.2.1";
+    input.group = "239.1.1.1";
+    input.vteps_ip_version = "ipv4";
+    input.vtep_vrf = "main";
+  }
   if (name === "update_ipv6_tunnel") input.type = "eoipv6";
   if (["update_gre_tunnel", "update_ipip_tunnel", "update_eoip_tunnel"].includes(name))
     input.allow_fast_path = false;

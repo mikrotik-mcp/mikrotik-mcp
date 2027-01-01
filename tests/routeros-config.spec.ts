@@ -47,7 +47,11 @@ beforeEach(() => {
 
 const ipsecRows = ["/ip/ipsec/mode-config", "/ip/ipsec/policy/group"];
 const mappingRows = ["/ip/nat-pmp/interfaces", "/ip/upnp/interfaces"];
+const vtepMenu = "/interface/vxlan/vteps";
+const vtepParent =
+  ":local ids [/interface vxlan find where name=vx57]; :if ([:len $ids]=1) do={ :put [/interface vxlan get [:pick $ids 0] vteps-ip-version] }";
 const checkedIpRows = [
+  vtepMenu,
   "/iot/modbus/security-rules",
   "/ip/socks/access",
   "/ip/socks/users",
@@ -91,6 +95,11 @@ const dudeCases: typeof hotspotCases = [
 const dashboardMenu = "/system/dashboard/settings";
 const wifiHistoryMenu = "/interface/wifi/dashboard/settings";
 function sample(menu: string, spec: FieldList) {
+  if (menu === vtepMenu)
+    return {
+      properties: { interface: "vx57", "remote-ip": "192.0.2.3" },
+      expected: "interface=vx57 remote-ip=192.0.2.3",
+    };
   if (menu.startsWith("/routing/pimsm/bsr/"))
     return {
       properties: { instance: "lab", address: "192.0.2.1%ether2" },
@@ -381,6 +390,7 @@ test("every supported table edit binds exactly one present row and one selected 
       ]);
       continue;
     }
+    if (menu === vtepMenu) command.mockResolvedValueOnce("ipv4");
     const template = menu === "/routing/isis/interface-template";
     const snapshot = template ? '[{".id":"*A","levels":["l1"]}]' : "1";
     command
@@ -396,6 +406,7 @@ test("every supported table edit binds exactly one present row and one selected 
       ? `:put [:serialize to=json options=json.no-string-conversion value=[${path} print as-value where .id=*A]]`
       : `${path} print count-only where .id=*A${staged ? " and disabled=yes" : ""}`;
     expect(command.mock.calls.map(([text]) => text)).toEqual([
+      ...(menu === vtepMenu ? [vtepParent] : []),
       mappingRows.includes(menu) ||
       menu === "/ip/kid-control/device" ||
       menu === "/ip/hotspot/walled-garden" ||
@@ -1010,6 +1021,7 @@ test("all creation menus discover their own fields and check the returned stable
     expect(cliToolForQuery(`${menu}/add`)).toBe("add_routeros_item");
     const find = "/disk btrfs subvolume find where fs=data and fullname=sub";
     if (subvolume) command.mockResolvedValueOnce("0").mockResolvedValueOnce("*E");
+    if (menu === vtepMenu) command.mockResolvedValueOnce("ipv4");
     if (transfer || mappingRows.includes(menu)) command.mockResolvedValueOnce("0");
     if (menu === provider || menu === "/ip/kid-control/device") command.mockResolvedValueOnce("1");
     if (menu === "/interface/macsec") command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
@@ -1030,6 +1042,7 @@ test("all creation menus discover their own fields and check the returned stable
     );
     const path = `/${menu.slice(1).replaceAll("/", " ")}`;
     expect(command.mock.calls.map(([text]) => text)).toEqual([
+      ...(menu === vtepMenu ? [vtepParent] : []),
       ...(transfer ? ["/file print count-only where name=disk1/out.send"] : []),
       ...(menu === provider
         ? ["/certificate print count-only where name=lab-cert and private-key=yes"]

@@ -252,6 +252,9 @@ import {
   interfaceTimers,
   vxlanFdbSize,
   vxlanTtl,
+  vxlanGroup,
+  vxlanSource,
+  vxlanUnderlayError,
   Arp,
   DontFragment,
   bridgePortFields,
@@ -405,6 +408,7 @@ import {
   legacyManagerGroups,
   isLinkMenu,
   mdbPortField,
+  vxlanVrfField,
 } from "../core/routeros-v6";
 import {
   managementKey,
@@ -450,6 +454,7 @@ import {
   clearRowCredentials,
   interfaceCondition,
   interfaceNameError,
+  vtepError,
   routingReferenceError,
   ripKeyChainError,
 } from "./_row-operation";
@@ -929,7 +934,9 @@ const policyRows = new Set([
   ...hotspotRows,
   ...fileRows,
 ]);
+const vteps = "/interface/vxlan/vteps";
 const verifiedIpRows = new Set([
+  vteps,
   socksUser,
   flowMenu,
   firewallHelper,
@@ -1615,6 +1622,13 @@ async function setEthernetPassthrough(ctx: ToolContext, id: string, peer: string
 }
 
 const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
+  [vteps]: {
+    interface: z.string().trim().min(1).describe("Use the full VXLAN interface name."),
+    "remote-ip": serviceHost.describe("Use a unicast IP matching the parent vteps-ip-version."),
+    port: numericField(portNumber()).describe(
+      "Destination UDP port, 1..65535 before 7.18. On newer releases configure the parent VXLAN port.",
+    ),
+  },
   "/console/settings": { "tab-width": scaledInteger(1, 8) },
   "/system/resource/irq": {
     cpu: scaledUint32
@@ -2783,6 +2797,10 @@ async function ipRowError(
   changes: NonNullable<z.infer<typeof properties>>,
   row?: string,
 ) {
+  if (menu === vteps) {
+    const source = operation === "set" ? row : changes["copy-from"];
+    return vtepError(ctx, changes, typeof source === "string" ? source : undefined);
+  }
   // On 7.26rc4 an IPv4 override silently leaves the original IPv6 backend in place.
   const sourceRule = row ?? changes["copy-from"];
   if (
@@ -3773,6 +3791,10 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
   "/interface/vxlan": z
     .object({
       vni: integer(1, 16777215),
+      group: vxlanGroup,
+      "local-address": vxlanSource,
+      "vtep-vrf": label,
+      interface: label,
       mtu: numericField(mtuBytes()),
       "max-fdb-size": numericField(vxlanFdbSize),
       ttl: numericField(vxlanTtl),
@@ -4189,12 +4211,31 @@ async function applyFields(
     menu === "/interface/bridge/mdb"
       ? mdbPortField(await routerOSVersion(ctx.device))
       : "interface";
+  const vxlan = menu === "/interface/vxlan";
+  const vxVersion = vxlan ? await routerOSVersion(ctx.device) : null;
+  if (vxlan) {
+    const issue = vxlanUnderlayError(
+      changes["local-address"],
+      changes.group,
+      changes.interface,
+      changes["vteps-ip-version"],
+      changes["vtep-vrf"],
+      true,
+    );
+    if (issue) return issue;
+    if (typeof changes.interface === "string") {
+      const error = await interfaceNameError(ctx, changes.interface);
+      if (error) return error;
+    }
+  }
   const propertyName = (key: string) =>
-    key === "afi"
-      ? family
-      : key === "interface" && menu === "/interface/bridge/mdb"
-        ? mdbField
-        : key;
+    vxlan && key === "vtep-vrf"
+      ? vxlanVrfField(vxVersion)
+      : key === "afi"
+        ? family
+        : key === "interface" && menu === "/interface/bridge/mdb"
+          ? mdbField
+          : key;
   if (menu === "/routing/bgp/template") {
     const issue = await bgpReferenceError(
       ctx,
@@ -6217,6 +6258,9 @@ export const routerConfigTools: ToolModule = [
           }`
         : undefined;
       const warning =
+        (menu === "/interface/vxlan"
+          ? "Reset can change the underlay to IPv4 and leave IPv6 VTEPs unused. Repeat the required local-address, vteps-ip-version, port, VRF and disabled state."
+          : undefined) ??
         (menu === "/caps-man/manager/interface"
           ? "Repeat the current interface, disabled=true and forbid. Only custom static disabled rules can be reset."
           : undefined) ??
@@ -6529,6 +6573,12 @@ export const routerConfigTools: ToolModule = [
         (!properties["db-path"] || (confirm_target !== undefined && !parsed.backup_verified))
       )
         return `Error: ${databaseWarning}`;
+      // Unlike add and set, reset assumes IPv4 even with an explicit IPv6 source.
+      if (menu === "/interface/vxlan" && properties["vteps-ip-version"] === undefined) {
+        const address = properties["local-address"] ?? properties.group;
+        if (typeof address === "string" && z.ipv6().safeParse(address).success)
+          properties["vteps-ip-version"] = "ipv6";
+      }
       const keys = Object.keys(properties);
       const queue = menu === "/queue/type" || menu === "/queue/simple" || menu === "/queue/tree";
       if (queue) {
@@ -6536,9 +6586,10 @@ export const routerConfigTools: ToolModule = [
         if (error) return error;
       }
       if (keys.length || menu === selectRule) {
-        // 7.17.2 rejects Wi-Fi reset with name=. Keep the name in the identity guard and readback.
+        // 7.17.2 rejects Wi-Fi and VXLAN reset with name=. Keep the identity guard and readback.
         const overrides =
-          menu === "/interface/wifi" && isRouterOS7172(await routerOSVersion(ctx.device))
+          (menu === "/interface/wifi" || menu === "/interface/vxlan") &&
+          isRouterOS7172(await routerOSVersion(ctx.device))
             ? Object.fromEntries(Object.entries(properties).filter(([key]) => key !== "name"))
             : properties;
         const problem = await applyFields(
@@ -6797,6 +6848,8 @@ export const routerConfigTools: ToolModule = [
         keys[keys.indexOf("afi")] = bgpFamilyField(await routerOSVersion(ctx.device));
       if (menu === "/interface/bridge/mdb" && keys.includes("interface"))
         keys[keys.indexOf("interface")] = mdbPortField(await routerOSVersion(ctx.device));
+      if (menu === "/interface/vxlan" && keys.includes("vtep-vrf"))
+        keys[keys.indexOf("vtep-vrf")] = vxlanVrfField(await routerOSVersion(ctx.device));
       const args = resetArgs ?? (await inspectArguments(`${menu}/reset`, ctx, true));
       if (!args?.size || args.has("numbers") !== row || keys.some((k) => !args.has(k)))
         return "Error: Cannot verify reset and its arguments on this router.";
@@ -6816,7 +6869,7 @@ export const routerConfigTools: ToolModule = [
         ? "and !default"
         : staticRoute
           ? "and static=yes"
-          : resetHasDynamic.has(menu)
+          : resetHasDynamic.has(menu) && (menu !== vteps || args.has("disabled"))
             ? "and !dynamic"
             : undefined;
       // CHR accepts the current interface name on reset but rejects a simultaneous rename.
@@ -7307,6 +7360,20 @@ export const routerConfigTools: ToolModule = [
             (await verifyRowSettings(ctx, path, id, properties)) ??
             "Disabled Netwatch probe, requested settings and script bindings verified. Review omitted defaults before enabling."
           );
+        if (after && id && menu === "/interface/vxlan") {
+          const expected = { ...properties };
+          if (expected.ttl === "auto") expected.ttl = 0;
+          if (expected["dont-fragment"] === "inherit" && args.has("ttl"))
+            expected["dont-fragment"] = "auto";
+          if (expected["vtep-vrf"] !== undefined && args.has("vrf")) {
+            expected.vrf = expected["vtep-vrf"];
+            delete expected["vtep-vrf"];
+          }
+          return (
+            (await verifyRowSettings(ctx, path, id, expected)) ??
+            "VXLAN reset verified. Check remote VTEPs against the underlay address family."
+          );
+        }
         if (after && id && verifiedIpRows.has(menu))
           return (
             (await verifyRowSettings(ctx, path, id, properties)) ??
@@ -9799,10 +9866,16 @@ export const routerConfigTools: ToolModule = [
         a.live &&
         a.menu === "/interface/bridge/mdb" &&
         mdbPortField(await routerOSVersion(ctx.device)) === "ports";
+      const vxlanVrf =
+        a.live && a.menu === "/interface/vxlan"
+          ? vxlanVrfField(await routerOSVersion(ctx.device))
+          : "vtep-vrf";
       const nativeField = (name: string) =>
-        legacyMdb && (name === "interface" || name === "on-interface")
-          ? name.replace("interface", "ports")
-          : name;
+        name === "vtep-vrf"
+          ? vxlanVrf
+          : legacyMdb && (name === "interface" || name === "on-interface")
+            ? name.replace("interface", "ports")
+            : name;
       let available: Set<string> | undefined;
       if (a.live && fixedOutput)
         return "Error: This diagnostic has no proplist completion. Use live=false for documented output fields.";

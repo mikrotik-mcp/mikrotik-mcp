@@ -1620,7 +1620,11 @@ test("every state action checks the ID and resulting disabled flag on its exact 
       const path = `/${menu.slice(1).replaceAll("/", " ")}`;
       expect(cliToolForQuery(`${menu}/${action}`)).toBe("set_routeros_item_enabled");
       const netinstall = menu === "/tool/netinstall" && enabled;
-      for (const reply of ["1", "0", netinstall ? "enabled" : "", "1"])
+      const familyCheck = menu === "/interface/vxlan/vteps" && enabled;
+      const checks = familyCheck
+        ? ['[{".id":"*2","interface":"vx1","remote-ip":"192.0.2.7","dynamic":false}]', "ipv4"]
+        : [];
+      for (const reply of ["1", ...checks, "0", netinstall ? "enabled" : "", "1"])
         command.mockResolvedValueOnce(reply);
       expect(
         await run("set_routeros_item_enabled", { menu, id: "*2", enabled, confirm: true }),
@@ -1629,8 +1633,8 @@ test("every state action checks the ID and resulting disabled flag on its exact 
         expect(command.mock.calls[2]?.[0]).toContain(
           "find where .id=*2 and disabled=yes and mac-address]",
         );
-      else expect(command.mock.calls[2]?.[0]).toBe(`${path} ${action} numbers=*2`);
-      expect(command.mock.calls[3]?.[0]).toBe(
+      else expect(command.mock.calls[2 + checks.length]?.[0]).toBe(`${path} ${action} numbers=*2`);
+      expect(command.mock.calls[3 + checks.length]?.[0]).toBe(
         `${path} print count-only where .id=*2 and disabled=${enabled ? "no" : "yes"}`,
       );
     }

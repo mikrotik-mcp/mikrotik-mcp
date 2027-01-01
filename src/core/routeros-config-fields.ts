@@ -729,7 +729,7 @@ export const rowSetFields: FieldMap = {
     switches: "disable-running-check disabled",
   },
   "/interface/vxlan/vteps": {
-    values: "comment interface remote-ip",
+    values: "comment interface port remote-ip",
     switches: "disabled",
   },
   "/interface/wifi/aaa": {
@@ -4378,7 +4378,7 @@ export const rowAddFields: FieldMap = {
     switches: "disable-running-check disabled",
   },
   "/interface/vxlan/vteps": {
-    values: "comment interface remote-ip copy-from",
+    values: "comment interface port remote-ip copy-from",
     switches: "disabled",
   },
   "/interface/wifi/aaa": {
