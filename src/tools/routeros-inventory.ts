@@ -432,7 +432,7 @@ const inventoryInput = {
     .max(8)
     .optional()
     .describe(
-      "Public conditions before pagination. Supply text even for numbers. Omit operator for boolean flags. For /user-manager/session, a status string matches one received message (start, stop, interim, close-acked or expired). Otherwise use a string for field=value, true for the bare field or false for !field. A missing flag can match !field but not field=no.",
+      "Public conditions before pagination. Supply text even for numbers. Compare durations by elapsed time (24h equals 1d). For /queue/simple burst-time use upload/download, e.g. 1m/2m. Both directions must match. != negates the pair. Omit operator for boolean flags. For /user-manager/session, a status string matches one received message (start, stop, interim, close-acked or expired). Otherwise use a string for field=value, true for the bare field or false for !field. A missing flag can match !field but not field=no.",
     ),
   where: z
     .string()
@@ -459,14 +459,14 @@ const inventoryInput = {
     .enum(["page", "table"])
     .optional()
     .describe(
-      "Use table for native order-by across the filtered table before pagination. The router must sort all matching keys.",
+      "Use table on RouterOS 7.24+ for native order-by across the filtered table before pagination. The router must sort all matching keys.",
     ),
   group_by: z
     .string()
     .min(1)
     .optional()
     .describe(
-      "Group by one public field. Use count_only to page groups or ids_only to page IDs across groups. Each count covers the entire group.",
+      "Group by one public field on RouterOS 7.17+. Use count_only to page groups or ids_only to page IDs across groups. Each count covers the entire group.",
     ),
   menu: z.enum(menus),
   offset: z.number().int().min(0).max(1000000).default(0),
@@ -658,6 +658,35 @@ function isDurationField(menu: string, key: string) {
       key,
     )
   );
+}
+
+/** Older RouterOS compares quoted durations by spelling. Some timers also return text or nil. */
+function timeCondition(menu: string, key: string, operator: string, value: string) {
+  const field = `$${quoted(key)}`;
+  const op = operator === "!=" ? "=" : operator;
+  const compare = (source: string, duration: string) =>
+    `([:totime ${source}]${op}[:totime ${quoted(duration)}])`;
+  let condition: string;
+  if (menu === "/queue/simple" && key === "burst-time") {
+    const pair = value.split("/");
+    if (pair.length !== 2 || !pair.every(validFilterDuration)) return;
+    const split = `[:find ${field} "/"]`;
+    const upload = compare(`[:pick ${field} 0 ${split}]`, pair[0]!);
+    const download = compare(`[:pick ${field} (${split}+1) [:len ${field}]]`, pair[1]!);
+    condition = `(${upload} && ${download})`;
+  } else {
+    if (!isDurationField(menu, key) && !(menu === "/system/scheduler" && key === "start-time"))
+      return;
+    if (!validFilterDuration(value)) return;
+    // 7.17.2 converts empty values to zero. On all tested releases nil sorts before a time.
+    condition = `([:len [:tostr ${field}]]>0 && [:typeof [:totime ${field}]]="time" && ${compare(field, value)})`;
+  }
+  return operator === "!=" ? `!${condition}` : condition;
+}
+
+function validFilterDuration(value: string) {
+  const ns = routerOSDurationNanos(value);
+  return ns !== null && ns <= 9223372036854775807n;
 }
 
 function projectFields(menu: string, fields: string[], source: "item" | "values") {
@@ -862,6 +891,8 @@ export const inventoryTools: ToolModule = [
       const pool =
         a.menu === "/ip/pool" || a.menu === "/ipv6/pool" ? missingPoolFields[a.menu] : undefined;
       const version =
+        a.order_scope === "table" ||
+        a.group_by ||
         from ||
         route ||
         previous ||
@@ -881,8 +912,12 @@ export const inventoryTools: ToolModule = [
       const advertisements = a.menu === "/routing/bgp/advertisements";
       if (advertisements && version?.major === 6)
         return "Error: RouterOS 6 lacks structured advertisement output. Use list_bgp_advertisements.";
-      if (advertisements && a.order_scope === "table" && isRouterOS7172(version))
-        return "Error: RouterOS 7.17.2 lacks advertisement order-by. Use page sorting.";
+      if (version && (version.major < 7 || (version.major === 7 && version.minor < 24))) {
+        if (a.order_scope === "table")
+          return "Error: Native order-by requires RouterOS 7.24+. Omit order_scope for page sorting.";
+        if (a.group_by && (version.major < 7 || version.minor < 17))
+          return "Error: Group-by requires RouterOS 7.17+. Omit group_by to read ungrouped rows.";
+      }
       if (advertisements && (a.id || get))
         return "Error: BGP advertisements have no selectable row IDs. Print with peer or dst filters.";
       const legacyRoute = route && version?.major === 6;
@@ -1170,15 +1205,10 @@ export const inventoryTools: ToolModule = [
       }
       const conditions = filters.map(({ field, value, operator = "=" }) => {
         const key = column(field);
-        // Some User Manager timers are strings on 7.17.2. Compare elapsed time instead of clock spelling.
-        if (
-          a.menu.startsWith("/user-manager/") &&
-          isDurationField(a.menu, field) &&
-          typeof value === "string" &&
-          !["~", "in", "contains"].includes(operator) &&
-          routerOSDurationNanos(value) !== null
-        )
-          return `([:totime $"${field}"]${operator}[:totime ${quoted(value)}])`;
+        if (typeof value === "string" && !["~", "in", "contains"].includes(operator)) {
+          const time = timeCondition(a.menu, key, operator, value);
+          if (time) return time;
+        }
         if ((operator === "=" || operator === "!=") && typeof value === "string") {
           if (
             field === "interfaces" &&
@@ -1566,8 +1596,6 @@ export const inventoryTools: ToolModule = [
         `:do { ${prelude}${pageSelection}; :local rows [:toarray ""]; ${fallback ? ":local reduced false; " : ""}:if ([:len $page]>0) do={ ${fetch}; ${project} }; :put [:serialize to=json options=json.no-string-conversion value={"rows"=$rows;"total"=[:len $ids]${fallback ? ';"reduced"=$reduced' : ""}}] }`,
       ).build();
       const legacy = await isRouterOS6(ctx);
-      if (legacy && nativeOrder)
-        return "Error: Native table ordering requires RouterOS 7. Use page ordering on RouterOS 6.";
       // v6 print as-value drops route flags, OSPF references, login details, HTTP direction and SOCKS type.
       const readById =
         a.get_all ||

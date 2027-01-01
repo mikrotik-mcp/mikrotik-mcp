@@ -54,6 +54,31 @@ With `live=true`, the tool asks [console inspect](https://manual.mikrotik.com/do
 
 In `find_tools`, leave the value empty to discover choices, for example `/ip arp print proplist=` or `/system clock get value-name=`. Supply a complete list or name to find the reader.
 
+### Comparing durations in tables
+
+In `read_routeros_table`, use `where` or `filters` to compare durations before counting and paging.
+For example, `{"menu":"/ip/dns/static","fields":["name","ttl"],"where":"ttl=24h"}`
+matches a [DNS TTL](https://manual.mikrotik.com/docs/cli-reference/ip/dns/static/) of `1d`.
+Use `start-time=09:15` for a scheduler clock or `start-time=startup` for boot entries.
+
+A missing [PPP session timeout](https://manual.mikrotik.com/docs/cli-reference/ppp/profile/)
+and named settings such as IPv6 ND `unspecified` stay outside numeric ranges.
+Use the name to match one of those settings. Patterns (`~`) still match text.
+
+For a [simple queue](https://manual.mikrotik.com/docs/cli-reference/queue/simple/),
+`burst-time=60s/120s` matches `1m/2m` in upload/download order.
+Both directions must satisfy a range comparison. Use `!=` to find pairs where either direction differs.
+Use `total-burst-time` for the single combined timer.
+
+### Table ordering and grouping
+
+[RouterOS 7.24](https://forum.mikrotik.com/t/7-24-stable-is-released/272381/1) added native `order-by`.
+Use `order_scope="table"` to sort all matches before paging. On older releases, omit
+`order_scope` and include the sort columns in `fields` to sort each page independently.
+For a global ranking on older releases, read all matching pages and sort the combined rows.
+[RouterOS 7.17](https://forum.mikrotik.com/t/v7-17-2-stable-is-released/181257/1)
+added `group-by`. Use `group_by` with `count_only` or `ids_only`.
+
 ### IoT measurements and filters
 
 Use `read_routeros_table` for existing records. For example, read the [Bluetooth advertisement table](https://manual.mikrotik.com/docs/cli-reference/iot/bluetooth/scanners/advertisements/) for signals stronger than −40 dBm.

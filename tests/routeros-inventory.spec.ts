@@ -730,7 +730,8 @@ test("User Manager compares scaled quantities and timers before paging", async (
     'transfer-limit="9007199254740993"',
     'download-limit="171"',
     '([:totime $"reset-counters-interval"]=[:totime "4294967291s"])',
-    '([:totime $"uptime-limit"]!=[:totime "1d"])',
+    '([:totime $"uptime-limit"]=[:totime "1d"])',
+    '!([:len [:tostr $"uptime-limit"]]>0',
   ])
     expect(read).toContain(condition);
   await run({
@@ -749,4 +750,53 @@ test("User Manager compares scaled quantities and timers before paging", async (
   ])
     expect(await run({ menu, fields: ["name"], filters: [{ field, value }] })).toContain("Error:");
   expect(command).toHaveBeenCalledTimes(2);
+});
+
+test("duration filters compare elapsed time before paging and ignore missing or named timers", async () => {
+  command.mockResolvedValue('{"total":0,"rows":[]}');
+  for (const [menu, field, value] of [
+    ["/ip/dns/static", "ttl", "24h"],
+    ["/ip/dhcp-server/lease", "lease-time", "86400s"],
+    ["/system/scheduler", "start-time", "09:15"],
+    ["/tool/netwatch", "timeout", "1.5s"],
+    ["/ppp/profile", "session-timeout", "0s"],
+  ] as const) {
+    await run({ menu, fields: [field], where: `${field}<=${value}` });
+    const read = command.mock.lastCall?.[0];
+    expect(read).toContain(`[:len [:tostr $"${field}"]]>0`);
+    expect(read).toContain(`[:typeof [:totime $"${field}"]]="time"`);
+    expect(read).toContain(`[:totime $"${field}"]<=[:totime "${value}"]`);
+  }
+});
+
+test("simple queue burst filters match both upload and download durations", async () => {
+  command.mockResolvedValue('{"total":0,"rows":[]}');
+  const menu = "/queue/simple";
+  await run({ menu, where: "burst-time!=60s/120s" });
+  const read = command.mock.lastCall?.[0];
+  expect(read).toContain(
+    '!(([:totime [:pick $"burst-time" 0 [:find $"burst-time" "/"]]]=[:totime "60s"]) &&',
+  );
+  expect(read).toContain(
+    '[:pick $"burst-time" ([:find $"burst-time" "/"]+1) [:len $"burst-time"]]]=[:totime "120s"]',
+  );
+});
+
+test("time conversion leaves schedule keywords, dates, pattern matches and non-time TTL alone", async () => {
+  command.mockResolvedValue('{"total":0,"rows":[]}');
+  for (const [menu, field, value, operator] of [
+    ["/interface/vxlan", "ttl", "64", "="],
+    ["/system/scheduler", "start-time", "startup", "="],
+    ["/system/scheduler", "start-date", "2026-03-19", "="],
+    ["/system/scheduler", "interval", "1d", "~"],
+    ["/system/scheduler", "interval", "1d", "contains"],
+    ["/queue/simple", "burst-time", "60s/120s", "~"],
+    ["/queue/simple", "burst-time", "1m/none", "="],
+    ["/ip/dns/static", "ttl", "123456789012345678901234567890s", "="],
+  ] as const) {
+    await run({ menu, fields: [field], filters: [{ field, value, operator }] });
+    const read = command.mock.lastCall?.[0];
+    expect(read).toContain(`"${value}"`);
+    expect(read).not.toContain("[:totime ");
+  }
 });

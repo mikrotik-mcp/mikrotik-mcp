@@ -352,7 +352,14 @@ describe.runIf(process.env.CHR_TEST === "1")("RouterOS CHR over SSH", () => {
   }, 45000);
 
   it("stores a static DNS record", async () => {
-    await call("add_dns_static", { name: "router.test", address: "192.0.2.2" });
+    await call("add_dns_static", { name: "router.test", address: "192.0.2.2", ttl: "1d" });
+    const record = { menu: "/ip/dns/static", fields: ["name", "address", "ttl"] };
+    expect(await call("read_routeros_table", { ...record, where: "ttl=24h" })).toContain(
+      "192.0.2.2",
+    );
+    expect(await call("read_routeros_table", { ...record, where: "ttl<24h" })).not.toContain(
+      "192.0.2.2",
+    );
     // v6 abbreviates names in tabular output.
     expect(await call("list_dns_static", { name_filter: "^router[.]test$" })).toContain(
       "192.0.2.2",

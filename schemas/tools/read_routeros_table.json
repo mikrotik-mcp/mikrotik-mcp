@@ -142,7 +142,7 @@
       ]
     },
     "filters": {
-      "description": "Public conditions before pagination. Supply text even for numbers. Omit operator for boolean flags. For /user-manager/session, a status string matches one received message (start, stop, interim, close-acked or expired). Otherwise use a string for field=value, true for the bare field or false for !field. A missing flag can match !field but not field=no.",
+      "description": "Public conditions before pagination. Supply text even for numbers. Compare durations by elapsed time (24h equals 1d). For /queue/simple burst-time use upload/download, e.g. 1m/2m. Both directions must match. != negates the pair. Omit operator for boolean flags. For /user-manager/session, a status string matches one received message (start, stop, interim, close-acked or expired). Otherwise use a string for field=value, true for the bare field or false for !field. A missing flag can match !field but not field=no.",
       "minItems": 1,
       "maxItems": 8,
       "type": "array",
@@ -191,12 +191,12 @@
       "minLength": 1
     },
     "order_scope": {
-      "description": "Use table for native order-by across the filtered table before pagination. The router must sort all matching keys.",
+      "description": "Use table on RouterOS 7.24+ for native order-by across the filtered table before pagination. The router must sort all matching keys.",
       "type": "string",
       "enum": ["page", "table"]
     },
     "group_by": {
-      "description": "Group by one public field. Use count_only to page groups or ids_only to page IDs across groups. Each count covers the entire group.",
+      "description": "Group by one public field on RouterOS 7.17+. Use count_only to page groups or ids_only to page IDs across groups. Each count covers the entire group.",
       "type": "string",
       "minLength": 1
     },

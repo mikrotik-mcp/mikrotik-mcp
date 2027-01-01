@@ -3515,21 +3515,21 @@ test.each([
     const one = await read({
       fields: [alias],
       filters: [{ field: alias, value }],
-      order_by: `name,-${alias}`,
-      order_scope: "table",
+      ...(minor >= 24 ? { order_by: `name,-${alias}`, order_scope: "table" } : {}),
     });
     expect(one.rows).toEqual([{ ".id": "*A", [alias]: value }]);
     const query = command.mock.calls[1]![0];
-    expect(query).toContain(`order-by=name,-${stored}`);
+    if (minor >= 24) expect(query).toContain(`order-by=name,-${stored}`);
     expect(query).toContain(
       menu === "/interface/vrrp"
         ? `where ([:tostr $"${stored}"]="${value}")`
-        : `where ${stored}="${value}"`,
+        : `([:totime $"${stored}"]=[:totime "${value}"])`,
     );
     expect(query).not.toContain(alias);
     expect((await read({ fields: [stored, alias] })).rows).toEqual([
       { ".id": "*A", [alias]: value, [stored]: value },
     ]);
+    if (minor < 17) return;
     command.mockResolvedValueOnce(JSON.stringify({ total: 1, groups: [{ value, count: 1 }] }));
     expect((await read({ group_by: alias, count_only: true })).group_by).toBe(alias);
     expect(command.mock.calls.at(-1)?.[0]).toContain(`group-by=${stored}`);
@@ -14894,4 +14894,25 @@ test("7.17.2 rejects later advertisement columns and native ordering", async () 
     }),
   ).toContain("page sorting");
   expect(command).not.toHaveBeenCalled();
+});
+
+test("table ordering requires 7.24 and grouping requires 7.17 even for ordinary DNS records", async () => {
+  const menu = "/ip/dns/static";
+  const sorted = { menu, fields: ["name"], order_by: "name", order_scope: "table" };
+  const grouped = { menu, count_only: true, group_by: "name" };
+  version.minor = 16;
+  expect(await run("read_routeros_table", grouped)).toContain("7.17+");
+  version.minor = 23;
+  expect(await run("read_routeros_table", sorted)).toContain("7.24+");
+  expect(command).not.toHaveBeenCalled();
+  version.minor = 17;
+  command.mockResolvedValueOnce('{"total":0,"groups":[]}');
+  expect(await run("read_routeros_table", grouped)).toContain('"groups":[]');
+  expect(command.mock.lastCall?.[0]).toContain("show-ids group-by=name");
+  command.mockResolvedValue('{"total":0,"rows":[]}');
+  await run("read_routeros_table", { ...sorted, order_scope: "page" });
+  expect(command.mock.lastCall?.[0]).not.toContain("order-by");
+  version.minor = 24;
+  await run("read_routeros_table", sorted);
+  expect(command.mock.lastCall?.[0]).toContain("order-by=name");
 });
