@@ -34314,7 +34314,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Inspects the live MPLS label forwarding table (`/mpls forwarding-table print`), plus optional `/mpls local-bindings print` and `/mpls remote-bindings print`.",
+      "description": "Inspects the live MPLS label forwarding table (`/mpls forwarding-table print`), plus optional local and remote LDP mappings with stable row IDs (bindings on RouterOS 6).",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -34390,7 +34390,7 @@
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Manage static local or remote LDP mappings. Creation requires dst_address and label. Remote creation also needs nexthop. Set accepts unset for vrf and for local dst-address. Refuse learned rows. (/mpls ldp manage). Confirm the target. Refresh before retrying an unverified write.",
+      "description": "Manage static LDP mappings. Supply dst_address, label and a remote nexthop, or inherit fields with copy_from. RouterOS 7 can unset vrf and local dst-address. RouterOS 6 uses IPv4 bindings. Check forwarding separately. (/mpls ldp manage). Confirm the target. Refresh before retrying an unverified write.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -34401,13 +34401,53 @@
             "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "dst_address": {
-            "type": "string",
-            "minLength": 1
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "ipv4",
+                "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+              },
+              {
+                "type": "string",
+                "format": "ipv6",
+                "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+              },
+              {
+                "type": "string",
+                "format": "cidrv4",
+                "pattern": "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\/([0-9]|[1-2][0-9]|3[0-2])$"
+              },
+              {
+                "type": "string",
+                "format": "cidrv6",
+                "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
+              }
+            ],
+            "description": "Supply an IPv4 or IPv6 host or prefix."
           },
           "label": {
-            "type": "integer",
-            "minimum": 16,
-            "maximum": 1048575
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["expl-null", "alert", "expl-null6", "impl-null"]
+              },
+              {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 16,
+                    "maximum": 1048576
+                  },
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                ],
+                "description": "Use 16..1048576 whole units. Decimal scales and hex are supported."
+              }
+            ],
+            "description": "Use expl-null, alert, expl-null6, impl-null or a whole label from 16 to 1048576."
           },
           "nexthop": {
             "type": "string",

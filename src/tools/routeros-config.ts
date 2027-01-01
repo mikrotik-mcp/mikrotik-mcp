@@ -303,7 +303,19 @@ import {
   pppSessions,
 } from "./_interface-options";
 import ipaddr from "ipaddr.js";
-import { tePathOnly, teHops, teRange, teField, teThresholds, verifyTe } from "./mpls";
+import {
+  tePathOnly,
+  teHops,
+  teRange,
+  teField,
+  teThresholds,
+  verifyTe,
+  ldpAddress,
+  mappingLabel,
+  isMplsRule,
+  verifyMpls,
+  nextHopError,
+} from "./mpls";
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
 import { combinedWifiTime, wifiAccessTime, wifiDays } from "../core/wifi-access";
@@ -452,6 +464,7 @@ import {
   isRouterOS6,
   isTeMenu,
   tePath as teCli,
+  mappingDirection,
   pppQueueError,
   tlsVersionError,
   isRouterOS7172,
@@ -1824,6 +1837,8 @@ async function setEthernetPassthrough(ctx: ToolContext, id: string, peer: string
   return "PCIe mapping verified. Check both endpoints before enabling the ports.";
 }
 
+const ldpFilter = { prefix: ldpAddress, neighbor: ldpAddress };
+const ldpMapping = { "dst-address": ldpAddress, label: mappingLabel };
 const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodType>>>> = {
   [vteps]: {
     interface: z.string().trim().min(1).describe("Use the full VXLAN interface name."),
@@ -1913,6 +1928,19 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
     iaid: dhcpIaid.describe("Use a decimal or hexadecimal 32-bit IAID."),
   },
   "/ipv6/nd/settings": { "router-advertisement-route-distance": distanceField },
+  "/mpls/ldp/local-mapping": ldpMapping,
+  "/mpls/ldp/remote-mapping": ldpMapping,
+  "/mpls/ldp/accept-filter": ldpFilter,
+  "/mpls/ldp/advertise-filter": ldpFilter,
+  "/mpls/mangle": {
+    chain: z
+      .string()
+      .regex(/^(?:(?:forward|output)(?:, *(?:forward|output))*)?$/)
+      .describe("Use forward, output or both separated by commas."),
+    exp: z
+      .union([z.int().min(0).max(7), z.string().regex(/^(?:[0-7](?:, *[0-7])*)?$/)])
+      .describe("Match EXP values 0..7 separated by commas."),
+  },
   "/mpls/traffic-eng/interface": {
     "refresh-time": tickTimer(0),
     "igp-flood-period": tickTimer(0),
@@ -4633,6 +4661,15 @@ async function applyFields(
   const missing = missingOn7172[menu]?.find((k) => Object.hasOwn(changes, k) || unset.includes(k));
   if (missing && isRouterOS7172(await routerOSVersion(ctx.device)))
     return `Error: RouterOS 7.17.2 lacks ${missing} on ${menu}.`;
+  if (isMplsRule(menu) && (await isRouterOS6(ctx))) {
+    if (menu === "/mpls/mangle") return "Error: RouterOS 6 has no /mpls/mangle.";
+    if (unset.length || changes.vrf !== undefined)
+      return "Error: RouterOS 6 LDP filters have no vrf or unset.";
+    if (changes.neighbor !== undefined && !z.ipv4().safeParse(changes.neighbor).success)
+      return "Error: RouterOS 6 requires one IPv4 neighbor without a prefix length.";
+    if (changes.prefix !== undefined && !hostOrNetwork(4).safeParse(changes.prefix).success)
+      return "Error: RouterOS 6 requires an IPv4 host or aligned network prefix.";
+  }
   const legacyTe = isTeMenu(menu) && (await isRouterOS6(ctx));
   if (legacyTe) {
     const missing = ["vrf", "secondary-standby"].find(
@@ -4857,6 +4894,17 @@ async function applyFields(
       if (typeof scalar === "boolean") return `Error: Expected a string or number for ${key}.`;
       if (choices && !choices.includes(String(scalar)))
         return `Error: Expected ${choices.join(" or ")} for ${key}.`;
+      if (mappingDirection(menu) && key === "nexthop") {
+        if (typeof scalar !== "string") return "Error: Supply a next hop.";
+        const problem = await nextHopError(ctx, scalar);
+        if (problem) return `Error: ${problem}`;
+      }
+      if (key === "vrf" && (mappingDirection(menu) || (isMplsRule(menu) && scalar !== "any"))) {
+        if (typeof scalar !== "string") return "Error: Supply the VRF name or ID.";
+        const problem = await teField(ctx, cmd, key, scalar, changes, false);
+        if (problem) return problem;
+        continue;
+      }
       if (isTeMenu(menu) && key === "name" && (typeof scalar !== "string" || !scalar.trim()))
         return "Error: Supply a nonempty MPLS TE name.";
       if (
@@ -6691,6 +6739,8 @@ export const routerConfigTools: ToolModule = [
       const dnsReset = dnsResets[menu];
       const linkReset = linkResets[menu];
       const spec = resetFields[menu]!;
+      if (properties && (mappingDirection(menu) || isMplsRule(menu)) && (await isRouterOS6(ctx)))
+        return "Error: RouterOS 6 has no reset for this MPLS table. Use individual edits.";
       if (properties && isTeMenu(menu) && (await isRouterOS6(ctx)))
         return "Error: RouterOS 6 has no MPLS TE reset. Use edit_routeros_item.";
       if ((menu === chipRule && properties?.["new-dst-ports"] === "") !== !!parsed.confirm_drop)
@@ -7976,6 +8026,15 @@ export const routerConfigTools: ToolModule = [
         if (reply.trim() === "skipped" && dhcpAllocationRules[menu])
           return "Error: Static DHCP row changed. Reset skipped.";
         const after = reply.trim() ? undefined : await snapshot();
+        if (after && id && (mappingDirection(menu) || isMplsRule(menu))) {
+          const omitted = fieldsOf((rowSetFields[menu] ?? dedicatedEditFields[menu])!).unset.filter(
+            (key) => !Object.hasOwn(properties, key),
+          );
+          return (
+            (await verifyMpls(ctx, menu, id, properties, omitted)) ??
+            "MPLS reset verified. Check forwarding separately."
+          );
+        }
         if (after && id && isTeMenu(menu))
           return (
             (await verifyTe(
@@ -9222,6 +9281,11 @@ export const routerConfigTools: ToolModule = [
           (await verifyDns(ctx, menu, changes, id)) ??
           "Edit accepted. DNS forwarder changes verified."
         );
+      if (isMplsRule(menu))
+        return (
+          (await verifyMpls(ctx, menu, id, changes, unset)) ??
+          "Edit accepted. MPLS rule settings verified."
+        );
       if (isTeMenu(menu))
         return (
           (await verifyTe(ctx, menu, id, changes, unset)) ??
@@ -9755,20 +9819,22 @@ export const routerConfigTools: ToolModule = [
           copy_from: typeof source === "string" ? source : undefined,
           place_before: typeof before === "string" ? before : undefined,
         },
-        isTeMenu(menu)
-          ? (id) => verifyTe(ctx, menu, id, changes)
-          : menu === "/interface/mesh" || menu === "/interface/mesh/port"
-            ? (id) => verifyMesh(ctx, menu, id, changes)
-            : menu === "/ip/dns/forwarders"
-              ? (id) => verifyDns(ctx, menu, changes, id)
-              : menu === ipsecMode || menu === ipsecGroup
-                ? (id) => verifyIpsecRow(ctx, path, id, changes)
-                : menu === openflow ||
-                    menu === openflowPort ||
-                    verifiedIpRows.has(menu) ||
-                    Object.hasOwn(dudeResetFields, menu)
-                  ? (id) => verifyRowSettings(ctx, path, id, changes)
-                  : (verifyScripts ?? verifyOverrides ?? verifyTarget),
+        isMplsRule(menu)
+          ? (id) => verifyMpls(ctx, menu, id, changes)
+          : isTeMenu(menu)
+            ? (id) => verifyTe(ctx, menu, id, changes)
+            : menu === "/interface/mesh" || menu === "/interface/mesh/port"
+              ? (id) => verifyMesh(ctx, menu, id, changes)
+              : menu === "/ip/dns/forwarders"
+                ? (id) => verifyDns(ctx, menu, changes, id)
+                : menu === ipsecMode || menu === ipsecGroup
+                  ? (id) => verifyIpsecRow(ctx, path, id, changes)
+                  : menu === openflow ||
+                      menu === openflowPort ||
+                      verifiedIpRows.has(menu) ||
+                      Object.hasOwn(dudeResetFields, menu)
+                    ? (id) => verifyRowSettings(ctx, path, id, changes)
+                    : (verifyScripts ?? verifyOverrides ?? verifyTarget),
       );
       if (menu === "/dude/service") return (await result) + dudeServiceNote(menu);
       if (menu === "/routing/bgp/vpls" && changes["local-pref"] !== undefined) {

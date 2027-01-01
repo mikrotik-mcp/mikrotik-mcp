@@ -4,6 +4,7 @@ import { z } from "zod";
 import ipaddr from "ipaddr.js";
 import {
   ldpKeyVersionError,
+  isRouterOS6,
   printWithRowIds,
   legacyVteps,
   routerOSVersion,
@@ -38,6 +39,13 @@ export async function readRowValues(
     | "/interface vxlan"
     | "/interface mesh"
     | "/interface mesh port"
+    | "/mpls ldp local-mapping"
+    | "/mpls ldp remote-mapping"
+    | "/mpls local-bindings"
+    | "/mpls remote-bindings"
+    | "/mpls ldp accept-filter"
+    | "/mpls ldp advertise-filter"
+    | "/mpls mangle"
     | "/mpls traffic-eng interface"
     | "/mpls traffic-eng path"
     | "/mpls traffic-eng tunnel"
@@ -674,7 +682,7 @@ export function rowOperation({
   operation: "add" | "set" | "remove" | "manage";
   description: string;
   required?: string[];
-  paths?: Record<string, string>;
+  paths?: Record<string, readonly [string, string]>;
   validate?: (
     a: Record<string, unknown>,
     op: string,
@@ -720,7 +728,6 @@ export function rowOperation({
       if (a.confirm !== true) return "Error: Confirm this change.";
       const id = typeof a.id === "string" ? a.id : undefined;
       const operation = mode === "manage" ? String(a.action) : mode;
-      const path = paths ? paths[String(a.direction)]! : menu;
       if ((operation === "add") !== (id === undefined))
         return "Error: Supply a stable ID only for set and remove.";
       if (a.copy_from !== undefined && operation !== "add")
@@ -731,13 +738,14 @@ export function rowOperation({
         return "Error: Removal does not accept field changes.";
       const invalid = await validate?.(a, operation, ctx);
       if (invalid) return `Error: ${invalid}`;
+      const path = paths ? paths[String(a.direction)]![(await isRouterOS6(ctx)) ? 1 : 0] : menu;
       const newServer =
         serverSelector && typeof a.new_server === "string" ? a.new_server : undefined;
       const count = async (target: string, server = a.server) => {
         const check = new Cmd(`${path} print count-only where`).set(".id", target);
         if (staticOnly) {
           // LDP omits the dynamic property on static rows.
-          if (path.startsWith("/mpls ldp ")) check.raw("and !dynamic");
+          if (path.startsWith("/mpls ")) check.raw("and !dynamic");
           else check.raw("and").bool("dynamic", false);
         }
         if (serverSelector) matchLeaseServer(check.raw("and"), String(server));

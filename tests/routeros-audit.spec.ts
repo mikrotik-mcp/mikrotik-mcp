@@ -1577,6 +1577,12 @@ test.each([
       unset: keys.map((k) => k.replaceAll("-", "_")),
       comment: "",
     };
+    if (kind !== "neighbor")
+      command
+        .mockResolvedValueOnce("1")
+        .mockResolvedValueOnce("")
+        .mockResolvedValueOnce("1")
+        .mockResolvedValueOnce(`found${"\nv=".repeat(keys.length)}`);
     expect(await run(edit.tool, args)).toContain("presence verified");
     expect(command.mock.calls[0]?.[0]).toContain("and !dynamic");
     expect(command.mock.calls[1]?.[0]).toBe(
@@ -1606,14 +1612,19 @@ test("LDP refuses incompatible unset requests before any router access", async (
   expect(command).not.toHaveBeenCalled();
 });
 test("manage_ldp_mapping builds the requested command", async () => {
-  command.mockResolvedValueOnce("*F");
-  await run("manage_ldp_mapping", {
-    action: "add",
-    confirm: true,
-    direction: "local",
-    dst_address: "192.0.2.0/24",
-    label: 101,
-  });
+  command
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("found\nv=192.0.2.0/24\nv=101");
+  expect(
+    await run("manage_ldp_mapping", {
+      action: "add",
+      confirm: true,
+      direction: "local",
+      dst_address: "192.0.2.0/24",
+      label: 101,
+    }),
+  ).toContain("presence verified");
   expect(issued()).toContain("local-mapping");
   expect(issued()).toContain("and !dynamic");
   expect(issued()).toContain("label=101");

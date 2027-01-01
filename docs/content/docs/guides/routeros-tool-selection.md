@@ -2770,6 +2770,17 @@ Coordinate authentication changes with the peer. Use a disabled static row and r
 
 The router checks that the local field is absent. Verify the effective authentication settings before enabling a row.
 
+## Manage static LDP mappings and filters
+
+Use `get_mpls_forwarding_table` with `include_bindings=true` to find stable IDs. Use `manage_ldp_mapping` with `direction="local"` or `"remote"` and `confirm=true`. The tool checks static ownership before editing or removing a binding and reads back the fields you change. Check actual forwarding separately.
+
+- Create a [local mapping](https://manual.mikrotik.com/docs/cli-reference/mpls/ldp/local-mapping/) with `dst_address` and `label`. For a [remote mapping](https://manual.mikrotik.com/docs/cli-reference/mpls/ldp/remote-mapping/), add `nexthop`. RouterOS 7 accepts a host, an interface or a scoped host such as `fe80::1%ether2`. Supply the exact VRF name or ID.
+- Static labels accept `expl-null`, `alert`, `expl-null6`, `impl-null` and whole values from 16 through 1048576. The upper endpoint was stored on disabled CHR rows. The [dynamic allocation range](https://manual.mikrotik.com/docs/cli-reference/mpls/settings/) ends at 1048575. Keep static numeric labels outside that pool.
+- With `copy_from`, supply a static source ID and the overrides. Check label availability before copying a local numeric binding. CHR 6.49.18 rejected reuse even with another destination. RouterOS 6 uses `/mpls local-bindings` and `/mpls remote-bindings` with IPv4 and no VRF, unset or reset.
+- Preview `reset_routeros_properties` on RouterOS 7. A bare local reset cleared the destination and VRF but retained the label. A remote reset also retained the destination and next hop. Repeat the local destination to keep it.
+- Use `add_routeros_item` and `edit_routeros_item` for [accept](https://manual.mikrotik.com/docs/cli-reference/mpls/ldp/accept-filter/) and [advertise](https://manual.mikrotik.com/docs/cli-reference/mpls/ldp/advertise-filter/) filters. RouterOS 6 needs an IPv4 neighbor without a mask. RouterOS 7 supports prefixes and `vrf=any`. A bare reset clears the match and action, so review the disabled rule before enabling it.
+- In [MPLS mangle](https://manual.mikrotik.com/docs/cli-reference/mpls/mangle/), `chain` accepts `forward,output` and `exp` matches a list such as `0,4,6`. Use a single value from 0 to 7 for `set-exp`.
+
 ## Reset OSPF, RIP or LDP entries
 
 For [LDP interfaces](https://manual.mikrotik.com/docs/cli-reference/mpls/ldp/interface/), use whole seconds from 0 to 4294967295. Use `hello_interval` and `hold_time` on creation and `hello-interval` and `hold-time` in the generic edit and reset tools. A fractional value can be silently truncated on the router.

@@ -202,7 +202,7 @@ export function missingAddressFields(
 /** Keep stable IDs first. On v6 get includes disabled and dynamic flags omitted by as-value. */
 export async function printWithRowIds(read: string, ctx: { device?: string }) {
   const match =
-    /^(\/ip(?:v6)? (?:pool|address|route|firewall address-list)|\/queue type|\/interface list(?: member)?|\/interface mesh(?: port)?|\/mpls traffic-eng (?:interface|tunnel-path)|\/interface traffic-eng|\/ipv6 (?:nd(?: prefix)?|neighbor|dhcp-server (?:binding|option))) print( brief| detail| active| terse without-paging)? show-ids(?= |$)/.exec(
+    /^(\/ip(?:v6)? (?:pool|address|route|firewall address-list)|\/queue type|\/interface list(?: member)?|\/interface mesh(?: port)?|\/mpls (?:local-bindings|remote-bindings|ldp (?:accept-filter|advertise-filter)|traffic-eng (?:interface|tunnel-path))|\/interface traffic-eng|\/ipv6 (?:nd(?: prefix)?|neighbor|dhcp-server (?:binding|option))) print( brief| detail| active| terse without-paging)? show-ids(?= |$)/.exec(
       read,
     );
   if (!match || !(await isRouterOS6(ctx))) return read;
@@ -236,6 +236,17 @@ const earlyPortFields = [
   "trusted-ra",
 ];
 const earlyBondFields = ["lacp-mode", "lacp-system-id", "lacp-system-priority", "mlag-id"];
+
+/** Static LDP bindings moved under /mpls ldp in RouterOS 7. */
+export const mappingPaths = {
+  local: ["/mpls ldp local-mapping", "/mpls local-bindings"],
+  remote: ["/mpls ldp remote-mapping", "/mpls remote-bindings"],
+} as const;
+
+export function mappingDirection(menu: string) {
+  if (menu === "/mpls/ldp/local-mapping") return "local";
+  if (menu === "/mpls/ldp/remote-mapping") return "remote";
+}
 
 /** RouterOS 6 has separate locations for RSVP tunnel interfaces and their explicit paths. */
 const tePaths = {

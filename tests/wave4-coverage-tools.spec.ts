@@ -626,8 +626,12 @@ describe("Priority 2: LTE, MPLS, IS-IS, IPv6 Tunnels, Extra Diagnostics", () => 
       ctx,
     );
     expect(ft).toContain("remote=20");
-    expect(command.mock.calls.map((c) => c[0])).toContain("/mpls ldp local-mapping print");
-    expect(command.mock.calls.map((c) => c[0])).toContain("/mpls ldp remote-mapping print");
+    expect(command.mock.calls.map((c) => c[0])).toContain(
+      "/mpls ldp local-mapping print detail show-ids",
+    );
+    expect(command.mock.calls.map((c) => c[0])).toContain(
+      "/mpls ldp remote-mapping print detail show-ids",
+    );
 
     command
       .mockResolvedValueOnce("te1")

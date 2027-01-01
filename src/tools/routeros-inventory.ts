@@ -15,6 +15,8 @@ import {
   missingBgp7172,
   missingLinkFields,
   tePath,
+  mappingPaths,
+  mappingDirection,
   isTeMenu,
   isLinkMenu,
   mdbPortField,
@@ -147,6 +149,10 @@ const unavailable7172: Partial<Record<Menu, readonly string[]>> = {
 };
 
 const unavailable6: Partial<Record<Menu, readonly string[]>> = {
+  "/mpls/ldp/local-mapping": ["vrf"],
+  "/mpls/ldp/remote-mapping": ["vrf"],
+  "/mpls/ldp/accept-filter": ["vrf"],
+  "/mpls/ldp/advertise-filter": ["vrf"],
   "/ip/route": ["suppress-hw-offload"],
   "/ipv6/route": ["suppress-hw-offload"],
   "/routing/ospf/neighbor": ["area", "timeout", "virtual", "dynamic"],
@@ -294,10 +300,16 @@ async function usePrintedRow(a: ValueInput, ctx: ToolContext) {
   );
 }
 
+/** Use the same native table for individual values and paged inventory reads. */
+async function inventoryPath(menu: string, ctx: ToolContext) {
+  if (isTeMenu(menu)) return tePath(menu, await isRouterOS6(ctx));
+  const direction = mappingDirection(menu);
+  if (direction) return mappingPaths[direction][(await isRouterOS6(ctx)) ? 1 : 0];
+  return `/${menu.slice(1).replaceAll("/", " ")}`;
+}
+
 async function readValue(a: ValueInput, available: string[], ctx: ToolContext, column?: string) {
-  const path = isTeMenu(a.menu)
-    ? tePath(a.menu, await isRouterOS6(ctx))
-    : `/${a.menu.slice(1).replaceAll("/", " ")}`;
+  const path = await inventoryPath(a.menu, ctx);
   const find = a.id ? new Cmd(`${path} find where`).set(".id", a.id) : undefined;
   const exists = find?.build();
   if (find && a.value_name && statusOnlyFlags[a.menu]?.includes(a.value_name)) {
@@ -960,6 +972,8 @@ export const inventoryTools: ToolModule = [
         from ||
         route ||
         previous ||
+        a.menu.startsWith("/mpls/ldp/") ||
+        a.menu === "/mpls/mangle" ||
         vteps ||
         a.menu === "/interface/list/member" ||
         a.menu === "/interface/vpls" ||
@@ -979,6 +993,8 @@ export const inventoryTools: ToolModule = [
           : null;
       const unavailable = dhcpMenuError(a.menu, version);
       if (unavailable) return unavailable;
+      if (version?.major === 6 && a.menu === "/mpls/mangle")
+        return "Error: RouterOS 6 has no /mpls/mangle.";
       const advertisements = a.menu === "/routing/bgp/advertisements";
       const destinationWarning =
         "RouterOS converts numeric BGP destinations to times. Use list_bgp_advertisements with detail=true for the original dst.";
@@ -1189,10 +1205,7 @@ export const inventoryTools: ToolModule = [
         !order
       )
         return "Error: Select public fields of this menu. Sort by up to three fields, selected on the page or public for table sorting.";
-      const path = isTeMenu(a.menu)
-        ? tePath(a.menu, await isRouterOS6(ctx)).slice(1)
-        : a.menu.replaceAll("/", " ").trimStart();
-      const base = `/${path}`;
+      const base = await inventoryPath(a.menu, ctx);
       // An unknown hardware property can match every row with !field or field!=yes.
       if (route || a.menu === "/interface/ethernet") {
         const keys = new Set(
@@ -1889,6 +1902,9 @@ export const inventoryTools: ToolModule = [
         a.get_all ||
         !!link ||
         isTeMenu(a.menu) ||
+        !!mappingDirection(a.menu) ||
+        a.menu === "/mpls/ldp/accept-filter" ||
+        a.menu === "/mpls/ldp/advertise-filter" ||
         a.menu === "/interface/mesh" ||
         (a.menu === "/interface/mesh/port" && !a.print_mode) ||
         (a.menu === "/interface/ethernet" && !a.print_mode) ||

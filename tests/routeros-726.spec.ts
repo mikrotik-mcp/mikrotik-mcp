@@ -1350,6 +1350,111 @@ test("RouterOS 6 TE uses legacy menus, strict hop syntax and millisecond refresh
   }
 });
 
+test("LDP mappings preserve named and scaled labels and reject a different saved value", async () => {
+  const update = (label: unknown) =>
+    run("manage_ldp_mapping", {
+      action: "set",
+      direction: "local",
+      confirm: true,
+      id: "*A",
+      label,
+    });
+  for (const invalid of [0, 15, 1048577, "1.1", "unknown"])
+    await expect(update(invalid)).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  for (const label of ["expl-null", "alert", "expl-null6", "impl-null", 16, 1048576, "1.5k"]) {
+    command
+      .mockClear()
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce(`found\nv=${label === "1.5k" ? "1500" : label}`);
+    expect(await update(label)).toContain("presence verified");
+    expect(command.mock.calls[1]?.[0]).toBe(
+      `/mpls ldp local-mapping set numbers=*A label=${label}`,
+    );
+    expect(command.mock.calls[3]?.[0]).toContain("find where .id=*A and !dynamic");
+  }
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("found\nv=16");
+  expect(await update("impl-null")).toContain("unverified");
+});
+
+test("RouterOS 6 copies static remote bindings and reads IPv4 hosts as /32", async () => {
+  version.major = 6;
+  try {
+    const tool = "manage_ldp_mapping";
+    const copy = { action: "add", direction: "remote", confirm: true, copy_from: "*A" };
+    for (const changes of [
+      { vrf: "main" },
+      { dst_address: "2001:db8::/32" },
+      { nexthop: "ether2" },
+    ])
+      expect(await run(tool, { ...copy, ...changes })).toContain("RouterOS 6");
+    expect(
+      await run("read_routeros_table", { menu: "/mpls/ldp/local-mapping", fields: ["vrf"] }),
+    ).toContain("lacks vrf");
+    expect(command).not.toHaveBeenCalled();
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("found\nv=192.0.2.1/32");
+    expect(await run(tool, { ...copy, dst_address: "192.0.2.1" })).toContain("presence verified");
+    expect(command.mock.calls[1]?.[0]).toBe(
+      ":put [/mpls remote-bindings add copy-from=*A dst-address=192.0.2.1]",
+    );
+    expect(command.mock.calls[3]?.[0]).toContain("/mpls remote-bindings get");
+  } finally {
+    version.major = 7;
+  }
+});
+
+test("LDP reset verifies a cleared local prefix and a retained label", async () => {
+  const tool = "reset_routeros_properties",
+    menu = "/mpls/ldp/local-mapping";
+  const args = { menu, id: "*A", properties: { label: "impl-null" } };
+  let prefix = "";
+  command.mockImplementation(async (line) => {
+    if (line.includes("inspect")) return "self reset cmd\nchild numbers arg\nchild label arg";
+    if (line.includes("count-only")) return "1";
+    if (line.includes("print detail")) return "*A label=impl-null";
+    if (line.startsWith(":local ids")) return `found\nv=impl-null\nv=${prefix}\nv=`;
+    return "";
+  });
+  const plan = JSON.parse(z.string().parse(await run(tool, args)));
+  const approved = { ...args, confirm_target: plan.confirm_target };
+  expect(await run(tool, approved)).toContain("reset verified");
+  prefix = "192.0.2.0/24";
+  expect(await run(tool, approved)).toContain("unconfirmed");
+});
+
+test("MPLS rules compare bit sets and reject partial VRF references", async () => {
+  const edit = (menu: string, properties: Record<string, unknown>) =>
+    run("edit_routeros_item", { menu, confirm_target: `${menu} *A`, id: "*A", properties });
+  const m = "/mpls/mangle";
+  for (const fields of [{ chain: "input" }, { exp: "1,8" }, { "set-exp": "3,5" }] as const)
+    expect(await edit(m, fields)).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("");
+  expect(await edit("/mpls/ldp/accept-filter", { vrf: "ma" })).toContain("exact");
+  expect(command).toHaveBeenCalledOnce();
+  const values = { chain: "output,forward", exp: "6,4,0,6" };
+  for (const [saved, result] of [
+    ["0;4;6", "settings verified"],
+    ["0;4", "unconfirmed"],
+  ] as const) {
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(`found\nv=forward;output\nv=${saved}`);
+    expect(await edit(m, values)).toContain(result);
+  }
+});
+
 test("TE reset verifies explicit hops and catches ignored changes", async () => {
   const tool = "reset_routeros_properties",
     menu = "/mpls/traffic-eng/path";
@@ -3653,7 +3758,13 @@ test.each([
       .mockResolvedValueOnce("1")
       .mockResolvedValueOnce("*F")
       .mockResolvedValueOnce("1");
-    expect(await run(tool, args)).toContain("verified");
+    if (tool === "manage_ldp_mapping")
+      command.mockResolvedValueOnce(
+        fields.direction === "local"
+          ? "found\nv=192.0.2.0/24\nv=101"
+          : "found\nv=192.0.2.0/24\nv=102\nv=192.0.2.1",
+      );
+    expect(await run(tool, args)).toContain("presence verified");
     expect(command.mock.calls[1]?.[0]).toContain("copy-from=*A");
     expect(command.mock.calls[2]?.[0]).toContain(`count-only where .id=*F${filter}`);
     if ("action" in fields) {
@@ -3799,7 +3910,10 @@ test("generic add validates selectors and verifies the inserted position in each
         .mockResolvedValueOnce("*F")
         .mockResolvedValueOnce("1")
         .mockResolvedValueOnce(
-          menu === "/interface/mesh/port" || menu === "/mpls/traffic-eng/interface"
+          menu === "/interface/mesh/port" ||
+            menu === "/mpls/traffic-eng/interface" ||
+            menu === "/mpls/mangle" ||
+            (menu.endsWith("-filter") && menu.startsWith("/mpls/"))
             ? "found\nv=true"
             : menu === "/ip/dns/forwarders" ||
                 menu === "/interface/mesh" ||
@@ -3841,6 +3955,7 @@ test("generic add validates selectors and verifies the inserted position in each
         );
       if (
         (menu.startsWith("/ip/proxy/") ||
+          menu.startsWith("/mpls/ldp/") ||
           menu === "/ip/socks/access" ||
           menu === "/ip/hotspot/ip-binding" ||
           menu.startsWith("/ip/hotspot/walled-garden")) &&

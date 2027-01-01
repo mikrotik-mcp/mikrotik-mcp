@@ -11,7 +11,14 @@ import {
   resolveSingleRowId,
   referenceCondition,
 } from "./_row-operation";
-import { isRouterOS6, ldpKeyVersionError, tePath, printWithRowIds } from "../core/routeros-v6";
+import {
+  isRouterOS6,
+  ldpKeyVersionError,
+  mappingDirection,
+  mappingPaths,
+  tePath,
+  printWithRowIds,
+} from "../core/routeros-v6";
 import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
@@ -19,7 +26,14 @@ import { executeMikrotikCommand } from "../core/connector";
 import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
-import { scaledInteger, peerAddress, ldpTimers, mplsMtu, unsetProperties } from "../core/schema";
+import {
+  hostOrNetwork,
+  scaledInteger,
+  peerAddress,
+  ldpTimers,
+  mplsMtu,
+  unsetProperties,
+} from "../core/schema";
 
 const LdpFamilies = z.enum(["ip", "ipv6", "ip,ipv6", "ipv6,ip"]);
 
@@ -44,7 +58,7 @@ async function ldpKeyError(
   return ldpKeyVersionError(ctx);
 }
 
-type TeProperties = Record<string, string | number | boolean>;
+type MplsProperties = Record<string, string | number | boolean>;
 
 /** Convert explicit hops to the canonical spelling and reject mixed address families. */
 function explicitHops(value: string) {
@@ -104,7 +118,7 @@ export async function teField(
   cmd: Cmd,
   key: string,
   value: string,
-  changes: TeProperties,
+  changes: MplsProperties,
   legacy: boolean,
 ) {
   if (key === "hops") {
@@ -200,7 +214,7 @@ export async function verifyTe(
   ctx: ToolContext,
   menu: TeMenu,
   id: string,
-  changes: TeProperties,
+  changes: MplsProperties,
   unset: string[] = [],
 ) {
   const legacy = await isRouterOS6(ctx);
@@ -218,6 +232,90 @@ export async function verifyTe(
   );
   if (!values || failed.length)
     return `Error: MPLS TE settings unconfirmed${failed.length ? ` (${failed.join(", ")})` : ""}. Inspect the row before retrying.`;
+}
+
+/** Static labels accept special names and one more numeric value than the dynamic pool. */
+export const mappingLabel = z
+  .union([z.enum(["expl-null", "alert", "expl-null6", "impl-null"]), scaledInteger(16, 1048576)])
+  .describe("Use expl-null, alert, expl-null6, impl-null or a whole label from 16 to 1048576.");
+
+export const ldpAddress = z
+  .union([z.ipv4(), z.ipv6(), z.cidrv4(), z.cidrv6()])
+  .describe("Supply an IPv4 or IPv6 host or prefix.");
+const mplsRulePaths = {
+  "/mpls/ldp/accept-filter": "/mpls ldp accept-filter",
+  "/mpls/ldp/advertise-filter": "/mpls ldp advertise-filter",
+  "/mpls/mangle": "/mpls mangle",
+} as const;
+export function isMplsRule(menu: string): menu is keyof typeof mplsRulePaths {
+  return Object.hasOwn(mplsRulePaths, menu);
+}
+
+/** Resolve named next hops before RouterOS can interpret an abbreviated interface name. */
+export async function nextHopError(ctx: ToolContext, value: string) {
+  const [host, iface, extra] = value.split("%");
+  const address = z.union([z.ipv4(), z.ipv6()]).safeParse(host).success;
+  if (address && iface === undefined) return;
+  if (
+    extra !== undefined ||
+    (!address && iface !== undefined) ||
+    !(await resolveSingleRowId("/interface", "name", iface ?? host, undefined, ctx))
+  )
+    return "Supply an IP address, an exact interface name or address%interface for nexthop.";
+}
+
+function mplsValue(key: string, value: string) {
+  if (key === "label") return String(scaledValue(value) ?? value);
+  if (key === "exp" || key === "chain")
+    return [...new Set(value.split(/[,;]/).map((v) => v.trim()))].sort().join(",");
+  if (["dst-address", "nexthop", "neighbor", "prefix"].includes(key) && value.includes(":")) {
+    const host = value.split(/[/%]/)[0]!;
+    if (ipaddr.IPv6.isValid(host))
+      return ipaddr.IPv6.parse(host).toString() + value.slice(host.length);
+  }
+  return value;
+}
+
+/** Check the selected static row including cleared overrides, without reading dynamic bindings. */
+export async function verifyMpls(
+  ctx: ToolContext,
+  menu: string,
+  id: string,
+  changes: MplsProperties,
+  unset: string[] = [],
+) {
+  const direction = mappingDirection(menu);
+  const legacy = await isRouterOS6(ctx);
+  const path = direction
+    ? mappingPaths[direction][legacy ? 1 : 0]
+    : isMplsRule(menu)
+      ? mplsRulePaths[menu]
+      : undefined;
+  if (!path) return "Error: Unknown MPLS menu.";
+  const find = new Cmd(`${path} find where`).set(".id", id);
+  if (direction) find.raw("and !dynamic");
+  if (changes.comment !== undefined)
+    find.raw("and").raw(referenceCondition("comment", String(changes.comment)));
+  const keys = [
+    ...Object.keys(changes).filter((k) => !["comment", "copy-from", "place-before"].includes(k)),
+    ...unset,
+  ];
+  const saved = await readRowValues(ctx, path, find, keys);
+  if (saved && direction && rowId.safeParse(changes.vrf).success) {
+    const index = keys.indexOf("vrf");
+    const id = await resolveSingleRowId("/ip vrf", "name", saved[index], undefined, ctx);
+    if (id?.toUpperCase() === String(changes.vrf).toUpperCase()) saved[index] = String(changes.vrf);
+  }
+  if (
+    !saved ||
+    keys.some((k, i) => {
+      const value = String(changes[k] ?? "");
+      if (legacy && (k === "prefix" || k === "dst-address") && z.ipv4().safeParse(value).success)
+        return saved[i] !== `${value}/32`;
+      return mplsValue(k, value) !== mplsValue(k, saved[i]!);
+    })
+  )
+    return "Error: MPLS row settings unconfirmed. Read the row before retrying.";
 }
 
 export const mplsTools: ToolModule = [
@@ -433,7 +531,7 @@ export const mplsTools: ToolModule = [
     annotations: READ,
     description:
       "Inspects the live MPLS label forwarding table (`/mpls forwarding-table print`), plus optional " +
-      "`/mpls local-bindings print` and `/mpls remote-bindings print`.",
+      "local and remote LDP mappings with stable row IDs (bindings on RouterOS 6).",
     inputSchema: {
       dst_address_filter: z.string().optional().describe("Partial destination prefix match"),
       include_bindings: z
@@ -451,8 +549,19 @@ export const mplsTools: ToolModule = [
       if (!a.include_bindings) {
         return isEmpty(ft) ? "MPLS forwarding table is empty." : `MPLS FORWARDING TABLE:\n\n${ft}`;
       }
-      const local = await executeMikrotikCommand("/mpls ldp local-mapping print", ctx);
-      const remote = await executeMikrotikCommand("/mpls ldp remote-mapping print", ctx);
+      const legacy = await isRouterOS6(ctx);
+      const bindings = async (direction: keyof typeof mappingPaths) =>
+        executeMikrotikCommand(
+          await printWithRowIds(
+            `${mappingPaths[direction][legacy ? 1 : 0]} print detail show-ids`,
+            ctx,
+          ),
+          ctx,
+        );
+      const local = await bindings("local");
+      const remote = await bindings("remote");
+      if ([local, remote].some(looksLikeError))
+        return "Error: Could not read MPLS bindings. Check MPLS support and access.";
       return [
         `MPLS FORWARDING TABLE:\n\n${isEmpty(ft) ? "(empty)" : ft}`,
         `MPLS LOCAL BINDINGS:\n\n${isEmpty(local) ? "(empty)" : local}`,
@@ -522,26 +631,67 @@ export const mplsTools: ToolModule = [
     path: "/mpls ldp",
     operation: "manage",
     description:
-      "Manage static local or remote LDP mappings. Creation requires dst_address and label. Remote creation also needs nexthop. Set accepts unset for vrf and for local dst-address. Refuse learned rows.",
+      "Manage static LDP mappings. Supply dst_address, label and a remote nexthop, or inherit fields with copy_from. RouterOS 7 can unset vrf and local dst-address. RouterOS 6 uses IPv4 bindings. Check forwarding separately.",
     managedUnset: ["vrf", "dst-address"],
     fields: {
       copy_from: addSelectors.copy_from,
-      dst_address: z.string().trim().min(1).optional(),
-      label: z.number().int().min(16).max(1048575).optional(),
+      dst_address: ldpAddress.optional(),
+      label: mappingLabel.optional(),
       nexthop: z.string().trim().min(1).optional(),
       vrf: z.string().trim().min(1).optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
-    required: ["dst_address", "label"],
+    paths: mappingPaths,
     staticOnly: true,
-    paths: { local: "/mpls ldp local-mapping", remote: "/mpls ldp remote-mapping" },
-    validate: (a, op) => {
-      if (a.direction === "remote" && Array.isArray(a.unset) && a.unset.some((k) => k !== "vrf"))
+    async validate(a, op, ctx) {
+      const remote = a.direction === "remote";
+      if (remote && Array.isArray(a.unset) && a.unset.some((k) => k !== "vrf"))
         return "Only local mappings may unset dst-address.";
-      if (a.direction === "local" && a.nexthop) return "Local mappings cannot set nexthop.";
-      if (a.direction === "remote" && op === "add" && !a.nexthop)
-        return "Provide a remote nexthop.";
+      if (!remote && a.nexthop) return "Local mappings cannot set nexthop.";
+      if (op === "add" && !a.copy_from) {
+        if (!a.dst_address || a.label === undefined)
+          return "Creation requires dst_address and label.";
+        if (remote && !a.nexthop) return "Provide a remote nexthop.";
+      }
+      if (await isRouterOS6(ctx)) {
+        if (
+          a.vrf ||
+          a.unset ||
+          (a.dst_address !== undefined && !hostOrNetwork(4).safeParse(a.dst_address).success) ||
+          (a.nexthop !== undefined && !z.ipv4().safeParse(a.nexthop).success)
+        )
+          return "RouterOS 6 bindings use IPv4 without vrf or unset.";
+      } else if (typeof a.vrf === "string") {
+        const byId = rowId.safeParse(a.vrf).success;
+        if (
+          !(await resolveSingleRowId(
+            "/ip vrf",
+            "name",
+            byId ? undefined : a.vrf,
+            byId ? a.vrf : undefined,
+            ctx,
+          ))
+        )
+          return "Supply the exact VRF name or ID.";
+      }
+      if (typeof a.nexthop === "string") return nextHopError(ctx, a.nexthop);
+    },
+    async verify(a, id, ctx) {
+      const { direction, unset } = a;
+      const changes: MplsProperties = {};
+      for (const key of ["dst_address", "label", "nexthop", "vrf", "comment", "disabled"]) {
+        const value = a[key];
+        if (typeof value === "string" || typeof value === "number" || typeof value === "boolean")
+          changes[key.replaceAll("_", "-")] = value;
+      }
+      return !(await verifyMpls(
+        ctx,
+        `/mpls/ldp/${String(direction)}-mapping`,
+        id,
+        changes,
+        Array.isArray(unset) ? unset.map((k) => k.replaceAll("_", "-")) : [],
+      ));
     },
   }),
   rowOperation({

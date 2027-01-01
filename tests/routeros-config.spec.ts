@@ -46,6 +46,7 @@ beforeEach(() => {
 });
 
 const ipsecRows = ["/ip/ipsec/mode-config", "/ip/ipsec/policy/group"];
+const mplsRules = ["/mpls/mangle", "/mpls/ldp/accept-filter", "/mpls/ldp/advertise-filter"];
 const mappingRows = ["/ip/nat-pmp/interfaces", "/ip/upnp/interfaces"];
 const vtepMenu = "/interface/vxlan/vteps";
 const vtepParent =
@@ -461,6 +462,7 @@ test("every supported table edit binds exactly one present row and one selected 
       .mockResolvedValueOnce(
         port ||
           menu.startsWith("/mpls/traffic-eng/") ||
+          mplsRules.includes(menu) ||
           menu.startsWith("/interface/mesh") ||
           menu === "/ip/dns/forwarders"
           ? "found\nv=false"
@@ -496,7 +498,9 @@ test("every supported table edit binds exactly one present row and one selected 
         : `${path} set numbers=*A ${expected}`,
       menu.startsWith("/interface/mesh")
         ? expect.stringContaining(`${path} find where .id=*A and !dynamic`)
-        : menu === "/ip/dns/forwarders" || menu.startsWith("/mpls/traffic-eng/")
+        : menu === "/ip/dns/forwarders" ||
+            menu.startsWith("/mpls/traffic-eng/") ||
+            mplsRules.includes(menu)
           ? expect.stringContaining(`${path} find where .id=*A`)
           : port
             ? expect.stringMatching(
@@ -1216,7 +1220,7 @@ test("all creation menus discover their own fields and check the returned stable
       menu.startsWith("/interface/macsec")
     )
       command.mockResolvedValueOnce("1");
-    if (menu === "/ip/dns/forwarders" || menu === "/interface/mesh")
+    if (menu === "/ip/dns/forwarders" || menu === "/interface/mesh" || mplsRules.includes(menu))
       command.mockResolvedValueOnce("found\nv=false");
     if (menu === "/interface/mesh/port") command.mockResolvedValueOnce("found\nv=true");
     if (menu === "/mpls/traffic-eng/interface") command.mockResolvedValueOnce("found\nv=ether2");
@@ -1287,7 +1291,9 @@ test("all creation menus discover their own fields and check the returned stable
       ...(menu.startsWith("/interface/mesh")
         ? [expect.stringContaining(`${path} find where .id=*F and !dynamic`)]
         : []),
-      ...(menu === "/ip/dns/forwarders" || menu.startsWith("/mpls/traffic-eng/")
+      ...(menu === "/ip/dns/forwarders" ||
+      menu.startsWith("/mpls/traffic-eng/") ||
+      mplsRules.includes(menu)
         ? [expect.stringContaining(`${path} find where .id=*F`)]
         : []),
       ...(transfer ? [":put [/disk btrfs transfer get number=*F value-name=status]"] : []),
