@@ -1,5 +1,10 @@
 /** IPv4 firewall raw rules — `/ip firewall raw`. */
-import { clearableDscpMatch, dscpMatch, unsetProperties } from "../core/schema";
+import {
+  firewallListTimeout,
+  clearableDscpMatch,
+  dscpMatch,
+  unsetProperties,
+} from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -227,7 +232,7 @@ export const firewallRawTools: ToolModule = [
       limit: z.string().optional(),
       jump_target: z.string().optional(),
       address_list: z.string().optional(),
-      address_list_timeout: z.string().optional(),
+      address_list_timeout: firewallListTimeout.optional(),
       comment: z.string().optional(),
       ...firewallCreateFields,
       place_before: z.string().optional().describe("Rule ID to insert this rule before, e.g. '*1'"),
@@ -422,10 +427,7 @@ export const firewallRawTools: ToolModule = [
         .string()
         .optional()
         .describe("Address list name for add-src-to-address-list / add-dst-to-address-list"),
-      address_list_timeout: z
-        .string()
-        .optional()
-        .describe("Timeout for entries added to address_list (e.g. '1d', '00:10:00')"),
+      address_list_timeout: firewallListTimeout.optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
       log: z.boolean().optional(),

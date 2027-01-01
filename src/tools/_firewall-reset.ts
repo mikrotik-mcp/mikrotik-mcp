@@ -7,7 +7,10 @@ import { bridgeFirewallTools } from "./bridge-firewall";
 import { firewallFilterTools } from "./firewall-filter";
 import { firewallRawTools } from "./firewall-raw";
 import { firewallMangleTools } from "./firewall-mangle";
-import { firewallNatTools } from "./firewall-nat";
+import { isRouterOS7172, routerOSVersion } from "../core/routeros-v6";
+import { scaledValue } from "../core/routeros-parse";
+import { routerOSDurationNanos } from "../core/routeros-time";
+import { firewallNatTools, natOptionsError } from "./firewall-nat";
 import { ipv6FirewallFilterTools } from "./ipv6-firewall-filter";
 import { ipv6FirewallRawTools } from "./ipv6-firewall-raw";
 import { ipv6FirewallMangleTools } from "./ipv6-firewall-mangle";
@@ -57,13 +60,15 @@ export async function firewallResetError(ctx: ToolContext, menu: string, values:
     return "Error: Supply jump-target exactly when action=jump.";
   if (action.endsWith("-to-address-list") && !values["address-list"])
     return "Error: Supply address-list for the selected action.";
-  if (values["same-not-by-dst"] !== undefined && action !== "same")
-    return "Error: same-not-by-dst requires action=same.";
-  if (
-    values["randomise-ports"] !== undefined &&
-    !["masquerade", "src-nat", "dst-nat", "redirect"].includes(action)
-  )
-    return "Error: randomise-ports requires port translation.";
+  if (menu === "/ip/firewall/nat") {
+    const issue = natOptionsError(
+      action,
+      values.protocol,
+      values["randomise-ports"],
+      values["same-not-by-dst"],
+    );
+    if (issue) return issue;
+  }
   for (const [k, v] of Object.entries(values)) {
     if (typeof v !== "string") continue;
     if (!v.trim() && k !== "comment" && k !== "log-prefix")
@@ -86,13 +91,15 @@ export function guardedFirewallReset(cmd: Cmd, path: string, id: string) {
 
 /** Bind approval to the complete rule, including matchers omitted from the requested replacement. */
 export async function firewallSnapshot(ctx: ToolContext, path: string, id: string) {
-  const read = new Cmd(`${path} print as-value where`)
-    .set(".id", id)
-    .raw("and disabled=yes and !dynamic");
+  // 7.17.2 omits disabled, dynamic and invalid from print as-value, but includes them in get.
+  const direct = isRouterOS7172(await routerOSVersion(ctx.device));
+  const read = direct
+    ? new Cmd(`${path} get`).set("number", id)
+    : new Cmd(`${path} print as-value where`).set(".id", id).raw("and disabled=yes and !dynamic");
   try {
-    const rows: unknown = JSON.parse(await executeMikrotikCommand(read.jsonResult(true), ctx));
-    if (!Array.isArray(rows) || rows.length !== 1) return;
-    const [row] = rows;
+    const result = JSON.parse(await executeMikrotikCommand(read.jsonResult(true), ctx));
+    if (!direct && (!Array.isArray(result) || result.length !== 1)) return;
+    const row = direct ? result : result[0];
     if (
       row?.[".id"] !== id.toUpperCase() ||
       row.dynamic !== false ||
@@ -116,6 +123,22 @@ function address(value: string) {
   return `${value.startsWith("!") ? "!" : ""}${ip.toString()}/${bits ?? (ip.kind() === "ipv4" ? 32 : 128)}`;
 }
 
+/** RouterOS orders selected weekdays and formats the start and end as durations. */
+function schedule(value: string) {
+  const [window, ...days] = value.split(",");
+  const ends = window!.split("-").map(routerOSDurationNanos);
+  if (ends.length !== 2 || ends.includes(null)) return value;
+  return [ends.join("-"), ...days.sort()].join(",");
+}
+
+/** Compare scaled ranges and hex values without losing negation, endpoint order or masks. */
+function quantity(value: string) {
+  return value
+    .split(/([!/-])/)
+    .map((part) => scaledValue(part) ?? part)
+    .join("");
+}
+
 /** Compare every requested matcher and action field, including explicit false and cleared text. */
 export function firewallMatches(saved: Record<string, unknown>, values: Values) {
   return (
@@ -125,10 +148,35 @@ export function firewallMatches(saved: Record<string, unknown>, values: Values) 
       if (got === undefined) return key === "comment" && want === "";
       if (typeof want === "boolean") return got === want || got === yesno(want);
       const expected = String(want);
+      if (key === "hotspot" && Array.isArray(got))
+        return got.every((v) => typeof v === "string") && got.join(",") === expected;
       if (typeof got !== "string" && typeof got !== "number") return false;
       const actual = String(got);
       if (actual === expected) return true;
-      if (["src-address", "dst-address", "src-address6", "dst-address6"].includes(key))
+      if (key === "time") return schedule(actual) === schedule(expected);
+      if (key === "protocol" && expected === "17") return actual === "udp";
+      if (key === "address-list-timeout") {
+        const ns = routerOSDurationNanos(expected);
+        return (
+          ns !== null &&
+          (actual === "none-dynamic" ? ns === 0n : ns === routerOSDurationNanos(actual))
+        );
+      }
+      if (key.endsWith("mac-address") || key === "stp-root-address" || key === "stp-sender-address")
+        return actual.toUpperCase() === expected.toUpperCase();
+      if (["tos", "arp-packet-type", "802.3-sap", "802.3-type", "connection-rate"].includes(key))
+        return quantity(actual) === quantity(expected);
+      if (
+        [
+          "src-address",
+          "dst-address",
+          "src-address6",
+          "dst-address6",
+          "to-address",
+          "arp-src-address",
+          "arp-dst-address",
+        ].includes(key)
+      )
         return address(actual) === address(expected);
       if (["connection-state", "connection-nat-state", "tcp-flags"].includes(key))
         return actual.split(",").sort().join(",") === expected.split(",").sort().join(",");

@@ -1,5 +1,10 @@
 /** IPv6 firewall NAT rules — `/ipv6 firewall nat`. */
-import { clearableDscpMatch, dscpMatch, unsetProperties } from "../core/schema";
+import {
+  firewallListTimeout,
+  clearableDscpMatch,
+  dscpMatch,
+  unsetProperties,
+} from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -264,10 +269,7 @@ export const ipv6FirewallNatTools: ToolModule = [
         .string()
         .optional()
         .describe("List name for add-src-to-address-list / add-dst-to-address-list"),
-      address_list_timeout: z
-        .string()
-        .optional()
-        .describe('Timeout for the address-list entry, e.g. "1h" or "none"'),
+      address_list_timeout: firewallListTimeout.optional(),
       comment: z.string().optional(),
       ...firewallCreateFields,
       place_before: z.string().optional().describe("Rule number or ID (*N) to insert before"),
@@ -476,7 +478,7 @@ export const ipv6FirewallNatTools: ToolModule = [
       time: z.string().optional(),
       jump_target: z.string().optional(),
       address_list: z.string().optional(),
-      address_list_timeout: z.string().optional(),
+      address_list_timeout: firewallListTimeout.optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
       log: z.boolean().optional(),

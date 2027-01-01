@@ -1,5 +1,10 @@
 /** IPv6 firewall filter rules — `/ipv6 firewall filter`. */
-import { clearableDscpMatch, dscpMatch, unsetProperties } from "../core/schema";
+import {
+  firewallListTimeout,
+  clearableDscpMatch,
+  dscpMatch,
+  unsetProperties,
+} from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -295,10 +300,7 @@ export const ipv6FirewallFilterTools: ToolModule = [
         .string()
         .optional()
         .describe("Address-list name when action=add-src/dst-to-address-list"),
-      address_list_timeout: z
-        .string()
-        .optional()
-        .describe('Timeout for the added address-list entry e.g. "1d" or "none"'),
+      address_list_timeout: firewallListTimeout.optional(),
       comment: z.string().optional(),
       ...firewallCreateFields,
       place_before: z
@@ -536,7 +538,7 @@ export const ipv6FirewallFilterTools: ToolModule = [
         "Select a replacement response. RouterOS does not support clearing reject-with.",
       ),
       address_list: z.string().optional(),
-      address_list_timeout: z.string().optional(),
+      address_list_timeout: firewallListTimeout.optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
       log: z.boolean().optional(),

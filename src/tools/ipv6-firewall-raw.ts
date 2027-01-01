@@ -1,5 +1,10 @@
 /** IPv6 firewall raw rules — `/ipv6 firewall raw`. */
-import { clearableDscpMatch, dscpMatch, unsetProperties } from "../core/schema";
+import {
+  firewallListTimeout,
+  clearableDscpMatch,
+  dscpMatch,
+  unsetProperties,
+} from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -213,7 +218,7 @@ export const ipv6FirewallRawTools: ToolModule = [
       random: z.string().trim().min(1).optional(),
       time: z.string().trim().min(1).optional(),
       address_list: z.string().trim().min(1).optional(),
-      address_list_timeout: z.string().trim().min(1).optional(),
+      address_list_timeout: firewallListTimeout.optional(),
 
       jump_target: z
         .string()
@@ -438,7 +443,7 @@ export const ipv6FirewallRawTools: ToolModule = [
       random: z.string().trim().min(1).optional(),
       time: z.string().trim().min(1).optional(),
       address_list: z.string().trim().min(1).optional(),
-      address_list_timeout: z.string().trim().min(1).optional(),
+      address_list_timeout: firewallListTimeout.optional(),
 
       jump_target: z.string().trim().min(1).optional().describe("Destination chain for jump"),
 

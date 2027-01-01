@@ -662,7 +662,8 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
       args.action = "jump";
       args.jump_target = "guest";
     }
-    if (tool.name === "create_nat_rule") {
+    if ("address_list_timeout" in args) args.address_list_timeout = "1h";
+    if (tool.name === "create_nat_rule" || tool.name === "update_nat_rule") {
       args.action = "same";
       delete args.randomise_ports;
     }

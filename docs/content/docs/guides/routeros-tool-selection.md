@@ -3445,6 +3445,12 @@ Use `reset_routeros_properties` for a static, disabled rule in the IPv4 or IPv6 
 
 Supply exact interface or interface list names. A [Bridge filter](https://manual.mikrotik.com/docs/cli-reference/interface/bridge/filter/) takes one port or range per port matcher. For an [IP filter](https://manual.mikrotik.com/docs/cli-reference/ip/firewall/filter/), a comma-separated port list is also valid. Packet capture actions and creation selectors such as `copy-from` and `place-before` are excluded from reset.
 
+On RouterOS 7.17.2 the tool reads the rule by ID with `get` because `print as-value` omits the flags required to confirm that a rule is disabled and static. A missing flag or an ID mismatch cancels the reset.
+
+For IPv4 and IPv6 address-list actions, use `address_list_timeout` on create and update or `address-list-timeout` on reset. Use whole seconds up to `21474836s`, `none-static` for a persistent entry or `none-dynamic` for an entry that lasts until reboot. RouterOS also treats `0s` as `none-dynamic`. The tools reject fractional seconds because RouterOS truncates them and can turn a short expiry into an entry that lasts until reboot.
+
+For [IPv4 NAT](https://manual.mikrotik.com/docs/cli-reference/ip/firewall/nat/), `randomise_ports` requires `action=endpoint-independent-nat` and UDP in either `srcnat` or `dstnat`. Use `same_not_by_dst` only with `action=same`. When copying a rule or changing a single option, check the source rule's action and protocol. The tool reads inherited values by ID before writing.
+
 ## Inspect route selection and test a filter
 
 Pass one address or prefix, or up to 64 destinations in `dsts`, to `get_routing_discourse`. For example, `{"dsts":["192.0.2.0/24","2001:db8::/32"],"as_value":true}` returns the router's combined `text`. An empty string means no matching route. When `truncated` is true, request fewer destinations.

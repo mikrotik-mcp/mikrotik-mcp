@@ -2,6 +2,7 @@
 import { isRouterOS725OrLater } from "../core/routeros-v6";
 import { filterDetailBlocks } from "../core/routeros-parse";
 import {
+  firewallListTimeout,
   clearableDscpMatch,
   dscpMatch,
   ipv4DscpValue,
@@ -358,10 +359,7 @@ export const firewallMangleTools: ToolModule = [
         .string()
         .optional()
         .describe("Target list name for add-src/dst-to-address-list"),
-      address_list_timeout: z
-        .string()
-        .optional()
-        .describe('Entry timeout for add-*-to-address-list e.g. "1h", "none"'),
+      address_list_timeout: firewallListTimeout.optional(),
       passthrough: z.boolean().optional(),
       comment: z.string().optional(),
       ...firewallCreateFields,
@@ -679,7 +677,7 @@ export const firewallMangleTools: ToolModule = [
       sniff_target: z.string().optional(),
       sniff_target_port: z.string().optional(),
       address_list: z.string().optional(),
-      address_list_timeout: z.string().optional(),
+      address_list_timeout: firewallListTimeout.optional(),
       passthrough: z.boolean().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),

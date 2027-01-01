@@ -225,7 +225,17 @@
       "type": "string"
     },
     "address_list_timeout": {
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "string",
+          "description": "Use none-dynamic or a RouterOS duration in whole seconds (0..21474836)."
+        },
+        {
+          "type": "string",
+          "const": "none-static"
+        }
+      ],
+      "description": "Whole seconds from 0 to 21474836 (35w3d13h13m56s), none-dynamic (also 0s) or none-static."
     },
     "comment": {
       "type": "string"

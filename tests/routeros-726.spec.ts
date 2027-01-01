@@ -16,6 +16,7 @@ import {
   settingsQueryFields,
 } from "../src/core/routeros-menus";
 import { cliToolForQuery, printSelection, lookupSelection } from "../src/core/tool-search";
+import { firewallMatches, firewallSnapshot } from "../src/tools/_firewall-reset";
 import { moduleCatalog } from "../src/tools";
 import { bindings } from "../src/tools/operations/coverage";
 import {
@@ -16962,6 +16963,120 @@ test("supported print modes reach the matching command and coverage for every me
   }
   expect(total).toBeGreaterThanOrEqual(96);
 });
+test("RouterOS 7.17.2 requires a direct read of a disabled static firewall rule by id", async () => {
+  version.minor = 17;
+  version.patch = 2;
+  const read = () => firewallSnapshot(ctx, "/ip firewall filter", "*A");
+  const rule = {
+    ".id": "*A",
+    chain: "lab",
+    action: "accept",
+    dynamic: false,
+    disabled: true,
+    invalid: false,
+  };
+  command.mockResolvedValueOnce(JSON.stringify(rule));
+  expect(await read()).toBe(JSON.stringify(rule));
+  expect(command.mock.calls[0]?.[0]).toContain("get number=*A");
+  for (const override of [
+    { dynamic: true },
+    { disabled: false },
+    { disabled: undefined },
+    { ".id": "*B" },
+  ]) {
+    command.mockResolvedValueOnce(JSON.stringify({ ...rule, ...override }));
+    expect(await read()).toBeUndefined();
+  }
+});
+
+test("firewall reset verifies normalized fields without losing masks, signs or timer precision", () => {
+  const saved = {
+    invalid: false,
+    time: "01:00:00-02:00:00,mon,wed",
+    "connection-rate": "!1k-2k",
+    "address-list-timeout": "none-dynamic",
+    "src-mac-address": "02:AA:00:00:00:01/FF:FF:FF:FF:FF:FF",
+    "802.3-sap": "0x42",
+    "to-address": "2001:db8::1/128",
+    hotspot: ["auth", "local-dst"],
+  };
+  expect(
+    firewallMatches(saved, {
+      time: "1h-2h,wed,mon",
+      "connection-rate": "!1000-2000",
+      "address-list-timeout": "0s",
+      "src-mac-address": "02:aa:00:00:00:01/ff:ff:ff:ff:ff:ff",
+      "802.3-sap": 66,
+      "to-address": "2001:db8::1",
+      hotspot: "auth,local-dst",
+    }),
+  ).toBe(true);
+  const mismatches: Record<string, string | number>[] = [
+    { time: "1h-2h,wed" },
+    { time: "1h-3h,wed,mon" },
+    { "connection-rate": "1000-2000" },
+    { "connection-rate": "!1000-2001" },
+    { "address-list-timeout": "1ms" },
+    { "src-mac-address": "02:aa:00:00:00:01/ff:ff:ff:ff:ff:00" },
+    { "802.3-sap": 67 },
+    { "to-address": "2001:db8::1/64" },
+    { hotspot: "auth" },
+  ];
+  for (const fields of mismatches) expect(firewallMatches(saved, fields)).toBe(false);
+});
+
+test("IPv4 and IPv6 firewall expiry accepts native limits and rejects silent truncation", () => {
+  for (const prefix of ["create", "update"])
+    for (const family of ["", "ipv6_"])
+      for (const table of ["filter", "mangle", "nat", "raw"]) {
+        const field = tools.get(`${prefix}_${family}${table}_rule`)!.inputSchema!
+          .address_list_timeout as z.ZodType;
+        for (const value of ["none-static", "none-dynamic", "0s", "1h", "21474836s"])
+          expect(field.safeParse(value).success).toBe(true);
+        for (const value of ["none", "1ms", "1.5s", "21474837s"])
+          expect(field.safeParse(value).success).toBe(false);
+      }
+});
+
+test("IPv4 NAT validates action-specific options and inherits UDP from the exact source", async () => {
+  const input = {
+    chain: "srcnat",
+    action: "endpoint-independent-nat",
+    preview: true,
+    randomise_ports: true,
+  };
+  const create = (args: Record<string, unknown>) => run("create_nat_rule", { ...input, ...args });
+  expect(await create({ protocol: "tcp" })).toContain("requires protocol=udp");
+  expect(await create({ action: "masquerade", randomise_ports: false })).toContain(
+    "randomise-ports requires",
+  );
+  expect(
+    await create({ action: "src-nat", randomise_ports: undefined, same_not_by_dst: true }),
+  ).toContain("requires action=same");
+  for (const chain of ["srcnat", "dstnat"])
+    expect(await create({ chain, protocol: "udp" })).toContain("randomise-ports=yes");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("udp");
+  expect(await create({ copy_from: "*A" })).toContain("copy-from=*A");
+  expect(command.mock.calls[0]?.[0]).toContain("get number=*A value-name=protocol");
+});
+
+test("IPv4 NAT checks the current rule before a partial endpoint-independent edit", async () => {
+  const update = (args: Record<string, unknown>) =>
+    run("update_nat_rule", { rule_id: "*A", ...args });
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("endpoint-independent-nat");
+  expect(await update({ protocol: "tcp" })).toContain("requires protocol=udp");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("masquerade");
+  expect(await update({ randomise_ports: true })).toContain("randomise-ports requires");
+  expect(command.mock.calls.some(([cmd]) => cmd.includes(" nat set "))).toBe(false);
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("endpoint-independent-nat")
+    .mockResolvedValueOnce("udp");
+  expect(await update({ randomise_ports: false })).toContain("updated successfully");
+  expect(command.mock.calls.at(-2)?.[0]).toContain("nat set *A randomise-ports=no");
+});
+
 test("firewall stats preserve zero counters, projected columns and exact scope", async () => {
   const menu = "/ip/firewall/filter";
   command.mockResolvedValueOnce(

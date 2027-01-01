@@ -1,6 +1,11 @@
 /** Firewall NAT rules — `/ip firewall nat`. */
 import { isRouterOS725OrLater } from "../core/routeros-v6";
-import { clearableDscpMatch, dscpMatch, unsetProperties } from "../core/schema";
+import {
+  firewallListTimeout,
+  clearableDscpMatch,
+  dscpMatch,
+  unsetProperties,
+} from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
@@ -20,6 +25,27 @@ import { moveRuleToPosition, ruleResolver } from "./_resolve-rule-id";
 import { firewallCreateFields, executeFirewallCreate, readCreatedRule } from "./_create-rule";
 
 const resolveNatRuleId = ruleResolver("/ip firewall nat");
+
+/** 7.17.2 can return zero matches for where protocol=udp even when get returns udp. */
+async function natProperty(ctx: ToolContext, id: string, key: "action" | "protocol") {
+  const read = new Cmd("/ip firewall nat get").set("number", id).set("value-name", key);
+  return (await executeMikrotikCommand(`:put [${read.build()}]`, ctx)).trim();
+}
+
+/** Only endpoint-independent UDP translation stores the randomise-ports switch. */
+export function natOptionsError(
+  action: string,
+  protocol: unknown,
+  randomise: unknown,
+  same: unknown,
+) {
+  if (same !== undefined && action !== "same")
+    return "Error: same-not-by-dst requires action=same.";
+  if (randomise !== undefined && action !== "endpoint-independent-nat")
+    return "Error: randomise-ports requires action=endpoint-independent-nat.";
+  if (action === "endpoint-independent-nat" && protocol !== "udp" && protocol !== "17")
+    return "Error: endpoint-independent-nat requires protocol=udp.";
+}
 
 /** Shared update routine — used by update/enable/disable. */
 async function updateNatRule(
@@ -184,6 +210,20 @@ async function updateNatRule(
 
   const id = await resolveNatRuleId(a.rule_id, ctx);
   if (!id) return `NAT rule '${a.rule_id}' not found.`;
+  if (
+    a.action === "endpoint-independent-nat" ||
+    (!a.action && (a.protocol !== undefined || a.unset?.includes("protocol"))) ||
+    a.randomise_ports !== undefined ||
+    a.same_not_by_dst !== undefined
+  ) {
+    const action = a.action ?? (await natProperty(ctx, id, "action"));
+    const protocol =
+      action === "endpoint-independent-nat" && !a.unset?.includes("protocol")
+        ? (a.protocol ?? (await natProperty(ctx, id, "protocol")))
+        : undefined;
+    const issue = natOptionsError(action, protocol, a.randomise_ports, a.same_not_by_dst);
+    if (issue) return issue;
+  }
   const cmd = new Cmd("/ip firewall nat set")
     .raw(id)
     .raw(updates.join(" "))
@@ -264,6 +304,7 @@ export const firewallNatTools: ToolModule = [
     annotations: WRITE,
     description:
       "Creates an IPv4 NAT rule (`/ip firewall nat add`) — the address-translation table for outbound masquerade or source NAT (chain=srcnat: actions masquerade, src-nat, netmap, same) and for port-forwarding or destination NAT (chain=dstnat: actions dst-nat, redirect, netmap, same). " +
+      "Both chains support endpoint-independent-nat with protocol=udp. Only this action accepts randomise_ports. " +
       "For accept/drop/reject packet filtering use create_filter_rule; for IPv6 NAT use create_ipv6_nat_rule. " +
       "Returns the created rule's detail including its `.id`. " +
       'to_addresses: single IP or range e.g. "10.0.0.1" or "10.0.0.1-10.0.0.10". ' +
@@ -273,7 +314,10 @@ export const firewallNatTools: ToolModule = [
       dst_limit: z.string().trim().min(1).optional(),
       ingress_priority: dscpMatch.optional(),
       ipv4_options: z.string().trim().min(1).optional(),
-      randomise_ports: z.boolean().optional(),
+      randomise_ports: z
+        .boolean()
+        .optional()
+        .describe("Randomize translated UDP ports for endpoint-independent-nat only."),
       same_not_by_dst: z.boolean().optional(),
       realm: z.string().trim().min(1).optional(),
       tos: z.string().trim().min(1).optional(),
@@ -345,10 +389,7 @@ export const firewallNatTools: ToolModule = [
         .string()
         .optional()
         .describe("List name for action=add-src-to-address-list / add-dst-to-address-list"),
-      address_list_timeout: z
-        .string()
-        .optional()
-        .describe('Timeout for the address-list entry, e.g. "1h" or "none"'),
+      address_list_timeout: firewallListTimeout.optional(),
       fragment: z.boolean().optional().describe("Match non-first IP fragments"),
       to_addresses: z
         .string()
@@ -372,15 +413,16 @@ export const firewallNatTools: ToolModule = [
         return "Error: NAT does not accept connection-state, connection-nat-state or tcp-flags.";
       ctx.info(`Creating NAT rule: chain=${a.chain}, action=${a.action}`);
 
-      if (a.same_not_by_dst !== undefined && a.action !== "same")
-        return "Error: same_not_by_dst requires the same action.";
-      if (
-        a.randomise_ports !== undefined &&
-        !["masquerade", "src-nat", "dst-nat", "redirect"].includes(a.action)
-      )
-        return "Error: randomise_ports requires a port translation action.";
+      let protocol = a.protocol;
+      if (a.action === "endpoint-independent-nat" && protocol === undefined && a.copy_from)
+        protocol = await natProperty(ctx, a.copy_from, "protocol");
+      const issue = natOptionsError(a.action, protocol, a.randomise_ports, a.same_not_by_dst);
+      if (issue) return issue;
       // Validate action based on chain
       const srcnatActions = [
+        "endpoint-independent-nat",
+        "add-src-to-address-list",
+        "add-dst-to-address-list",
         "accept",
         "drop",
         "masquerade",
@@ -393,6 +435,9 @@ export const firewallNatTools: ToolModule = [
         "passthrough",
       ];
       const dstnatActions = [
+        "endpoint-independent-nat",
+        "add-src-to-address-list",
+        "add-dst-to-address-list",
         "socksify",
         "accept",
         "drop",
@@ -595,7 +640,10 @@ export const firewallNatTools: ToolModule = [
       dst_limit: z.string().trim().min(1).optional(),
       ingress_priority: clearableDscpMatch.optional(),
       ipv4_options: z.string().trim().min(1).optional(),
-      randomise_ports: z.boolean().optional(),
+      randomise_ports: z
+        .boolean()
+        .optional()
+        .describe("Randomize translated UDP ports for endpoint-independent-nat only."),
       same_not_by_dst: z.boolean().optional(),
       realm: z.string().trim().min(1).optional(),
       tos: z.string().trim().min(1).optional(),
@@ -654,7 +702,7 @@ export const firewallNatTools: ToolModule = [
       hotspot: z.string().optional(),
       jump_target: z.string().optional(),
       address_list: z.string().optional(),
-      address_list_timeout: z.string().optional(),
+      address_list_timeout: firewallListTimeout.optional(),
       fragment: z.boolean().optional(),
       to_addresses: z.string().optional(),
       to_ports: z.string().optional(),

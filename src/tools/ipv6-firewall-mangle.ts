@@ -1,5 +1,6 @@
 /** IPv6 firewall mangle rules — `/ipv6 firewall mangle`. */
 import {
+  firewallListTimeout,
   clearableDscpMatch,
   dscpMatch,
   dscpValue,
@@ -244,7 +245,7 @@ export const ipv6FirewallMangleTools: ToolModule = [
       tos: z.string().trim().min(1).optional(),
       tls_host: z.string().trim().min(1).optional(),
       address_list: z.string().trim().min(1).optional(),
-      address_list_timeout: z.string().trim().min(1).optional(),
+      address_list_timeout: firewallListTimeout.optional(),
       connection_nat_state: z.string().trim().min(1).optional(),
       src_prefix: z.cidrv6().optional(),
       dst_prefix: z.cidrv6().optional(),
@@ -497,7 +498,7 @@ export const ipv6FirewallMangleTools: ToolModule = [
       tos: z.string().trim().min(1).optional(),
       tls_host: z.string().trim().min(1).optional(),
       address_list: z.string().trim().min(1).optional(),
-      address_list_timeout: z.string().trim().min(1).optional(),
+      address_list_timeout: firewallListTimeout.optional(),
       connection_nat_state: z.string().trim().min(1).optional(),
       src_prefix: z.cidrv6().optional(),
       dst_prefix: z.cidrv6().optional(),

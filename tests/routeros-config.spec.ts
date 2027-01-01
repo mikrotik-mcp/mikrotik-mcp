@@ -8284,7 +8284,7 @@ test.each(Object.keys(firewallResetFields))(
     const actions: Record<string, string> = {
       "jump-target": "jump",
       "same-not-by-dst": "same",
-      "randomise-ports": "masquerade",
+      "randomise-ports": "endpoint-independent-nat",
       "reject-with": "reject",
     };
     const examples: Record<string, string | number> = {
@@ -8312,6 +8312,7 @@ test.each(Object.keys(firewallResetFields))(
       const properties = {
         chain: "lab",
         action: actions[key] ?? "log",
+        ...(key === "randomise-ports" ? { protocol: "udp" } : {}),
         disabled: true,
         [key]: value,
       };
@@ -8337,6 +8338,7 @@ test("firewall reset rejects unsupported selectors, actions and unsafe targets b
     { action: "jump" },
     { action: "unknown" },
     { chain: " " },
+    { "address-list-timeout": "1.5s" },
     { dscp: 64 },
     { "copy-from": "*1" },
     { "place-before": "*1" },

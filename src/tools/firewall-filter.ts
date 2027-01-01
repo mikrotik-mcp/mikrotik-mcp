@@ -1,5 +1,10 @@
 /** Firewall filter rules — `/ip firewall filter`. */
-import { clearableDscpMatch, dscpMatch, unsetProperties } from "../core/schema";
+import {
+  firewallListTimeout,
+  clearableDscpMatch,
+  dscpMatch,
+  unsetProperties,
+} from "../core/schema";
 import { z } from "zod";
 import { executeMikrotikCommand } from "../core/connector";
 import {
@@ -490,10 +495,7 @@ export const firewallFilterTools: ToolModule = [
         .string()
         .optional()
         .describe("List name for add-src-to-address-list / add-dst-to-address-list actions"),
-      address_list_timeout: z
-        .string()
-        .optional()
-        .describe('Timeout for the address-list entry e.g. "1d" or "none"'),
+      address_list_timeout: firewallListTimeout.optional(),
       comment: z.string().optional(),
       ...firewallCreateFields,
       place_before: z
@@ -829,7 +831,7 @@ export const firewallFilterTools: ToolModule = [
         "Select a replacement response. RouterOS does not support clearing reject-with.",
       ),
       address_list: z.string().optional(),
-      address_list_timeout: z.string().optional(),
+      address_list_timeout: firewallListTimeout.optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
       log: z.boolean().optional(),

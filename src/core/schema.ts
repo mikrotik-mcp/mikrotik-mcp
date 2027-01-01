@@ -365,6 +365,12 @@ export const flowCache = z
     "32M",
   ])
   .describe("Flow cache size. Use a power of two from 1k through 32M.");
+/** Keep address-list expiry precise. Subsecond values can turn a temporary entry into one that lasts until reboot. */
+export const firewallListTimeout = wholeSecondTimer("none-dynamic", 0, 21474836)
+  .or(z.literal("none-static"))
+  .describe(
+    "Whole seconds from 0 to 21474836 (35w3d13h13m56s), none-dynamic (also 0s) or none-static.",
+  );
 export const flowTimeout = wholeSecondTimer("30m", 1);
 export const accountingInterval = wholeSecondTimer("0s");
 /** Validate in native units so a decimal prefix or a hex literal cannot hide overflow. */
