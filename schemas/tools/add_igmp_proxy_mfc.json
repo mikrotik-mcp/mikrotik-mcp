@@ -23,8 +23,8 @@
       "minLength": 1
     },
     "downstream_interfaces": {
-      "type": "string",
-      "minLength": 1
+      "description": "Comma-separated interface names. Empty text clears all destinations.",
+      "type": "string"
     },
     "disabled": {
       "type": "boolean"
@@ -38,5 +38,5 @@
       "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["group", "source", "upstream_interface", "confirm", "reason"]
+  "required": ["confirm", "reason"]
 }

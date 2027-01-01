@@ -10,15 +10,16 @@
     },
     "interfaces": {
       "type": "string",
-      "minLength": 1
+      "pattern": "^(?:\\s*[^,\\s][^,]*(?:,\\s*[^,\\s][^,]*)*)?$",
+      "description": "Comma-separated exact interface names, interface list names or stable IDs. An empty string selects no interfaces."
     },
     "groups": {
       "type": "string",
-      "minLength": 1
+      "description": "Comma-separated IPv4 or IPv6 multicast group addresses."
     },
     "sources": {
       "type": "string",
-      "minLength": 1
+      "description": "Comma-separated unicast source addresses. Empty text clears the source list."
     },
     "exclude": {
       "type": "boolean"
@@ -38,5 +39,5 @@
       "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
     }
   },
-  "required": ["interfaces", "groups", "confirm", "reason"]
+  "required": ["confirm", "reason"]
 }

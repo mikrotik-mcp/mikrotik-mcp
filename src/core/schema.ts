@@ -295,8 +295,8 @@ export function wholeSecondTimer(keyword: string, minimum = 0, maximum = 4294967
 }
 
 /** Reject fractions that RouterOS would truncate in an unsigned millisecond timer. */
-export function wholeMillisecondTimer(minimum: number) {
-  const hint = `Use a duration in whole milliseconds from ${minimum} to 4294967295 ms.`;
+export function wholeMillisecondTimer(minimum: number, maximum = 4294967295) {
+  const hint = `Use a duration in whole milliseconds from ${minimum} to ${maximum} ms.`;
   return z
     .string()
     .trim()
@@ -305,7 +305,7 @@ export function wholeMillisecondTimer(minimum: number) {
       return (
         ns !== null &&
         ns >= BigInt(minimum) * 1000000n &&
-        ns <= 4294967295000000n &&
+        ns <= BigInt(maximum) * 1000000n &&
         ns % 1000000n === 0n
       );
     }, hint)

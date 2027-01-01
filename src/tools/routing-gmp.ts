@@ -1,3 +1,5 @@
+import { gmpGroups, gmpSources, gmpMenu, multicastChecks } from "./_multicast";
+import { routingInterfaces } from "./_interface-refs";
 import { addSelectors } from "./_create-rule";
 import { rowOperation } from "./_row-operation";
 /** GMP (Group Management Protocol: IGMP/MLD) — `/routing gmp` (RouterOS v7). */
@@ -26,7 +28,7 @@ export const routingGmpTools: ToolModule = [
       "Read configured GMP multicast receivers from /routing gmp. This is local configuration, not downstream live membership or querier state.",
     async handler(_a, ctx) {
       ctx.info("Listing GMP interfaces");
-      const result = await executeMikrotikCommand("/routing gmp print detail", ctx);
+      const result = await executeMikrotikCommand("/routing gmp print detail show-ids", ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
       return isEmpty(result)
         ? "No GMP interfaces found."
@@ -47,10 +49,11 @@ export const routingGmpTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info("Listing GMP group memberships");
       const filters: string[] = [];
-      if (a.interface_filter) filters.push(`interfaces=${quoted(a.interface_filter)}`);
-      if (a.group_filter) filters.push(`groups~${quoted(a.group_filter)}`);
+      if (a.interface_filter)
+        filters.push(`([:typeof [:find $interfaces ${quoted(a.interface_filter)}]]="num")`);
+      if (a.group_filter) filters.push(`([:tostr $groups]~${quoted(a.group_filter)})`);
       const result = await executeMikrotikCommand(
-        `/routing gmp print detail${whereClause(filters)}`,
+        `/routing gmp print detail show-ids${whereClause(filters)}`,
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;
@@ -79,17 +82,18 @@ export const routingGmpTools: ToolModule = [
   }),
   rowOperation({
     name: "add_gmp_entry",
-    title: "Add gmp entry",
+    title: "Add GMP entry",
     path: "/routing gmp",
     operation: "add",
     description:
-      "Add a configured local multicast receiver. Use comma-separated groups, interfaces and optional source addresses",
+      "Add a local multicast receiver. Supply groups and interfaces unless copying. Use comma-separated addresses and exact interface or interface list names",
+    ...multicastChecks(gmpMenu),
     bareSwitches: ["exclude"],
     fields: {
       copy_from: addSelectors.copy_from,
-      interfaces: z.string().trim().min(1),
-      groups: z.string().trim().min(1),
-      sources: z.string().trim().min(1).optional(),
+      interfaces: routingInterfaces.optional(),
+      groups: gmpGroups.optional(),
+      sources: gmpSources.optional(),
       exclude: z.boolean().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
@@ -97,16 +101,18 @@ export const routingGmpTools: ToolModule = [
   }),
   rowOperation({
     name: "update_gmp_entry",
-    title: "Update gmp entry",
+    title: "Update GMP entry",
     path: "/routing gmp",
     operation: "set",
+    managedUnset: ["sources", "exclude"],
     description:
       "Update a configured local multicast receiver. Use comma-separated groups, interfaces and optional source addresses",
+    ...multicastChecks(gmpMenu),
     bareSwitches: ["exclude"],
     fields: {
-      interfaces: z.string().trim().min(1).optional(),
-      groups: z.string().trim().min(1).optional(),
-      sources: z.string().trim().min(1).optional(),
+      interfaces: routingInterfaces.optional(),
+      groups: gmpGroups.optional(),
+      sources: gmpSources.optional(),
       exclude: z.boolean().optional(),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
@@ -114,7 +120,7 @@ export const routingGmpTools: ToolModule = [
   }),
   rowOperation({
     name: "remove_gmp_entry",
-    title: "Remove gmp entry",
+    title: "Remove GMP entry",
     path: "/routing gmp",
     operation: "remove",
     description:

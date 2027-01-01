@@ -5,15 +5,16 @@
   "properties": {
     "interfaces": {
       "type": "string",
-      "minLength": 1
+      "pattern": "^(?:\\s*[^,\\s][^,]*(?:,\\s*[^,\\s][^,]*)*)?$",
+      "description": "Comma-separated exact interface names, interface list names or stable IDs. An empty string selects no interfaces."
     },
     "groups": {
       "type": "string",
-      "minLength": 1
+      "description": "Comma-separated IPv4 or IPv6 multicast group addresses."
     },
     "sources": {
       "type": "string",
-      "minLength": 1
+      "description": "Comma-separated unicast source addresses. Empty text clears the source list."
     },
     "exclude": {
       "type": "boolean"
@@ -25,11 +26,12 @@
       "type": "boolean"
     },
     "unset": {
-      "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+      "minItems": 1,
+      "maxItems": 2,
       "type": "array",
       "items": {
         "type": "string",
-        "pattern": "^[a-z][a-z0-9_-]*$"
+        "enum": ["sources", "exclude"]
       }
     },
     "id": {

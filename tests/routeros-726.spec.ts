@@ -46,6 +46,87 @@ beforeEach(() => {
   command.mockReset().mockResolvedValue("1");
 });
 
+test("Multicast rows reject invalid endpoints and incomplete MFC resets before writing", async () => {
+  const menu = "/routing/igmp-proxy/mfc";
+  const add = (properties: Record<string, string>) =>
+    run("add_routeros_item", { menu, confirm_menu: menu, properties });
+  const input = { group: "239.1.1.1", source: "192.0.2.1", "upstream-interface": "ether1" };
+  expect(await add({ ...input, group: input.source })).toContain("multicast");
+  expect(await add({ ...input, source: input.group })).toContain("unicast");
+  expect(await add({ ...input, "downstream-interfaces": "ether1" })).toContain("distinct");
+  expect(await run("reset_routeros_properties", { menu, id: "*A", properties: input })).toContain(
+    "disabled",
+  );
+  for (const invalid of [
+    { groups: "ff02::1,2001:db8::1" },
+    { sources: "239.1.1.1" },
+    { sources: "invalid" },
+  ])
+    await expect(
+      run("add_gmp_entry", {
+        confirm: true,
+        groups: input.group,
+        interfaces: "ether1",
+        ...invalid,
+      }),
+    ).rejects.toThrow();
+  expect(
+    command.mock.calls.filter(([cmd]) => cmd.includes(" reset ") || cmd.includes(" add ")),
+  ).toEqual([]);
+});
+
+test("MFC unset clears only the downstream list and checks the empty value", async () => {
+  const update = (extra: Record<string, unknown>) =>
+    run("update_igmp_proxy_mfc", {
+      id: "*A",
+      confirm: true,
+      unset: ["downstream_interfaces"],
+      ...extra,
+    });
+  await expect(update({ unset: ["upstream-interface"] })).rejects.toThrow();
+  expect(await update({ downstream_interfaces: "ether3" })).toContain("Cannot set and unset");
+  expect(command).not.toHaveBeenCalled();
+  expect(await update({})).toContain("verified");
+  expect(command.mock.calls[1]?.[0]).toBe(
+    '/routing igmp-proxy mfc set numbers=*A downstream-interfaces=""',
+  );
+  expect(command.mock.calls.at(-1)?.[0]).toContain('([:tostr $"downstream-interfaces"]="")');
+});
+
+test("Copies require a static MFC source and verify the resulting rule", async () => {
+  const menu = "/routing/igmp-proxy/mfc";
+  const copy = () =>
+    run("add_routeros_item", {
+      menu,
+      confirm_menu: menu,
+      properties: { "copy-from": "*A", disabled: true },
+    });
+  command.mockResolvedValueOnce("0");
+  expect(await copy()).toContain("missing");
+  expect(command.mock.calls[0]?.[0]).toContain(".id=*A and !dynamic");
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0");
+  expect(await copy()).toContain("unconfirmed");
+  expect(command.mock.calls.at(-1)?.[0]).toContain(".id=*F and !dynamic and disabled=yes");
+});
+
+test("GMP filters search the entire interface list and edits respect older CHR versions", async () => {
+  await run("list_gmp_group_memberships", { interface_filter: "ether2", group_filter: "239" });
+  expect(command.mock.calls[0]?.[0]).toContain('[:find $interfaces "ether2"]');
+  command.mockClear();
+  version.minor = 17;
+  version.patch = 2;
+  expect(await run("update_gmp_entry", { id: "*A", confirm: true, comment: "join" })).toContain(
+    "7.17.2",
+  );
+  expect(await run("update_routing_settings", { check_gateway_ping_count: 2 })).toContain("7.17.2");
+  expect(command).not.toHaveBeenCalled();
+});
+
 test("Basic RouterBOOT edits preserve older RouterOS support and respect device mode from 7.17", async () => {
   const menu = "/system/routerboard/settings";
   const update = () =>
@@ -3884,15 +3965,22 @@ test.each([
   "%s checks a copy source with the same scope as the new row",
   async (tool, fields, filter) => {
     const args = { ...fields, confirm: true, copy_from: "*A" };
+    const iface =
+      tool === "add_gmp_entry"
+        ? '{"*1":"ether1"}'
+        : tool === "add_igmp_proxy_mfc"
+          ? "1"
+          : undefined;
+    const offset = iface ? 1 : 0;
+    if (iface) command.mockResolvedValueOnce(iface);
     command.mockResolvedValueOnce("0");
     expect(await run(tool, args)).toContain("missing");
-    expect(command).toHaveBeenCalledOnce();
-    expect(command.mock.calls[0]?.[0]).toContain(`count-only where .id=*A${filter}`);
-    command
-      .mockClear()
-      .mockResolvedValueOnce("1")
-      .mockResolvedValueOnce("*F")
-      .mockResolvedValueOnce("1");
+    expect(command).toHaveBeenCalledTimes(offset + 1);
+    expect(command.mock.calls[offset + 0]?.[0]).toContain(`count-only where .id=*A${filter}`);
+    command.mockClear();
+    if (iface) command.mockResolvedValueOnce(iface);
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+    if (iface) command.mockResolvedValueOnce("1");
     if (tool === "manage_ldp_mapping")
       command.mockResolvedValueOnce(
         fields.direction === "local"
@@ -3900,8 +3988,8 @@ test.each([
           : "found\nv=192.0.2.0/24\nv=102\nv=192.0.2.1",
       );
     expect(await run(tool, args)).toContain("presence verified");
-    expect(command.mock.calls[1]?.[0]).toContain("copy-from=*A");
-    expect(command.mock.calls[2]?.[0]).toContain(`count-only where .id=*F${filter}`);
+    expect(command.mock.calls[offset + 1]?.[0]).toContain("copy-from=*A");
+    expect(command.mock.calls[offset + 2]?.[0]).toContain(`count-only where .id=*F${filter}`);
     if ("action" in fields) {
       command.mockClear();
       for (const action of ["set", "remove"])
@@ -4043,6 +4131,7 @@ test("generic add validates selectors and verifies the inserted position in each
       if (menu === "/disk/btrfs/transfer")
         command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
       command.mockResolvedValueOnce("1");
+      if (menu === "/routing/igmp-proxy/mfc") command.mockResolvedValueOnce("1");
       if (lookup) command.mockResolvedValueOnce("0").mockResolvedValueOnce("*E");
       command
         .mockResolvedValueOnce("*F")
@@ -4066,6 +4155,8 @@ test("generic add validates selectors and verifies the inserted position in each
                       menu === "/interface/list" ||
                       menu === "/interface/list/member" ||
                       menu === "/ipv6/nd/proxy" ||
+                      menu === "/routing/gmp" ||
+                      menu === "/routing/igmp-proxy/mfc" ||
                       menu === "/routing/ospf/static-neighbor" ||
                       menu.startsWith("/routing/filter/community") ||
                       menu.startsWith("/interface/macsec") ||
@@ -11207,6 +11298,7 @@ test.each([
 ] as const)(
   "%s emits RouterOS properties with the documented spelling",
   async (name, input, expected) => {
+    if (name === "add_gmp_entry") command.mockResolvedValueOnce('{"*1":"ether1"}');
     if (name === "add_isis_interface_template" || name === "add_ospf_interface_template")
       command.mockResolvedValueOnce("1").mockResolvedValueOnce('{"*2":"ether1"}');
     await run(name, input);

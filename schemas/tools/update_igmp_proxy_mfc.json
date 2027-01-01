@@ -18,18 +18,19 @@
       "minLength": 1
     },
     "downstream_interfaces": {
-      "type": "string",
-      "minLength": 1
+      "description": "Comma-separated interface names. Empty text clears all destinations.",
+      "type": "string"
     },
     "disabled": {
       "type": "boolean"
     },
     "unset": {
-      "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+      "minItems": 1,
+      "maxItems": 1,
       "type": "array",
       "items": {
         "type": "string",
-        "pattern": "^[a-z][a-z0-9_-]*$"
+        "enum": ["downstream-interfaces", "downstream_interfaces"]
       }
     },
     "id": {

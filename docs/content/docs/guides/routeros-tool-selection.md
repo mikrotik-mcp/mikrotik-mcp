@@ -727,6 +727,12 @@ Use `list_routing_ids` and `list_routing_tables` to read stable row IDs. On CHR 
 
 In `reset_routeros_properties`, supply native keys such as `select-dynamic-id` and `src-address`. On CHR 7.25.3 and 7.26rc4 the rule property `vrf` is a boolean switch. CHR 7.17.2 and 6.49.18 lack that switch, `chain`, `realm` and the `mangle` action. On 6.49.18 the rule tools use `/ip route rule` with IPv4 hosts or aligned networks. Copies support `place_before`. Use individual updates there because `min_prefix` and the v7 reset operation are unavailable.
 
+### Check gateway health and route policy
+
+Use `update_routing_settings` for [routing settings](https://manual.mikrotik.com/docs/cli-reference/routing/settings/). For routes using `check-gateway=ping`, set `check_gateway_ping_interval` from 100 ms to 10 minutes and `check_gateway_ping_timeout` from 1 ms to 1 second. Both require whole milliseconds. The router tolerates `check_gateway_ping_count` missed replies (0–65535). With the default of 2, the third consecutive miss marks the gateway unreachable.
+
+Supply the complete comma-separated order in `policy_rules`. Before attaching `connected_in_chain` or `dynamic_in_chain`, verify that the filter accepts management routes and arrange independent access. An enabled rule alone cannot guarantee reachability. To detach a filter, use `unset` with its field name. On CHR 7.25.3 and 7.26rc4 an empty reset retained both chains. The tools write empty strings and check the stored values when detaching. On CHR 7.17.2 only `single_process` was available in this menu. Reboot separately to apply a process change.
+
 ### Choose system dashboard uplinks
 
 Read [`/system/dashboard/settings`](https://manual.mikrotik.com/docs/cli-reference/system/dashboard/settings/) with `read_routeros_settings`. An empty `values` object means there is no override. An explicit `{"uplink-interfaces":[]}` selects an empty list.
@@ -990,6 +996,12 @@ Both `min_rx` and `min_tx` accept whole microseconds from 0 to 4294967295. For e
 For [IGMP proxy interfaces](https://manual.mikrotik.com/docs/cli-reference/routing/igmp-proxy/interface/), use whole seconds from 1 to 3600 for all three query timers, including the global settings. Robustness ranges from 1 to 7. The TTL threshold ranges from 0 to 255. CHR 7.25.3 and 7.26rc4 stored 256 as zero. Use IPv4 networks in `alternative_subnets`, for example `192.0.2.0/24`. An empty string clears the list, including during a copy.
 
 Use `list_igmp_proxy_interfaces` with `view=configuration` to see saved overrides. On both tested CHR versions, `print detail` and `get` omitted timer and robustness overrides on disabled rows. The configuration view reads a terse export scoped to this menu. Use the default detail view for IDs and runtime information.
+
+### Configure multicast reception and forwarding
+
+Use `add_gmp_entry` for [local GMP reception](https://manual.mikrotik.com/docs/cli-reference/routing/gmp/). Supply comma-separated multicast `groups` and exact `interfaces`. The interface filter in `list_gmp_group_memberships` matches any listed interface. This view shows configured joins. To retain a source filter on reset, repeat `sources` and `exclude`. Omitting both can admit traffic from every source. CHR 7.17.2 lacks the comment field.
+
+Use `add_igmp_proxy_mfc` for [static IPv4 forwarding](https://manual.mikrotik.com/docs/cli-reference/routing/igmp-proxy/mfc/). Configure the upstream and downstream proxy interfaces first. A static entry overrides learned rules for its group. Stage changes with `disabled=true` and verify the source and destinations before enabling. On reset, supply `group`, `source`, `upstream-interface` and `disabled`. Omitted `downstream-interfaces` are cleared. To clear them in an update, pass `downstream_interfaces=""` or `unset=["downstream_interfaces"]`. On CHR 6.49.18 the multicast package provides MFC without reset support.
 
 ## Configure RPKI validators and inspect synchronization
 

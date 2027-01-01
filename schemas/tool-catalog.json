@@ -45462,11 +45462,57 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Sets global routing settings on RouterOS v7 using the relevant IP and routing menus — controls ECMP/multipath hash policy and VRF-as-interface behavior. `ipv4_multipath_hash_policy` and `ipv6_multipath_hash_policy` choose how equal-cost next-hops are selected: `l3` = src/dst IP only, `l3-inner` = inner packet header for tunnelled traffic, `l4` = include L4 src/dst ports. `ipv4_vrf_as_interface` exposes VRFs as interfaces to the rest of the config. For modifying individual IPv4 route entries use update_route; for policy-based routing rules use update_routing_rule. Verifies each requested value. Changes across menus are sequential and may partially apply.",
+      "description": "Sets global routing settings on RouterOS v7 using the relevant IP and routing menus — controls gateway checks, routing filter chains, policy order and multipath selection. Check that connected routes remain reachable. `ipv4_multipath_hash_policy` and `ipv6_multipath_hash_policy` choose how equal-cost next-hops are selected: `l3` = src/dst IP only, `l3-inner` = inner packet header for tunnelled traffic, `l4` = include L4 src/dst ports. `ipv4_vrf_as_interface` exposes VRFs as interfaces to the rest of the config. For modifying individual IPv4 route entries use update_route; for policy-based routing rules use update_routing_rule. Verifies each requested value. Changes across menus are sequential and may partially apply.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "single_process": {
+            "type": "boolean",
+            "description": "Combine routing processes. Reboot separately for this to take effect."
+          },
+          "connected_in_chain": {
+            "type": "string",
+            "pattern": "^[^,\\p{Cc}]*$",
+            "description": "Exact routing filter chain with an enabled rule. Empty text detaches it."
+          },
+          "dynamic_in_chain": {
+            "type": "string",
+            "pattern": "^[^,\\p{Cc}]*$",
+            "description": "Exact routing filter chain with an enabled rule. Empty text detaches it."
+          },
+          "check_gateway_ping_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 65535
+          },
+          "check_gateway_ping_interval": {
+            "type": "string",
+            "description": "Use a duration in whole milliseconds from 100 to 600000 ms."
+          },
+          "check_gateway_ping_timeout": {
+            "type": "string",
+            "description": "Use a duration in whole milliseconds from 1 to 1000 ms."
+          },
+          "policy_rules": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Complete ordered comma-separated decision chains. Omitting a chain removes it from the decision order."
+          },
+          "unset": {
+            "description": "Detach filter chains.",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "connected-in-chain",
+                "dynamic-in-chain",
+                "connected_in_chain",
+                "dynamic_in_chain"
+              ]
+            }
+          },
           "ipv4_multipath_hash_policy": {
             "type": "string",
             "enum": ["l3", "l3-inner", "l4"]
@@ -50597,7 +50643,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "List the live multicast forwarding cache (MFC) entries (`/routing igmp-proxy mfc print detail`). Shows each active IPv4 (source, group) pair and the downstream interfaces each is currently being forwarded to — runtime state populated by IGMP join messages, not user-configured entries. Read-only; entries cannot be created or removed via this tool. For interface configuration see `list_igmp_proxy_interfaces`; for global settings see `get_igmp_proxy_settings`.",
+      "description": "List static rules and learned IPv4 multicast forwarding entries with stable IDs. Use update_igmp_proxy_mfc or remove_igmp_proxy_mfc only for static entries. A static rule overrides dynamic entries for its group.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -50606,13 +50652,13 @@
     },
     {
       "name": "add_igmp_proxy_mfc",
-      "title": "Add igmp proxy mfc",
+      "title": "Add IGMP proxy MFC rule",
       "risk": "dangerous",
       "annotations": {
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Add one static multicast forwarding rule. Dynamic rows are excluded (/routing igmp-proxy mfc add). Confirm the target. Refresh before retrying an unverified write.",
+      "description": "Supply group, source and upstream_interface unless copying a static rule. Static rules supersede dynamic entries for their group (/routing igmp-proxy mfc add). Confirm the target. Refresh before retrying an unverified write.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -50637,8 +50683,8 @@
             "minLength": 1
           },
           "downstream_interfaces": {
-            "type": "string",
-            "minLength": 1
+            "description": "Comma-separated interface names. Empty text clears all destinations.",
+            "type": "string"
           },
           "disabled": {
             "type": "boolean"
@@ -50652,12 +50698,12 @@
             "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
           }
         },
-        "required": ["group", "source", "upstream_interface", "confirm", "reason"]
+        "required": ["confirm", "reason"]
       }
     },
     {
       "name": "update_igmp_proxy_mfc",
-      "title": "Update igmp proxy mfc",
+      "title": "Update IGMP proxy MFC rule",
       "risk": "dangerous",
       "annotations": {
         "destructiveHint": true,
@@ -50683,18 +50729,19 @@
             "minLength": 1
           },
           "downstream_interfaces": {
-            "type": "string",
-            "minLength": 1
+            "description": "Comma-separated interface names. Empty text clears all destinations.",
+            "type": "string"
           },
           "disabled": {
             "type": "boolean"
           },
           "unset": {
-            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "minItems": 1,
+            "maxItems": 1,
             "type": "array",
             "items": {
               "type": "string",
-              "pattern": "^[a-z][a-z0-9_-]*$"
+              "enum": ["downstream-interfaces", "downstream_interfaces"]
             }
           },
           "id": {
@@ -50716,7 +50763,7 @@
     },
     {
       "name": "remove_igmp_proxy_mfc",
-      "title": "Remove igmp proxy mfc",
+      "title": "Remove IGMP proxy MFC rule",
       "risk": "dangerous",
       "annotations": {
         "destructiveHint": true,
@@ -50807,13 +50854,13 @@
     },
     {
       "name": "add_gmp_entry",
-      "title": "Add gmp entry",
+      "title": "Add GMP entry",
       "risk": "dangerous",
       "annotations": {
         "destructiveHint": true,
         "openWorldHint": false
       },
-      "description": "Add a configured local multicast receiver. Use comma-separated groups, interfaces and optional source addresses (/routing gmp add). Confirm the target. Refresh before retrying an unverified write.",
+      "description": "Add a local multicast receiver. Supply groups and interfaces unless copying. Use comma-separated addresses and exact interface or interface list names (/routing gmp add). Confirm the target. Refresh before retrying an unverified write.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -50825,15 +50872,16 @@
           },
           "interfaces": {
             "type": "string",
-            "minLength": 1
+            "pattern": "^(?:\\s*[^,\\s][^,]*(?:,\\s*[^,\\s][^,]*)*)?$",
+            "description": "Comma-separated exact interface names, interface list names or stable IDs. An empty string selects no interfaces."
           },
           "groups": {
             "type": "string",
-            "minLength": 1
+            "description": "Comma-separated IPv4 or IPv6 multicast group addresses."
           },
           "sources": {
             "type": "string",
-            "minLength": 1
+            "description": "Comma-separated unicast source addresses. Empty text clears the source list."
           },
           "exclude": {
             "type": "boolean"
@@ -50853,12 +50901,12 @@
             "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
           }
         },
-        "required": ["interfaces", "groups", "confirm", "reason"]
+        "required": ["confirm", "reason"]
       }
     },
     {
       "name": "update_gmp_entry",
-      "title": "Update gmp entry",
+      "title": "Update GMP entry",
       "risk": "dangerous",
       "annotations": {
         "destructiveHint": true,
@@ -50871,15 +50919,16 @@
         "properties": {
           "interfaces": {
             "type": "string",
-            "minLength": 1
+            "pattern": "^(?:\\s*[^,\\s][^,]*(?:,\\s*[^,\\s][^,]*)*)?$",
+            "description": "Comma-separated exact interface names, interface list names or stable IDs. An empty string selects no interfaces."
           },
           "groups": {
             "type": "string",
-            "minLength": 1
+            "description": "Comma-separated IPv4 or IPv6 multicast group addresses."
           },
           "sources": {
             "type": "string",
-            "minLength": 1
+            "description": "Comma-separated unicast source addresses. Empty text clears the source list."
           },
           "exclude": {
             "type": "boolean"
@@ -50891,11 +50940,12 @@
             "type": "boolean"
           },
           "unset": {
-            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "minItems": 1,
+            "maxItems": 2,
             "type": "array",
             "items": {
               "type": "string",
-              "pattern": "^[a-z][a-z0-9_-]*$"
+              "enum": ["sources", "exclude"]
             }
           },
           "id": {
@@ -50917,7 +50967,7 @@
     },
     {
       "name": "remove_gmp_entry",
-      "title": "Remove gmp entry",
+      "title": "Remove GMP entry",
       "risk": "dangerous",
       "annotations": {
         "destructiveHint": true,

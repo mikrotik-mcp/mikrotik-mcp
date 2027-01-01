@@ -1,8 +1,9 @@
 import { prepareSelectorChange, replacementInterface } from "./_checked-write";
+import { multicastChecks, mfcMenu, mfcSource, mfcGroup } from "./_multicast";
 import { rowOperation } from "./_row-operation";
 /** IGMP Proxy — `/routing igmp-proxy` (settings, interface, mfc) — RouterOS v7. */
 import { igmpInterval, igmpRobustness, igmpSubnets, unsetProperties } from "../core/schema";
-import { isRouterOS725OrLater } from "../core/routeros-v6";
+import { printWithRowIds, isRouterOS725OrLater } from "../core/routeros-v6";
 import { z } from "zod";
 import { addVerifiedRow, addSelectors } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
@@ -11,7 +12,7 @@ import type { ToolModule } from "../core/registry";
 import { yesno, looksLikeError, isEmpty, commandUnsupported, Cmd, quoted } from "../core/routeros";
 
 const UNSUPPORTED =
-  "IGMP proxy is not available on this device (requires RouterOS v7 with the routing/multicast package).";
+  "IGMP proxy is not available on this device (check the multicast package on RouterOS 6).";
 
 const queryOptions = {
   last_member_query_interval: igmpInterval.optional(),
@@ -289,14 +290,13 @@ export const routingIgmpProxyTools: ToolModule = [
     title: "List IGMP Proxy Multicast Forwarding Cache",
     annotations: READ,
     description:
-      "List the live multicast forwarding cache (MFC) entries (`/routing igmp-proxy mfc print detail`). " +
-      "Shows each active IPv4 (source, group) pair and the downstream interfaces each is currently being " +
-      "forwarded to — runtime state populated by IGMP join messages, not user-configured entries. Read-only; " +
-      "entries cannot be created or removed via this tool. For interface configuration see " +
-      "`list_igmp_proxy_interfaces`; for global settings see `get_igmp_proxy_settings`.",
+      "List static rules and learned IPv4 multicast forwarding entries with stable IDs. Use update_igmp_proxy_mfc or remove_igmp_proxy_mfc only for static entries. A static rule overrides dynamic entries for its group.",
     async handler(_a, ctx) {
       ctx.info("Listing IGMP proxy MFC");
-      const result = await executeMikrotikCommand("/routing igmp-proxy mfc print detail", ctx);
+      const result = await executeMikrotikCommand(
+        await printWithRowIds("/routing igmp-proxy mfc print detail show-ids", ctx),
+        ctx,
+      );
       if (commandUnsupported(result)) return UNSUPPORTED;
       return isEmpty(result)
         ? "IGMP proxy forwarding cache is empty."
@@ -305,38 +305,50 @@ export const routingIgmpProxyTools: ToolModule = [
   }),
   rowOperation({
     name: "add_igmp_proxy_mfc",
-    title: "Add igmp proxy mfc",
+    title: "Add IGMP proxy MFC rule",
     path: "/routing igmp-proxy mfc",
     operation: "add",
-    description: "Add one static multicast forwarding rule. Dynamic rows are excluded",
+    description:
+      "Supply group, source and upstream_interface unless copying a static rule. Static rules supersede dynamic entries for their group",
+    ...multicastChecks(mfcMenu),
     fields: {
       copy_from: addSelectors.copy_from,
-      group: z.ipv4(),
-      source: z.ipv4(),
-      upstream_interface: z.string().trim().min(1),
-      downstream_interfaces: z.string().trim().min(1).optional(),
+      group: mfcGroup.optional(),
+      source: mfcSource.optional(),
+      upstream_interface: z.string().trim().min(1).optional(),
+      downstream_interfaces: z
+        .string()
+        .trim()
+        .optional()
+        .describe("Comma-separated interface names. Empty text clears all destinations."),
       disabled: z.boolean().optional(),
     },
     staticOnly: true,
   }),
   rowOperation({
     name: "update_igmp_proxy_mfc",
-    title: "Update igmp proxy mfc",
+    title: "Update IGMP proxy MFC rule",
     path: "/routing igmp-proxy mfc",
     operation: "set",
+    managedUnset: ["downstream-interfaces"],
     description: "Update one static multicast forwarding rule. Dynamic rows are excluded",
+    ...multicastChecks(mfcMenu),
     fields: {
-      group: z.ipv4().optional(),
-      source: z.ipv4().optional(),
+      group: mfcGroup.optional(),
+      source: mfcSource.optional(),
       upstream_interface: z.string().trim().min(1).optional(),
-      downstream_interfaces: z.string().trim().min(1).optional(),
+      downstream_interfaces: z
+        .string()
+        .trim()
+        .optional()
+        .describe("Comma-separated interface names. Empty text clears all destinations."),
       disabled: z.boolean().optional(),
     },
     staticOnly: true,
   }),
   rowOperation({
     name: "remove_igmp_proxy_mfc",
-    title: "Remove igmp proxy mfc",
+    title: "Remove IGMP proxy MFC rule",
     path: "/routing igmp-proxy mfc",
     operation: "remove",
     description: "Remove one static multicast forwarding rule. Dynamic rows are excluded",

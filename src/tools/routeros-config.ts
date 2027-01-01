@@ -19,6 +19,12 @@ import {
   dhcpAssignmentCondition,
 } from "./_dhcp-options";
 import { listField, listResets, detectionMatches } from "./_interface-list";
+import { multicastError, verifyMulticast, gmpMenu, mfcMenu, multicastResets } from "./_multicast";
+import {
+  prepareRoutingSettings,
+  verifyRoutingSettings,
+  routingResetWarning,
+} from "./routing-settings";
 import { checkNdProperties, ndResets, ndFields, verifyNdRow, verifyNdSettings } from "./ipv6-nd";
 import { inactivitySettings, resetGroupPolicy } from "./users";
 import { inactiveManagerPath, guardManagerDatabase, managerDirectory } from "./user-manager";
@@ -1112,6 +1118,8 @@ const policyRows = new Set([
 ]);
 const vteps = "/interface/vxlan/vteps";
 const verifiedIpRows = new Set([
+  gmpMenu,
+  mfcMenu,
   ...filterLists,
   "/interface/list",
   "/interface/list/member",
@@ -3418,6 +3426,8 @@ async function verifyRowSettings(
   changes: NonNullable<z.infer<typeof properties>>,
   unset: string[] = [],
 ) {
+  if (path === "/routing gmp" || path === "/routing igmp-proxy mfc")
+    return verifyMulticast(ctx, path, id, changes, unset);
   if (path.startsWith("/routing filter ")) return verifyFilterList(ctx, path, id, changes, unset);
   if (path === flowPath) return verifyFlowTarget(ctx, id, changes);
   if (path === "/ipv6 nd" || path === "/ipv6 nd prefix" || path === "/ipv6 nd proxy")
@@ -4378,7 +4388,6 @@ const fieldChecks: Readonly<Record<string, z.ZodType>> = {
     .partial(),
   "/iot/lora/channels": z.object({ "freq-off": integer(-400000, 400000) }).partial(),
   "/ip/packing": z.object({ "aggregated-size": integer(20, 16384) }).partial(),
-  "/routing/settings": z.object({ "check-gateway-ping-count": integer(0, 65535) }).partial(),
   "/system/leds": z.object({ "modem-signal-threshold": integer(-113, -51) }).partial(),
   "/user/settings": z
     .object({
@@ -4623,6 +4632,11 @@ async function applyFields(
   row?: string,
   reset = false,
 ) {
+  if (menu === "/routing/settings") return prepareRoutingSettings(ctx, cmd, changes, unset, reset);
+  if (menu === gmpMenu || menu === mfcMenu) {
+    const error = await multicastError(ctx, menu, changes, reset ? "reset" : row ? "set" : "add");
+    if (error) return `Error: ${error}`;
+  }
   const queuePath = cli(menu);
   const { values, switches, unset: clearable } = fieldsOf(spec);
   if (menu === "/routing/rip/instance") {
@@ -6919,6 +6933,7 @@ export const routerConfigTools: ToolModule = [
       const definition = dhcpDefinitionReset(menu);
       const poolReset = menu === "/ipv6/pool" ? await ipv6PoolReset(ctx.device) : undefined;
       const ndReset = ndResets[menu];
+      const multicastReset = multicastResets[menu];
       const listReset = listResets[menu];
       const queue = queueResets[menu];
       const dnsReset = dnsResets[menu];
@@ -7064,6 +7079,8 @@ export const routerConfigTools: ToolModule = [
       const warning =
         definition?.warning ??
         poolReset?.warning ??
+        multicastReset?.warning ??
+        (menu === "/routing/settings" ? routingResetWarning : undefined) ??
         policyWarnings[menu] ??
         ospfResetWarnings[menu] ??
         (menu === "/routing/rip/instance" ? ripResetWarning : undefined) ??
@@ -7177,6 +7194,7 @@ export const routerConfigTools: ToolModule = [
           required:
             definition?.required ??
             poolReset?.required ??
+            multicastReset?.required ??
             ndReset?.required ??
             listReset?.required ??
             dnsReset?.required ??
@@ -7197,6 +7215,18 @@ export const routerConfigTools: ToolModule = [
         listReset?.required.some((key) => properties[key] === undefined || properties[key] === "")
       )
         return `Error: ${listReset.warning}`;
+      if (multicastReset) {
+        if (await isRouterOS6(ctx)) return "Error: RouterOS 6 has no reset on this multicast menu.";
+        if (
+          multicastReset.required.some((k) => properties[k] === undefined || properties[k] === "")
+        )
+          return `Error: ${multicastReset.warning}`;
+      }
+      if (menu === "/routing/settings" && !Object.keys(properties).length) {
+        const version = await routerOSVersion(ctx.device);
+        if (version?.major === 6 || isRouterOS7172(version))
+          return "Error: Reset unavailable for routing settings on this version.";
+      }
       if (ndReset) {
         const version = await routerOSVersion(ctx.device);
         if (
@@ -8365,6 +8395,17 @@ export const routerConfigTools: ToolModule = [
               ...properties,
             })) ?? "Interface list reset verified."
           );
+        if (after && menu === "/routing/settings") return verifyRoutingSettings(ctx, properties);
+        if (after && id && multicastReset)
+          return (
+            (await verifyMulticast(
+              ctx,
+              path,
+              id,
+              properties,
+              menu === gmpMenu ? ["sources", "exclude"] : ["downstream-interfaces"],
+            )) ?? "Multicast reset verified. Review forwarding before enabling."
+          );
         if (after && !id && ndReset)
           return (await verifyNdSettings(ctx, menu, properties, true))
             ? "ND settings reset verified. Review the effective advertisements."
@@ -8762,6 +8803,8 @@ export const routerConfigTools: ToolModule = [
         verifySnmp || cmr
           ? await executeMikrotikCommand(actual, ctx).catch(() => "failed")
           : await executeMikrotikCommand(actual, ctx);
+      if (menu === "/routing/settings" && !looksLikeError(result))
+        return verifyRoutingSettings(ctx, changes);
       if (cmr && result.trim())
         return "Error: CMR settings unconfirmed. Verify state before retrying. Changing local-id requires a disabled role.";
       if (verifySnmp && result.trim())
@@ -9422,6 +9465,7 @@ export const routerConfigTools: ToolModule = [
           id,
           ctx,
           mappingMenus.has(menu) ||
+            menu === mfcMenu ||
             menu === "/interface/bridge/port" ||
             menu === "/interface/mesh/port" ||
             menu === kidDevice ||
@@ -10951,6 +10995,7 @@ export const routerConfigTools: ToolModule = [
       const dhcp = a.operation === "reset" ? dhcpPath(a.menu) : undefined;
       const definition = a.operation === "reset" ? dhcpDefinitionReset(a.menu) : undefined;
       const ndReset = a.operation === "reset" ? ndResets[a.menu] : undefined;
+      const multicastReset = a.operation === "reset" ? multicastResets[a.menu] : undefined;
       const listReset = a.operation === "reset" ? listResets[a.menu] : undefined;
       const queue = a.operation === "reset" ? queueResets[a.menu] : undefined;
       const dnsReset = a.operation === "reset" ? dnsResets[a.menu] : undefined;
@@ -11459,6 +11504,7 @@ export const routerConfigTools: ToolModule = [
                   required:
                     definition?.required ??
                     poolReset?.required ??
+                    multicastReset?.required ??
                     ndReset?.required ??
                     listReset?.required ??
                     dnsReset?.required ??
@@ -11467,6 +11513,8 @@ export const routerConfigTools: ToolModule = [
                   warning:
                     definition?.warning ??
                     poolReset?.warning ??
+                    multicastReset?.warning ??
+                    (a.menu === "/routing/settings" ? routingResetWarning : undefined) ??
                     policyWarnings[a.menu] ??
                     ospfResetWarnings[a.menu] ??
                     (a.menu === "/routing/rip/instance" ? ripResetWarning : undefined) ??

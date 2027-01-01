@@ -241,6 +241,13 @@ const cases = moduleCatalog.flatMap((module) => {
     if (tool.name === "add_ipv6_address_list_entry") args.address = "2001:db8::1";
     if (tool.name === "add_ipv6_route")
       Object.assign(args, { dst_address: "2001:db8:2::/64", gateway: "2001:db8:1::1" });
+    if (tool.name === "add_igmp_proxy_mfc")
+      Object.assign(args, {
+        group: "239.1.1.1",
+        source: "192.0.2.1",
+        upstream_interface: "ether1",
+        disabled: true,
+      });
     if (tool.name === "update_igmp_proxy_mfc") args.disabled = true;
     if (tool.name === "add_bfd_configuration") args.interfaces = "ether1";
     if (tool.name === "add_pimsm_interface_template") args.instance = "lab";
@@ -489,6 +496,15 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
     if (tool.name === "create_filter_rule" || tool.name === "update_filter_rule")
       delete args.hw_offload; // The default accept fixture is not a FastTrack rule.
     if (tool.name === "enable_disk_self_encryption") Object.assign(args, opalActivation);
+    if (tool.name === "add_igmp_proxy_mfc" || tool.name === "update_igmp_proxy_mfc") {
+      Object.assign(args, {
+        group: "239.1.1.1",
+        source: "192.0.2.1",
+        upstream_interface: "ether1",
+        disabled: true,
+      });
+      delete args.downstream_interfaces;
+    }
     if (tool.name === "set_disk") delete args.new_slot; // Slot changes are submitted separately.
     if (tool.name === "add_disk")
       Object.assign(args, {

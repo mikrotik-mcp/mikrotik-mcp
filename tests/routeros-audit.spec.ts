@@ -316,7 +316,7 @@ test("update_pimsm_rp refuses unconfirmed writes", async () => {
 });
 
 test("add_gmp_entry builds the requested command", async () => {
-  command.mockResolvedValueOnce("*F");
+  command.mockResolvedValueOnce('{"*1":"bridge"}').mockResolvedValueOnce("*F");
   await run("add_gmp_entry", { confirm: true, interfaces: "bridge", groups: "239.1.1.1" });
   expect(issued()).toContain("groups=239.1.1.1");
 });
@@ -333,6 +333,7 @@ test("add_gmp_entry refuses unconfirmed writes", async () => {
 });
 
 test("update_gmp_entry builds the requested command", async () => {
+  command.mockResolvedValueOnce('{"*1":"bridge"}');
   await run("update_gmp_entry", {
     confirm: true,
     id: "*A",
@@ -1325,7 +1326,7 @@ test("add_ospf_instance builds the requested command", async () => {
 });
 
 test("add_igmp_proxy_mfc builds the requested command", async () => {
-  command.mockResolvedValueOnce("*F");
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F");
   await run("add_igmp_proxy_mfc", {
     confirm: true,
     group: "239.1.1.1",

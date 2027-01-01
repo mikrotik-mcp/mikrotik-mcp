@@ -58,6 +58,8 @@ const vtepMenu = "/interface/vxlan/vteps";
 const vtepParent =
   ":local ids [/interface vxlan find where name=vx57]; :if ([:len $ids]=1) do={ :put [/interface vxlan get [:pick $ids 0] vteps-ip-version] }";
 const checkedIpRows = [
+  "/routing/gmp",
+  "/routing/igmp-proxy/mfc",
   "/interface/list",
   "/interface/list/member",
   "/ipv6/nd/prefix",
@@ -107,6 +109,16 @@ const dashboardMenu = "/system/dashboard/settings";
 const wifiHistoryMenu = "/interface/wifi/dashboard/settings";
 function sample(menu: string, spec: FieldList) {
   if (spec === rowAddFields[menu]) {
+    if (menu === "/routing/gmp")
+      return {
+        properties: { groups: "239.1.1.1", interfaces: "ether1" },
+        expected: "groups=239.1.1.1 interfaces=ether1",
+      };
+    if (menu === "/routing/igmp-proxy/mfc")
+      return {
+        properties: { group: "239.1.1.1", source: "192.0.2.1", "upstream-interface": "ether1" },
+        expected: "group=239.1.1.1 source=192.0.2.1 upstream-interface=ether1",
+      };
     if (menu === "/mpls/traffic-eng/interface")
       return { properties: { interface: "ether2" }, expected: "interface=*2" };
     if (menu === "/mpls/traffic-eng/path")
@@ -360,6 +372,7 @@ test("each singleton previews its exact field set and emits only the confirmed p
     if (menu === "/app/settings") command.mockResolvedValueOnce("4:none,5:false,");
     if (menu === "/ip/ipsec/settings") command.mockResolvedValueOnce("accounting: no");
     if (
+      menu === "/routing/settings" ||
       menu === "/iot/wiliot" ||
       menu === "/ipv6/nd/settings" ||
       menu === "/ipv6/nd/prefix/default"
@@ -496,6 +509,7 @@ test("every supported table edit binds exactly one present row and one selected 
             menu === "/ip/hotspot/walled-garden" ||
             menu === "/ip/media" ||
             menu === "/ip/smb/shares" ||
+            menu === "/routing/igmp-proxy/mfc" ||
             menu === "/ip/reverse-proxy"
           ? `${check} and !dynamic`
           : menu === "/cmr/device"
@@ -518,7 +532,7 @@ test("every supported table edit binds exactly one present row and one selected 
               ? expect.stringMatching(
                   /^:local ids \[\/interface bridge port find where \.id=\*A and !dynamic\].*"auto-isolate"/,
                 )
-              : menu === "/ip/socksify"
+              : menu === "/routing/igmp-proxy/mfc" || menu === "/ip/socksify"
                 ? `${check} and !dynamic and ${expected}`
                 : staged ||
                     [
@@ -1235,6 +1249,8 @@ test("all creation menus discover their own fields and check the returned stable
     if (menu === "/mpls/traffic-eng/interface") command.mockResolvedValueOnce("*2");
     if (menu === "/interface/mesh/port")
       command.mockResolvedValueOnce("*2").mockResolvedValueOnce("*5");
+    if (menu === "/routing/gmp") command.mockResolvedValueOnce('{"*1":"ether1"}');
+    if (menu === "/routing/igmp-proxy/mfc") command.mockResolvedValueOnce("1");
     command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
     if (
       menu === provider ||
@@ -1261,6 +1277,11 @@ test("all creation menus discover their own fields and check the returned stable
     );
     const path = `/${menu.slice(1).replaceAll("/", " ")}`;
     expect(command.mock.calls.map(([text]) => text)).toEqual([
+      ...(menu === "/routing/gmp"
+        ? [expect.stringContaining(":local wanted")]
+        : menu === "/routing/igmp-proxy/mfc"
+          ? ["/interface print count-only where name=ether1"]
+          : []),
       ...(menu === "/ip/dhcp-server/matcher"
         ? ["/ip dhcp-server print count-only where name=all"]
         : []),
@@ -1316,7 +1337,11 @@ test("all creation menus discover their own fields and check the returned stable
       ipsecRows.includes(menu) ||
       menu.startsWith("/openflow")
         ? [
-            `${path} print count-only where .id=*F and ${menu === "/ipv6/nd/proxy" ? "!disabled" : expected.replaceAll(" ", " and ")}`,
+            menu === "/routing/gmp"
+              ? expect.stringContaining(':tostr $"groups"')
+              : menu === "/routing/igmp-proxy/mfc"
+                ? expect.stringContaining("and !dynamic and group=239.1.1.1")
+                : `${path} print count-only where .id=*F and ${menu === "/ipv6/nd/proxy" ? "!disabled" : expected.replaceAll(" ", " and ")}`,
           ]
         : []),
       ...(menu.startsWith("/interface/macsec")
@@ -2188,11 +2213,14 @@ test("only documented writable properties can be cleared, including dotted and n
         .mockResolvedValueOnce('{"checked":true}');
     await run(tool, { menu, ...confirm, unset: ordinary });
     const base = `/${menu.slice(1).replaceAll("/", " ")} set${row ? " numbers=*A" : ""}`;
-    const expected = menu.startsWith("/routing/filter/community")
-      ? `${base} communities=""`
-      : menu === "/routing/isis/interface-template"
-        ? `${base} interfaces="" !${unset.slice(1).join(" !")}`
-        : `${base} !${ordinary.join(" !")}`;
+    const expected =
+      menu === "/routing/settings"
+        ? `${base} connected-in-chain="" dynamic-in-chain=""`
+        : menu.startsWith("/routing/filter/community")
+          ? `${base} communities=""`
+          : menu === "/routing/isis/interface-template"
+            ? `${base} interfaces="" !${unset.slice(1).join(" !")}`
+            : `${base} !${ordinary.join(" !")}`;
     if (menu === "/cmr" || menu === "/cmr/client")
       expect(command.mock.calls[0]?.[0]).toContain(`get enabled]="no") do={ ${expected} }`);
     else expect(command.mock.calls[profile ? 2 : row ? 1 : 0]?.[0]).toBe(expected);

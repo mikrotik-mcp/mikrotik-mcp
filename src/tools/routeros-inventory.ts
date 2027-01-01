@@ -136,6 +136,7 @@ const unavailable7172: Partial<Record<Menu, readonly string[]>> = {
     "rem-csum",
     "ttl",
   ],
+  "/routing/gmp": ["comment"],
   "/routing/rule": ["chain", "realm", "vrf"],
   "/routing/ospf/neighbor": ["interface"],
   "/routing/ospf/interface": ["disabled", "interface", "auth", "auth-id", "passive"],

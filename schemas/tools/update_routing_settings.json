@@ -3,6 +3,47 @@
   "title": "update_routing_settings",
   "type": "object",
   "properties": {
+    "single_process": {
+      "type": "boolean",
+      "description": "Combine routing processes. Reboot separately for this to take effect."
+    },
+    "connected_in_chain": {
+      "type": "string",
+      "pattern": "^[^,\\p{Cc}]*$",
+      "description": "Exact routing filter chain with an enabled rule. Empty text detaches it."
+    },
+    "dynamic_in_chain": {
+      "type": "string",
+      "pattern": "^[^,\\p{Cc}]*$",
+      "description": "Exact routing filter chain with an enabled rule. Empty text detaches it."
+    },
+    "check_gateway_ping_count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65535
+    },
+    "check_gateway_ping_interval": {
+      "type": "string",
+      "description": "Use a duration in whole milliseconds from 100 to 600000 ms."
+    },
+    "check_gateway_ping_timeout": {
+      "type": "string",
+      "description": "Use a duration in whole milliseconds from 1 to 1000 ms."
+    },
+    "policy_rules": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Complete ordered comma-separated decision chains. Omitting a chain removes it from the decision order."
+    },
+    "unset": {
+      "description": "Detach filter chains.",
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["connected-in-chain", "dynamic-in-chain", "connected_in_chain", "dynamic_in_chain"]
+      }
+    },
     "ipv4_multipath_hash_policy": {
       "type": "string",
       "enum": ["l3", "l3-inner", "l4"]

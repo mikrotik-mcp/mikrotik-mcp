@@ -13,9 +13,9 @@ description: "IGMP proxy settings, interfaces and forwarding cache (`/routing ig
 - [Remove IGMP Proxy Interface](#remove_igmp_proxy_interface)
 - [Enable or Disable IGMP Proxy Interface](#set_igmp_proxy_interface_enabled)
 - [List IGMP Proxy Multicast Forwarding Cache](#list_igmp_proxy_mfc)
-- [Add igmp proxy mfc](#add_igmp_proxy_mfc)
-- [Update igmp proxy mfc](#update_igmp_proxy_mfc)
-- [Remove igmp proxy mfc](#remove_igmp_proxy_mfc)
+- [Add IGMP proxy MFC rule](#add_igmp_proxy_mfc)
+- [Update IGMP proxy MFC rule](#update_igmp_proxy_mfc)
+- [Remove IGMP proxy MFC rule](#remove_igmp_proxy_mfc)
 
 ## get_igmp_proxy_settings
 
@@ -115,48 +115,48 @@ Enable or disable a single IGMP proxy interface by name (`/routing igmp-proxy in
 
 **List IGMP Proxy Multicast Forwarding Cache** · Risk: **read**
 
-List the live multicast forwarding cache (MFC) entries (`/routing igmp-proxy mfc print detail`). Shows each active IPv4 (source, group) pair and the downstream interfaces each is currently being forwarded to — runtime state populated by IGMP join messages, not user-configured entries. Read-only; entries cannot be created or removed via this tool. For interface configuration see `list_igmp_proxy_interfaces`; for global settings see `get_igmp_proxy_settings`.
+List static rules and learned IPv4 multicast forwarding entries with stable IDs. Use update_igmp_proxy_mfc or remove_igmp_proxy_mfc only for static entries. A static rule overrides dynamic entries for its group.
 
 No tool-specific parameters.
 
 ## add_igmp_proxy_mfc
 
-**Add igmp proxy mfc** · Risk: **dangerous**
+**Add IGMP proxy MFC rule** · Risk: **dangerous**
 
-Add one static multicast forwarding rule. Dynamic rows are excluded (/routing igmp-proxy mfc add). Confirm the target. Refresh before retrying an unverified write.
+Supply group, source and upstream_interface unless copying a static rule. Static rules supersede dynamic entries for their group (/routing igmp-proxy mfc add). Confirm the target. Refresh before retrying an unverified write.
 
 | Parameter               | Required | Definition                                                                                                                                                                        |
 | ----------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `copy_from`             | No       | Copy a row by its stable .id. Omitted values, including disabled, are inherited. Check the source before applying. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`              |
-| `group`                 | Yes      | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`      |
-| `source`                | Yes      | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`      |
-| `upstream_interface`    | Yes      | `{"type":"string","minLength":1}`                                                                                                                                                 |
-| `downstream_interfaces` | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `group`                 | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`      |
+| `source`                | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`      |
+| `upstream_interface`    | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `downstream_interfaces` | No       | Comma-separated interface names. Empty text clears all destinations. `{"type":"string"}`                                                                                          |
 | `disabled`              | No       | `{"type":"boolean"}`                                                                                                                                                              |
 | `confirm`               | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                               |
 | `reason`                | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## update_igmp_proxy_mfc
 
-**Update igmp proxy mfc** · Risk: **dangerous**
+**Update IGMP proxy MFC rule** · Risk: **dangerous**
 
 Update one static multicast forwarding rule. Dynamic rows are excluded (/routing igmp-proxy mfc set). Confirm the target. Refresh before retrying an unverified write.
 
-| Parameter               | Required | Definition                                                                                                                                                                                                                                                   |
-| ----------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `group`                 | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`                                                                                 |
-| `source`                | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`                                                                                 |
-| `upstream_interface`    | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
-| `downstream_interfaces` | No       | `{"type":"string","minLength":1}`                                                                                                                                                                                                                            |
-| `disabled`              | No       | `{"type":"boolean"}`                                                                                                                                                                                                                                         |
-| `unset`                 | No       | Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value. `{"type":"array","items":{"type":"string","pattern":"^[a-z][a-z0-9_-]*$"}}` |
-| `id`                    | Yes      | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                                                                                            |
-| `confirm`               | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                                                                                                          |
-| `reason`                | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                                                                            |
+| Parameter               | Required | Definition                                                                                                                                                                        |
+| ----------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `group`                 | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`      |
+| `source`                | No       | `{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"}`      |
+| `upstream_interface`    | No       | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `downstream_interfaces` | No       | Comma-separated interface names. Empty text clears all destinations. `{"type":"string"}`                                                                                          |
+| `disabled`              | No       | `{"type":"boolean"}`                                                                                                                                                              |
+| `unset`                 | No       | `{"minItems":1,"maxItems":1,"type":"array","items":{"type":"string","enum":["downstream-interfaces","downstream_interfaces"]}}`                                                   |
+| `id`                    | Yes      | Stable .id from a fresh listing `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}`                                                                                                 |
+| `confirm`               | Yes      | Set true after reviewing the target and impact `{"type":"boolean"}`                                                                                                               |
+| `reason`                | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## remove_igmp_proxy_mfc
 
-**Remove igmp proxy mfc** · Risk: **dangerous**
+**Remove IGMP proxy MFC rule** · Risk: **dangerous**
 
 Remove one static multicast forwarding rule. Dynamic rows are excluded (/routing igmp-proxy mfc remove). Confirm the target. Refresh before retrying an unverified write.
 
