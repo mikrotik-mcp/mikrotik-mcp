@@ -1405,6 +1405,7 @@ test("add_logging_action builds the requested command", async () => {
 });
 
 test("create_bonding_interface builds the requested command", async () => {
+  command.mockResolvedValueOnce("*1").mockResolvedValueOnce("*2").mockResolvedValue("*A");
   await run("create_bonding_interface", {
     name: "bond",
     slaves: "ether1,ether2",
@@ -1416,6 +1417,7 @@ test("create_bonding_interface builds the requested command", async () => {
 });
 
 test("update_bonding_interface builds the requested command", async () => {
+  command.mockResolvedValueOnce("*1").mockResolvedValueOnce("*2").mockResolvedValue("*A");
   await run("update_bonding_interface", {
     name: "bond",
     slaves: "ether1,ether2",
@@ -2576,6 +2578,7 @@ test("LACP user key uses the upper ten bits and requires 802.3ad", async () => {
   expect(() => parse("create_bonding_interface", { ...base, lacp_user_key: 1024 })).toThrow();
   await run("create_bonding_interface", { ...base, mode: "active-backup", lacp_user_key: 0 });
   expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("*1").mockResolvedValueOnce("*2");
   await run("create_bonding_interface", { ...base, lacp_user_key: 0 });
   expect(issued()).toContain("lacp-user-key=0");
 });

@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { Cmd, quoted } from "../core/routeros";
+import { Cmd, looksLikeError, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolContext } from "../core/context";
 import { missingLinkFields, routerOSVersion } from "../core/routeros-v6";
 import type { LinkMenu } from "../core/routeros-v6";
-import { rowId } from "./_row-operation";
+import { resolveSingleRowId, rowId } from "./_row-operation";
 
 /** Resolve each exact interface or list to its ID for writes and its name for verification. */
 export async function resolveInterfaceRefs(ctx: ToolContext, value: string) {
@@ -90,12 +90,15 @@ export async function verifyRoutingTemplate(
   return `Error: Routing template ${id} added but membership is unconfirmed. Inspect before retrying.`;
 }
 
+export type BondMembers = Partial<Record<"slaves" | "primary", { ids: string; names: string }>>;
+
 /** CHR accepts unique prefixes for both bridge and bond members, even when quoted. */
 export async function linkMemberError(
   ctx: ToolContext,
   menu: LinkMenu,
   values: Record<string, unknown>,
   unset: string[] = [],
+  members: BondMembers = {},
 ) {
   const version = await routerOSVersion(ctx.device);
   if (
@@ -145,9 +148,36 @@ export async function linkMemberError(
       (key === "interface" && menu === "/interface/bridge/port") ||
       (vlanMembers &&
         (!version || version.major > 7 || (version.major === 7 && version.minor >= 17)));
+    const ids: string[] = [],
+      resolved: string[] = [];
     for (const name of names) {
       if (typeof name !== "string" || !name.trim())
         return `Error: Supply the complete interface name for ${key}.`;
+      if (key === "slaves" || key === "primary") {
+        const byId = rowId.safeParse(name).success;
+        const id = await resolveSingleRowId(
+          "/interface",
+          "name",
+          byId ? undefined : name,
+          byId ? name : undefined,
+          ctx,
+        );
+        if (!id) return `Error: Supply an exact existing name or ID for ${key}.`;
+        const actual = byId
+          ? (
+              await executeMikrotikCommand(
+                new Cmd(":put [/interface get").set("number", id).raw("value-name=name]").build(),
+                ctx,
+              )
+            ).trim()
+          : name;
+        if (!actual || /[,;\r\n]/.test(actual) || looksLikeError(actual))
+          return "Error: Cannot verify the bond member name.";
+        if (ids.includes(id)) return "Error: Supply each member of slaves only once.";
+        ids.push(id);
+        resolved.push(actual);
+        continue;
+      }
       const selector = rowId.safeParse(name).success ? `.id=${name}` : `name=${quoted(name)}`;
       const cmd = allowList
         ? new Cmd(
@@ -163,5 +193,17 @@ export async function linkMemberError(
       const count = await executeMikrotikCommand(cmd.build(), ctx).catch(() => "");
       if (count.trim() !== "1") return `Error: Supply an exact existing name or ID for ${key}.`;
     }
+    if (key === "slaves" || key === "primary")
+      members[key] = { ids: ids.join(","), names: resolved.join(",") };
+  }
+  if (members.primary) {
+    if (members.slaves && !members.slaves.ids.split(",").includes(members.primary.ids))
+      return "Error: The primary interface must be one of the bond slaves.";
+    if (
+      values.mode !== undefined &&
+      (typeof values.mode !== "string" ||
+        !["active-backup", "balance-tlb", "balance-alb"].includes(values.mode))
+    )
+      return "Error: A primary member requires active-backup, balance-tlb or balance-alb.";
   }
 }

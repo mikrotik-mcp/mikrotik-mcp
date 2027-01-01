@@ -1,8 +1,11 @@
 /** Link Aggregation / Bonding — `/interface bonding`. */
 import { monitorHelp, monitorOptions, readMonitor, hasMonitorOptions } from "./_monitor";
+import { resetFields } from "../core/routeros-config-fields";
+import { readRowValues, referenceCondition, resolveSingleRowId } from "./_row-operation";
+import type { BondMembers } from "./_interface-refs";
 import { linkMemberError } from "./_interface-refs";
 import { inheritedInterfaceValue } from "./_checked-write";
-import { routerOSVersion } from "../core/routeros-v6";
+import { missingLinkFields, routerOSVersion } from "../core/routeros-v6";
 import { routerOSDurationNanos } from "../core/routeros-time";
 import type { ToolContext } from "../core/context";
 import { Arp, interfaceTimers } from "./_interface-options";
@@ -138,6 +141,93 @@ export async function bondError(
   }
 }
 
+const path = "/interface bonding";
+const spec = resetFields["/interface/bonding"]!;
+const keys = [spec.values, spec.switches].join(" ").split(" ");
+
+function bondValueMatches(key: string, expected: string, saved: string) {
+  if (expected === saved) return true;
+  if (key === "slaves" || key === "arp-ip-targets") return expected.replaceAll(",", ";") === saved;
+  if (key === "esi" || key === "forced-mac-address" || key === "lacp-system-id")
+    return expected.toUpperCase() === saved.toUpperCase();
+  // Zero clears the optional IDs. An omitted ID reads back as empty.
+  if (key === "mlag-id" || key === "lacp-user-key") return expected === "0" && saved === "";
+  if (!Object.hasOwn(bondTimers, key)) return false;
+  const nanos = routerOSDurationNanos(expected);
+  if (key === "arp-timeout" && nanos === 0n) return saved === "auto";
+  return nanos !== null && nanos === routerOSDurationNanos(saved);
+}
+
+/** Check the requested configuration on the same bond, including member order. */
+export async function verifyBond(
+  ctx: ToolContext,
+  id: string,
+  fields: Record<string, string | number | boolean>,
+) {
+  const find = new Cmd(`${path} find where`).set(".id", id);
+  if (fields.name !== undefined) find.raw("and").set("name", String(fields.name));
+  if (fields.comment !== undefined)
+    find.raw("and").raw(referenceCondition("comment", String(fields.comment)));
+  const selected = keys.filter((k) => k !== "name" && k !== "comment" && fields[k] !== undefined);
+  const values = await readRowValues(ctx, path, find, selected);
+  const failed = selected.filter(
+    (k, i) => !values || !bondValueMatches(k, String(fields[k]), values[i]!),
+  );
+  if (!values || failed.length)
+    return `Error: Bond settings unconfirmed${failed.length ? ` (${failed.join(", ")})` : ""}. Inspect the interface before retrying.`;
+}
+
+/** Write pinned IDs but compare the names RouterOS returns through get. */
+async function writeBond(
+  ctx: ToolContext,
+  input: Record<string, unknown> & {
+    name: string;
+    copy_from?: string;
+    new_name?: string;
+    unset?: string[];
+  },
+  adding: boolean,
+) {
+  const members: BondMembers = {};
+  const error = await linkMemberError(ctx, "/interface/bonding", input, input.unset, members);
+  if (error) return error;
+  const cmd = new Cmd("");
+  const fields: Record<string, string | number | boolean> = {};
+  for (const key of keys) {
+    const value = key === "name" && !adding ? input.new_name : input[key.replaceAll("-", "_")];
+    if (value === undefined) continue;
+    const member = key === "slaves" || key === "primary" ? members[key] : undefined;
+    if (typeof value === "boolean") cmd.bool(key, value);
+    else if (typeof value === "number" || typeof value === "string")
+      cmd.set(key, member?.ids ?? value);
+    else return `Error: Expected a scalar for ${key}.`;
+    fields[key] = member?.names ?? value;
+  }
+  for (const field of input.unset ?? []) {
+    const key = field.trim().replace(/^!/, "").replaceAll("_", "-");
+    if (fields[key] !== undefined) return `Error: Set or clear ${key} only once.`;
+    if (!["esi", "forced-mac-address", "lacp-system-id", "comment", "arp-ip-targets"].includes(key))
+      return `Error: Supply an explicit value for ${key} instead of unsetting it.`;
+    fields[key] = "";
+  }
+  const options = cmd.unset(input.unset).build().trim();
+  if (!options) return "No updates specified.";
+  if (adding) {
+    return addVerifiedRow(path, new Cmd(`${path} add`).raw(options), ctx, input, (id) =>
+      verifyBond(ctx, id, fields),
+    );
+  }
+  const id = await resolveSingleRowId(path, "name", input.name, undefined, ctx);
+  if (!id) return `Bonding interface '${input.name}' not found.`;
+  const edit = new Cmd(`${path} set`).set("numbers", id).raw(options);
+  const reply = await executeMikrotikCommand(edit.build(), ctx);
+  if (looksLikeError(reply)) return `Failed to update bonding interface: ${reply}`;
+  return (
+    (await verifyBond(ctx, id, { name: input.name, ...fields })) ??
+    `Bonding interface updated and verified ${id}.`
+  );
+}
+
 export const bondingTools: ToolModule = [
   defineTool({
     name: "create_bonding_interface",
@@ -173,7 +263,13 @@ export const bondingTools: ToolModule = [
     async handler(a, ctx) {
       const error = await bondError(ctx, a, a.copy_from ? { id: a.copy_from } : undefined);
       if (error) return error;
-      if (a.copy_from && a.mlag_id !== 0) {
+      if (
+        a.copy_from &&
+        a.mlag_id !== 0 &&
+        !missingLinkFields("/interface/bonding", await routerOSVersion(ctx.device)).includes(
+          "mlag-id",
+        )
+      ) {
         const match = new Cmd("/interface bonding print count-only where");
         if (a.mlag_id === undefined) match.set(".id", a.copy_from).raw("and !mlag-id");
         else match.set("mlag-id", a.mlag_id);
@@ -196,46 +292,7 @@ export const bondingTools: ToolModule = [
         )
           return "Error: ESI, lacp_strict and lacp_user_key require 802.3ad.";
       }
-      const reference = await linkMemberError(ctx, "/interface/bonding", a);
-      if (reference) return reference;
-      ctx.info(
-        `Creating bonding interface: name=${a.name}, slaves=${a.slaves}, mode=${mode ?? "inherited"}`,
-      );
-      const cmd = new Cmd("/interface bonding add")
-        .set("name", a.name)
-        .set("slaves", a.slaves)
-        .opt("mode", mode)
-        .opt("transmit-hash-policy", a.transmit_hash_policy)
-        .opt("arp-timeout", a.arp_timeout)
-        .opt("arp", a.arp)
-        .opt("lacp-user-key", a.lacp_user_key)
-        .opt("lacp-rate", a.lacp_rate)
-        .opt("link-monitoring", a.link_monitoring)
-        .opt("mii-interval", a.mii_interval)
-        .opt("arp-ip-targets", a.arp_ip_targets)
-        .opt("primary", a.primary)
-        .opt("lacp-mode", a.lacp_mode)
-        .opt("esi", a.esi)
-        .bool("lacp-strict", a.lacp_strict)
-        .opt("lacp-system-id", a.lacp_system_id)
-        .opt("lacp-system-priority", a.lacp_system_priority)
-        .opt("min-links", a.min_links)
-        .opt("mlag-id", a.mlag_id)
-        .opt("up-delay", a.up_delay)
-        .opt("down-delay", a.down_delay)
-        .opt("arp-interval", a.arp_interval)
-        .opt("forced-mac-address", a.forced_mac_address)
-        .opt("mtu", a.mtu)
-        .opt("comment", a.comment)
-        .bool("disabled", a.disabled);
-      if (a.copy_from) return addVerifiedRow("/interface bonding", cmd, ctx, a);
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-      if (looksLikeError(result)) return `Failed to create bonding interface: ${result}`;
-      const details = await executeMikrotikCommand(
-        `/interface bonding print detail where name=${quoted(a.name)}`,
-        ctx,
-      );
-      return `Bonding interface created successfully:\n\n${details}`;
+      return writeBond(ctx, { ...a, mode }, true);
     },
   }),
 
@@ -285,7 +342,7 @@ export const bondingTools: ToolModule = [
     title: "Update Bonding Interface",
     annotations: WRITE_IDEMPOTENT,
     description:
-      "Modifies an existing bonding interface (`/interface bonding set [find name=...]`). Supports `unset`.",
+      "Resolves the current name to one bond ID, applies `/interface bonding set` and verifies the requested values. Use primary=none to clear the preferred member.",
     inputSchema: {
       arp: Arp.optional(),
 
@@ -323,49 +380,7 @@ export const bondingTools: ToolModule = [
         name: a.name,
       });
       if (error) return error;
-      const reference = await linkMemberError(ctx, "/interface/bonding", a, a.unset);
-      if (reference) return reference;
-      ctx.info(`Updating bonding interface: name=${a.name}`);
-      const base = `/interface bonding set [find name=${quoted(a.name)}]`;
-      const cmd = new Cmd(base)
-        .opt("name", a.new_name)
-        .opt("slaves", a.slaves)
-        .opt("mode", a.mode)
-        .opt("transmit-hash-policy", a.transmit_hash_policy)
-        .opt("arp-timeout", a.arp_timeout)
-        .opt("arp", a.arp)
-        .opt("lacp-user-key", a.lacp_user_key)
-        .opt("lacp-rate", a.lacp_rate)
-        .opt("link-monitoring", a.link_monitoring)
-        .opt("mii-interval", a.mii_interval)
-        .opt("arp-ip-targets", a.arp_ip_targets)
-        .opt("primary", a.primary)
-        .opt("lacp-mode", a.lacp_mode)
-        .opt("esi", a.esi)
-        .bool("lacp-strict", a.lacp_strict)
-        .opt("lacp-system-id", a.lacp_system_id)
-        .opt("lacp-system-priority", a.lacp_system_priority)
-        .opt("min-links", a.min_links)
-        .opt("mlag-id", a.mlag_id)
-        .opt("up-delay", a.up_delay)
-        .opt("down-delay", a.down_delay)
-        .opt("arp-interval", a.arp_interval)
-        .opt("forced-mac-address", a.forced_mac_address)
-        .opt("mtu", a.mtu)
-        .opt("comment", a.comment)
-        .bool("disabled", a.disabled)
-        .unset(a.unset)
-        .build();
-      if (cmd === base) return "No updates specified.";
-      const result = await executeMikrotikCommand(cmd, ctx);
-      if (looksLikeError(result)) return `Failed to update bonding interface: ${result}`;
-      const details = await executeMikrotikCommand(
-        `/interface bonding print detail where name=${quoted(a.new_name ?? a.name)}`,
-        ctx,
-      );
-      return isEmpty(details)
-        ? `Bonding interface '${a.name}' not found.`
-        : `Bonding interface updated successfully:\n\n${details}`;
+      return writeBond(ctx, a, false);
     },
   }),
 
@@ -377,16 +392,16 @@ export const bondingTools: ToolModule = [
     inputSchema: { name: z.string() },
     async handler(a, ctx) {
       ctx.info(`Removing bonding interface: name=${a.name}`);
-      const count = await executeMikrotikCommand(
-        `/interface bonding print count-only where name=${quoted(a.name)}`,
-        ctx,
-      );
-      if (count.trim() === "0") return `Bonding interface '${a.name}' not found.`;
+      const id = await resolveSingleRowId(path, "name", a.name, undefined, ctx);
+      if (!id) return `Bonding interface '${a.name}' not found.`;
       const result = await executeMikrotikCommand(
-        `/interface bonding remove [find name=${quoted(a.name)}]`,
+        new Cmd(`${path} remove`).set("numbers", id).build(),
         ctx,
       );
       if (looksLikeError(result)) return `Failed to remove bonding interface: ${result}`;
+      const check = new Cmd(`${path} print count-only where`).set(".id", id);
+      if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "0")
+        return "Error: Bond removal unconfirmed. Inspect the interface before retrying.";
       return `Bonding interface '${a.name}' removed successfully.`;
     },
   }),

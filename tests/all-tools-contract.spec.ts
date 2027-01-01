@@ -377,6 +377,8 @@ function fixture(name: string) {
     input.vteps_ip_version = "ipv4";
     input.vtep_vrf = "main";
   }
+  if (name === "update_bonding_interface")
+    return tool.handler({ name: "lab", mtu: 1400 } as never, ctx);
   if (name === "update_ipv6_tunnel") input.type = "eoipv6";
   if (["update_gre_tunnel", "update_ipip_tunnel", "update_eoip_tunnel"].includes(name))
     input.allow_fast_path = false;
@@ -568,6 +570,8 @@ update_zerotier_instance update_zerotier_interface wake_on_lan
   if (
     name === "update_zerotier_instance" ||
     name === "renew_dhcp_client" ||
+    name === "remove_bonding_interface" ||
+    name === "update_bonding_interface" ||
     name === "remove_bridge_port"
   )
     command.mockResolvedValueOnce("*F");
@@ -584,9 +588,17 @@ update_zerotier_instance update_zerotier_interface wake_on_lan
     expect(command.mock.calls[1]?.[0]).toContain("bridge port remove numbers=*F");
     return;
   }
-  if (name === "update_zerotier_instance") {
+  if (
+    name === "update_zerotier_instance" ||
+    name === "remove_bonding_interface" ||
+    name === "update_bonding_interface"
+  ) {
     expect(command.mock.calls).toHaveLength(2);
-    expect(command.mock.calls[0]?.[0]).toContain("/zerotier find where name=");
+    expect(command.mock.calls[0]?.[0]).toContain(
+      name === "update_zerotier_instance"
+        ? "/zerotier find where name="
+        : "/interface bonding find where name=",
+    );
     expect(command.mock.calls[1]?.[0]).toContain("numbers=*F");
     return;
   }
@@ -657,6 +669,7 @@ update_script update_wireguard_peer
   expect(command).toHaveBeenCalledOnce();
   if (
     [
+      "remove_bonding_interface",
       "remove_ip_dhcp_relay",
       "remove_ipv6_dhcp_relay",
       "remove_ipv6_dhcp_option",

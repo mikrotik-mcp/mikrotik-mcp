@@ -2344,6 +2344,10 @@ Use comma-separated values for `import-route-targets` and `export-route-targets`
 
 On [bonding interfaces](https://manual.mikrotik.com/docs/cli-reference/interface/bonding/), use whole milliseconds for `mii_interval`, `arp_interval`, `up_delay` and `down_delay`. Write `100ms` for a tenth of a second. A bare `100` means 100 seconds. The maximum is 4294967295ms. Only the active monitor requires a nonzero interval. ARP monitoring also needs 1–16 comma-separated IPv4 targets. To stop it and clear the targets together, pass `link_monitoring="none"` and `arp_ip_targets=""`. On reset, omitted settings revert to defaults, including MII monitoring and an empty ARP target list.
 
+Supply exact member names or stable interface IDs. The tools resolve the IDs before writing and verify the saved names in order. With two or more links, list the preferred link first or set `primary` to a member in `active-backup`, `balance-tlb` or `balance-alb` mode. Set `primary="none"` to clear the preference. A saved configuration does not establish that the peers are forwarding traffic. Check `monitor_bonding_interface` and `/interface/bonding/monitor-slaves`.
+
+Always pass `disabled` when resetting a bond. On CHR 7.17.2, 7.25.3 and 7.26rc4 a bare reset enabled the bond, retained the members, restored `balance-rr` and cleared the primary. Repeat the mode and any settings you need. On 7.17.2 the name stays in the identity check because RouterOS rejects it on reset. Use a targeted edit on 6.49.18, which lacks this reset command.
+
 Use `lacp_system_priority` from 1 to 65535. RouterOS 7.26rc4 accepts `mlag_id` from 0 to 1023, while 7.25.3 accepts 0 to 4294967295. Zero clears the ID. For a copy of a bond with an MLAG ID, specify a free ID or explicitly pass zero. Both versions store `min_links` up to 4294967295 and `mtu` from 68 to 65536. A threshold above the number of usable links can prevent activation. Check member MTUs and LACP state before relying on the link.
 
 For [VRRP](https://manual.mikrotik.com/docs/cli-reference/interface/vrrp/), use 10ms increments starting at 10ms. The default protocol is v3 with a maximum of 40.96s. Version 2 allows up to 255s. Intervals below 1s can cause unintended failover. If moving a v2 interface with a longer interval to v3, include a compatible interval in the same edit.
@@ -3086,7 +3090,7 @@ On VLAN, MACVLAN and VXLAN interfaces, specify whole seconds for `arp_timeout` a
 
 ### VXLAN underlay and remote endpoints
 
-Use `vtep_vrf` on `create_vxlan_tunnel` and `update_vxlan_tunnel`. Use `vtep-vrf` in inventory, filters and resets. The tools send `vrf` before RouterOS 7.20. For multicast flooding, supply both `group` and the outgoing `interface` in the main routing table. Use the same address family for the group, local address and VTEPs. An IPv6 address on reset also selects `vteps-ip-version=ipv6`. On 7.17.2 the reset preview keeps the current interface name in the identity check and omits it from the command.
+Use `vtep_vrf` on `create_vxlan_tunnel` and `update_vxlan_tunnel`. Use `vtep-vrf` in inventory, filters and resets. The tools send `vrf` before RouterOS 7.20. For multicast flooding, supply both `group` and the outgoing `interface` in the main routing table. Use the same address family for the group, local address and VTEPs. An IPv6 address on reset also selects `vteps-ip-version=ipv6`. On 7.17.2 the reset preview keeps the current interface name in the identity check and omits it from the command. Verification reads the stored ARP timeout directly because an equality filter can miss an equivalent duration.
 
 RouterOS 7.18 changed the default UDP port from 8472 to 4789. Specify `port` explicitly when joining peers with different defaults. On 7.17.2, each remote VTEP can have its own port and lacks an individual disabled flag. On 7.25.3 and 7.26rc4, configure the port on the parent. Both versions read back `ttl=auto` as zero. Automatic TTL uses 64 for unicast and 1 for multicast.
 

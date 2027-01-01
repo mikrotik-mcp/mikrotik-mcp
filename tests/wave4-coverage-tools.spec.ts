@@ -170,16 +170,17 @@ describe("PPPoE tools", () => {
 describe("Bonding & VRRP tools", () => {
   test("bonding CRUD and monitor", async () => {
     command
+      .mockResolvedValueOnce("*1")
+      .mockResolvedValueOnce("*2")
+      .mockResolvedValueOnce("*A")
       .mockResolvedValueOnce("1")
-      .mockResolvedValueOnce("1")
-      .mockResolvedValueOnce("")
-      .mockResolvedValueOnce('name="bond1" mode=802.3ad');
+      .mockResolvedValueOnce("found\nv=802.3ad\nv=ether1;ether2\nv=false");
     expect(
       await getTool(bondingTools, "create_bonding_interface").handler(
         { name: "bond1", slaves: "ether1,ether2", mode: "802.3ad", disabled: false } as never,
         ctx,
       ),
-    ).toContain("bond1");
+    ).toContain("verified *A");
 
     command.mockResolvedValueOnce('name="bond1"');
     expect(
@@ -194,15 +195,18 @@ describe("Bonding & VRRP tools", () => {
       ),
     ).toContain("active-ports");
 
-    command.mockResolvedValueOnce("").mockResolvedValueOnce('name="bond1" mtu=9000');
+    command
+      .mockResolvedValueOnce("*A")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("found\nv=9000");
     expect(
       await getTool(bondingTools, "update_bonding_interface").handler(
         { name: "bond1", mtu: 9000 } as never,
         ctx,
       ),
-    ).toContain("mtu=9000");
+    ).toContain("verified *A");
 
-    command.mockResolvedValueOnce("1").mockResolvedValueOnce("");
+    command.mockResolvedValueOnce("*A").mockResolvedValueOnce("").mockResolvedValueOnce("0");
     expect(
       await getTool(bondingTools, "remove_bonding_interface").handler(
         { name: "bond1" } as never,

@@ -113,6 +113,7 @@ test.each(["create_bonding_interface", "update_bonding_interface"])(
       "at least 1ms",
     );
     expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValue("*A");
     await run(tool, {
       ...base,
       mlag_id: 1023,
@@ -132,11 +133,13 @@ test.each(["create_bonding_interface", "update_bonding_interface"])(
       "lacp-system-priority=1",
       "mtu=65536",
     ])
-      expect(command.mock.calls[1]?.[0]).toContain(setting);
+      expect(command.mock.calls[tool.startsWith("create") ? 1 : 2]?.[0]).toContain(setting);
     version.minor = 25;
     command.mockClear();
     await run(tool, { ...base, mlag_id: 4294967295 });
-    expect(command.mock.calls[1]?.[0]).toContain("mlag-id=4294967295");
+    expect(command.mock.calls[tool.startsWith("create") ? 1 : 2]?.[0]).toContain(
+      "mlag-id=4294967295",
+    );
   },
 );
 test.each([17, 18, 19, 26])(
@@ -339,17 +342,72 @@ test("Bridge port removal pins one static member and rechecks its identity", asy
   expect(await run("remove_bridge_port", args)).toContain("removed successfully");
   expect(command.mock.calls[4]?.[0]).toContain("remove numbers=*B");
 });
-test("Bonding validates every slave and the primary before a write", async () => {
+test("Bonding resolves every member, rejects aliases and checks primary membership before writing", async () => {
   const name = "lab",
     tool = "create_bonding_interface";
   expect(await run(tool, { name, slaves: "ether1,ether1" })).toContain("only once");
-  command.mockResolvedValueOnce("1").mockResolvedValueOnce("0").mockResolvedValueOnce("0");
+  command.mockResolvedValueOnce("*1").mockResolvedValueOnce("").mockResolvedValueOnce("");
   expect(await run(tool, { name, slaves: "ether1,eth" })).toContain("exact");
   expect(await run("update_bonding_interface", { name, primary: "eth" })).toContain("exact");
-  expect(command.mock.calls.map(([cmd]) => cmd)).toEqual(
-    ["ether1", "eth", "eth"].map((n) => `/interface print count-only where name="${n}"`),
+  command.mockResolvedValueOnce("*1").mockResolvedValueOnce("*1").mockResolvedValueOnce("ether1");
+  expect(await run(tool, { name, slaves: "ether1,*1" })).toContain("only once");
+  command.mockResolvedValueOnce("*1").mockResolvedValueOnce("*2");
+  expect(
+    await run(tool, { name, mode: "active-backup", slaves: "ether1", primary: "ether2" }),
+  ).toContain("one of");
+  expect(command.mock.calls.every(([cmd]) => cmd.startsWith(":put [/interface "))).toBe(true);
+});
+
+test("Bond reset binds member order and the original name even on 7.17.2", async () => {
+  version.minor = 17;
+  version.patch = 2;
+  const tool = "reset_routeros_properties",
+    menu = "/interface/bonding",
+    id = "*A";
+  expect(await run(tool, { menu, id, properties: {} })).toContain("Specify disabled");
+  const input = { menu, id, properties: { name: "bond", slaves: "e3,e2", disabled: true } };
+  command.mockImplementation(async (cmd) => {
+    if (cmd.includes("inspect"))
+      return "self reset cmd\nchild numbers arg\nchild slaves arg\nchild name arg\nchild disabled arg";
+    if (cmd.startsWith(":put [/interface find")) return cmd.includes("e3") ? "*3" : "*2";
+    if (cmd.includes("count-only")) return "1";
+    if (cmd.includes("print detail")) return "*A name=bond";
+    if (cmd.startsWith(":local ids")) return "found\nv=e2;e3\nv=true";
+    return "";
+  });
+  const plan = JSON.parse(z.string().parse(await run(tool, input)));
+  expect(plan.command).toBe("/interface bonding reset numbers=*A slaves=*3,*2 disabled=yes");
+  expect(command.mock.calls.some(([cmd]) => cmd.includes("and name=bond"))).toBe(true);
+  expect(await run(tool, { ...input, confirm_target: plan.confirm_target })).toContain(
+    "unconfirmed (slaves)",
   );
 });
+
+test.each(["1m", "59s"])(
+  "7.17.2 verifies VXLAN ARP timeout %s by reading its duration",
+  async (saved) => {
+    version.minor = 17;
+    version.patch = 2;
+    const tool = "reset_routeros_properties",
+      input = {
+        menu: "/interface/vxlan",
+        id: "*A",
+        properties: { "arp-timeout": "60s", disabled: true },
+      };
+    command.mockImplementation(async (cmd) => {
+      if (cmd.includes("inspect"))
+        return "self reset cmd\nchild numbers arg\nchild arp-timeout arg\nchild disabled arg";
+      if (cmd.startsWith(":local ids")) return `found\nv=${saved}`;
+      if (cmd.includes("count-only")) return "1";
+      if (cmd.includes("print detail")) return "*A name=vx";
+      return "";
+    });
+    const plan = JSON.parse(z.string().parse(await run(tool, input)));
+    expect(await run(tool, { ...input, confirm_target: plan.confirm_target })).toContain(
+      saved === "1m" ? "VXLAN reset verified" : "arp-timeout unconfirmed",
+    );
+  },
+);
 test("RouterOS 7.17.2 rejects later link fields before reading or writing", async () => {
   version.minor = 17;
   version.patch = 2;
@@ -394,11 +452,11 @@ test("Bond edits and copies preserve the active monitor and clear inactive ARP t
     }),
   ).toContain("1ms");
   expect(command.mock.calls[1]?.[0]).toContain("number=*B value-name=mii-interval");
-  command.mockResolvedValueOnce("mii");
+  command.mockResolvedValueOnce("mii").mockResolvedValue("*A");
   await run(tool, { name, arp_ip_targets: "" });
-  expect(command.mock.calls[3]?.[0]).toContain('arp-ip-targets=""');
+  expect(command.mock.calls[4]?.[0]).toContain('arp-ip-targets=""');
   await run(tool, { name, link_monitoring: "none", unset: ["arp-ip-targets"] });
-  expect(command.mock.calls[5]?.[0]).toContain('arp-ip-targets=""');
+  expect(command.mock.calls[7]?.[0]).toContain('arp-ip-targets=""');
 });
 test("Bond copies require a free MLAG ID or explicit zero when the source has one", async () => {
   const tool = "create_bonding_interface",
@@ -409,10 +467,11 @@ test("Bond copies require a free MLAG ID or explicit zero when the source has on
   expect(await run(tool, { ...base, mlag_id: 10 })).toContain("unused mlag_id");
   expect(command.mock.calls[1]?.[0]).toContain("where mlag-id=10");
   command
-    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*3")
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("*F")
-    .mockResolvedValueOnce("1");
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("found\nv=\nv=ether3");
   expect(await run(tool, { ...base, mlag_id: 0 })).toContain("verified *F");
   expect(command.mock.calls[4]?.[0]).toContain("mlag-id=0");
 });
@@ -4742,8 +4801,9 @@ test.each([
 ] as const)("%s copies without default overrides", async (tool, input, key) => {
   if (tool === "add_bridge_vlan") command.mockResolvedValueOnce("1");
   if (tool === "create_bonding_interface")
-    command.mockResolvedValueOnce("1").mockResolvedValueOnce("1"); // Free MLAG ID and exact slave.
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("*1"); // Free MLAG ID and exact slave.
   command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  if (tool === "create_bonding_interface") command.mockResolvedValueOnce("found\nv=ether1");
   expect(await run(tool, { ...input, copy_from: "*A" })).toContain("verified *F");
   const write = command.mock.calls.find(([cmd]) => cmd.includes(" add "))?.[0];
   expect(write).toContain("copy-from=*A]");
@@ -7372,7 +7432,7 @@ test.each([
       lacp_strict: false,
       esi: "00:00:00:00:00:00:03:33:33:33",
     },
-    "esi=00:00:00:00:00:00:03:33:33:33 lacp-strict=no",
+    "esi=00:00:00:00:00:00:03:33:33:33",
   ],
   [
     "add_dot1x_client",
@@ -7445,8 +7505,12 @@ test.each([
     command.mockResolvedValueOnce("child address-lists arg").mockResolvedValueOnce("*F");
   if (tool === "update_switch_port" || tool === "update_netwatch")
     command.mockResolvedValueOnce("*F");
+  if (tool === "create_bonding_interface")
+    command.mockResolvedValueOnce("*1").mockResolvedValueOnce("*2");
   await run(tool, input);
-  expect(command.mock.calls.map(([line]) => line).join("\n")).toContain(expected);
+  const sent = command.mock.calls.map(([line]) => line).join("\n");
+  expect(sent).toContain(expected);
+  if (tool === "create_bonding_interface") expect(sent).toContain("slaves=*1,*2 lacp-strict=no");
 });
 
 test("Prestera storm controls preserve zero and explicit false and verify settings on the same row", async () => {

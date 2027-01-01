@@ -1441,7 +1441,10 @@ export const inventoryTools: ToolModule = [
           if (
             // Neighbor discovery reports a list of running services.
             (a.menu === "/interface/list" && key === "builtin") ||
-            ((a.menu === "/interface/bridge" || a.menu === "/interface/bridge/port") &&
+            ((a.menu === "/interface/bridge" ||
+              a.menu === "/interface/bridge/port" ||
+              a.menu === "/interface/vxlan" ||
+              a.menu === "/interface/bonding") &&
               resetFields[a.menu]?.switches?.split(" ").includes(key)) ||
             (commonFlags.has(key) && !(key === "running" && a.menu === "/ip/neighbor")) ||
             ((route || a.menu === "/routing/route") && routeFlags.has(key)) ||

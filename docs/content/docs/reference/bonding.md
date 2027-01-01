@@ -78,7 +78,7 @@ Reads live bonding link status (`/interface bonding monitor ... once`) — activ
 
 **Update Bonding Interface** · Risk: **write-idempotent**
 
-Modifies an existing bonding interface (`/interface bonding set [find name=...]`). Supports `unset`.
+Resolves the current name to one bond ID, applies `/interface bonding set` and verifies the requested values. Use primary=none to clear the preferred member.
 
 | Parameter              | Required | Definition                                                                                                                                                                                                                                                   |
 | ---------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

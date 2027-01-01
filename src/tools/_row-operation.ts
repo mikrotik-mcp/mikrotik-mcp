@@ -32,6 +32,8 @@ export async function readRowValues(
     | "/queue interface"
     | "/queue simple"
     | "/queue tree"
+    | "/interface bonding"
+    | "/interface vxlan"
     | "/interface bridge"
     | "/interface bridge port",
   find: Cmd,
@@ -446,6 +448,7 @@ export async function resolveSingleRowId(
     | "/queue tree"
     | "/queue simple"
     | "/queue interface"
+    | "/interface bonding"
     | "/interface bridge port"
     | "/routing bgp connection"
     | "/routing rip instance"
