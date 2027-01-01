@@ -235,6 +235,7 @@ const bgpPolicy7172Missing = [
 ];
 
 export const missingBgp7172 = {
+  "/routing/bgp/vpls": ["interface-list"],
   "/routing/bgp/connection": ["instance", ...bgpPolicy7172Missing],
   "/routing/bgp/template": bgpPolicy7172Missing,
   "/routing/bgp/session": ["instance", "input.add-path", "remote.role"],

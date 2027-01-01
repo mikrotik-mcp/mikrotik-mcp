@@ -342,6 +342,7 @@ import {
   portNumber,
   tlsVersion,
   radiusFields,
+  peerAddressWithVrf,
   zerotierHintFields,
   zerotierIdentitySecret,
   zerotierPort,
@@ -460,6 +461,7 @@ import {
   interfaceCondition,
   interfaceNameError,
   vtepError,
+  vplsError,
   routingReferenceError,
   ripKeyChainError,
 } from "./_row-operation";
@@ -1753,16 +1755,37 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
     mtu: vplsMtu,
     "arp-timeout": scalarText(interfaceTimers["arp-timeout"]),
     "cisco-static-id": uint32Field,
-    "vpls-id": z
-      .string()
-      .regex(/^[^:\s]+:[^:\s]+$/)
-      .describe("Use a tunnel ID such as 65000:1, 65000L:1 or 192.0.2.1:1. Omit cisco-static-id."),
+    peer: peerAddressWithVrf.describe(
+      "Use a peer IPv4 or IPv6 address, optionally followed by @VRF.",
+    ),
+    "vpls-id": bgpRd.describe(
+      "Use a tunnel ID such as 65000:1, 65000L:1 or 192.0.2.1:1. Omit cisco-static-id.",
+    ),
   },
   "/routing/bgp/vpls": {
     ...vplsFields,
-    "site-id": integer(0, 65535).describe("Use a site ID from 0 to 65535."),
+    rd: bgpRd,
+    "import-route-targets": bgpTargets,
+    "export-route-targets": bgpTargets,
+    "interface-list": serviceName.describe(
+      "Use an exact interface list name. Unavailable on RouterOS 7.17.2.",
+    ),
+    "cisco-id": z
+      .string()
+      .refine((value) => {
+        const [address, rd, extra] = value.split("&");
+        return (
+          extra === undefined && z.ipv4().safeParse(address).success && bgpRd.safeParse(rd).success
+        );
+      })
+      .describe(
+        "Cisco signaling uses IPv4&RD, e.g. 192.0.2.21&65011:42. Omit site-id when enabled.",
+      ),
+    "site-id": integer(0, 65535).describe(
+      "Use a site ID from 0 to 65535 for RFC 4761. Omit cisco-id when enabled.",
+    ),
     "local-pref": uint32Field.describe(
-      "Use 0..4294967295. CHR 7.25.3 and 7.26rc4 accepted this property on disabled rows but did not return it on readback.",
+      "Use 0..4294967295. CHR 7.17.2, 7.25.3 and 7.26rc4 accepted this property but omitted it from readback even on enabled rows.",
     ),
   },
   "/interface/gre6": tunnelProperties,
@@ -4213,6 +4236,7 @@ async function applyFields(
   changes: NonNullable<z.infer<typeof properties>>,
   unset: string[] = [],
   row?: string,
+  reset = false,
 ) {
   const { values, switches, unset: clearable } = fieldsOf(spec);
   if (menu === "/user-manager/user/group") {
@@ -4597,19 +4621,20 @@ async function applyFields(
     const problem = await checkNdProperties(ctx, menu, changes);
     if (problem) return problem;
   }
-  if (menu === "/interface/vpls") {
-    if (changes["vpls-id"] !== undefined && changes["cisco-static-id"] !== undefined)
-      return "Error: Supply either vpls-id or cisco-static-id, never both.";
-    const fresh = spec === rowAddFields[menu] && !changes["copy-from"];
-    if (fresh && !String(changes.peer ?? "").trim()) return "Error: Supply the remote VPLS peer.";
-    if (fresh && !changes["vpls-id"] && changes["cisco-static-id"] === undefined)
-      return "Error: Supply a vpls-id or cisco-static-id.";
-    // Copies and edits inherit omitted sizes. Compare only known values.
-    const fallback = fresh ? 1500 : undefined;
-    const mtu = changes.mtu ?? fallback;
-    const pwMtu = changes["pw-l2mtu"] ?? fallback;
-    if (mtu !== undefined && pwMtu !== undefined && Number(mtu) > Number(pwMtu))
-      return "Error: mtu cannot exceed pw-l2mtu.";
+  if (menu === "/interface/vpls" || menu === "/routing/bgp/vpls") {
+    const source = row ?? changes["copy-from"];
+    const issue = await vplsError(
+      ctx,
+      menu,
+      changes,
+      typeof source === "string" ? source : undefined,
+      unset,
+      reset,
+    );
+    if (issue) return issue;
+    const vrf = typeof changes.peer === "string" ? changes.peer.split("@")[1] : changes.vrf;
+    const reference = await bgpReferenceError(ctx, { ...changes, vrf });
+    if (reference) return reference;
   }
   if (menu === "/cmr/alert") {
     const issue = cmrConditionError(changes, !row && changes["copy-from"] === undefined);
@@ -6323,6 +6348,12 @@ export const routerConfigTools: ToolModule = [
           }`
         : undefined;
       const warning =
+        (menu === "/interface/vpls"
+          ? "Repeat vpls-id or cisco-static-id. Reset keeps mtu but defaults pw-l2mtu to 1500 when omitted."
+          : undefined) ??
+        (menu === "/routing/bgp/vpls"
+          ? "Reset clears omitted signaling IDs and route targets. Repeat site-id or cisco-id for an enabled row."
+          : undefined) ??
         (menu === "/routing/bgp/vpn"
           ? "Reset clears omitted route targets, filters, export.redistribute and legacy import.router-id. Review route exchange before confirming."
           : undefined) ??
@@ -6653,10 +6684,13 @@ export const routerConfigTools: ToolModule = [
         const error = normalizeQueueReset(menu, properties);
         if (error) return error;
       }
-      if (keys.length || menu === selectRule) {
-        // 7.17.2 rejects Wi-Fi and VXLAN reset with name=. Keep the identity guard and readback.
+      const vpls = menu === "/interface/vpls" || menu === "/routing/bgp/vpls";
+      if (keys.length || menu === selectRule || vpls) {
+        // 7.17.2 rejects these resets with name=. Keep the identity guard and readback.
         const overrides =
-          (menu === "/interface/wifi" || menu === "/interface/vxlan") &&
+          (menu === "/interface/wifi" ||
+            menu === "/interface/vxlan" ||
+            menu === "/interface/vpls") &&
           isRouterOS7172(await routerOSVersion(ctx.device))
             ? Object.fromEntries(Object.entries(properties).filter(([key]) => key !== "name"))
             : properties;
@@ -6667,7 +6701,8 @@ export const routerConfigTools: ToolModule = [
           spec,
           overrides,
           [],
-          menu === flowMenu || menu === "/ip/pool" ? id : undefined,
+          menu === flowMenu || menu === "/ip/pool" || vpls ? id : undefined,
+          true,
         );
         if (problem) return problem;
       }

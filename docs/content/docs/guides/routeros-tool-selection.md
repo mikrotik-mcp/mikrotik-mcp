@@ -2275,7 +2275,23 @@ For a new [VPLS interface](https://manual.mikrotik.com/docs/cli-reference/interf
 
 Use `read_routeros_table` with `fields: ["name", "vpls-id"]` or with `id` and `value_name: "vpls-id"`. On RouterOS 7, both preserve a tunnel ID such as `65000:1`. For a single field, set `as_string: false` only if you need the native value, which RouterOS can interpret as a duration.
 
-Both this menu and [BGP VPLS](https://manual.mikrotik.com/docs/cli-reference/routing/bgp/vpls/) accept bridge costs from 1 to 200000000, PVIDs from 1 to 4094 and a bridge horizon of `none` or 0–4294967295. BGP VPLS accepts a `site-id` from 0 to 65535. On disabled BGP VPLS rows, CHR 7.25.3 and 7.26rc4 accepted `local-pref` but omitted it from `get`, `print` and `export`. Verify the advertised preference separately on an active deployment.
+Both this menu and [BGP VPLS](https://manual.mikrotik.com/docs/cli-reference/routing/bgp/vpls/) accept bridge costs from 1 to 200000000, PVIDs from 1 to 4094 and a bridge horizon of `none` or 0–4294967295. Use exact bridge and interface list names. CHR 7.17.2 lacks the BGP VPLS `interface-list` field. On 7.17.2, 7.25.3 and 7.26rc4, RouterOS accepted `local-pref` but omitted it from `get`, `print` and `export` even for enabled entries. Verify the advertised preference separately on a peer.
+
+For a static tunnel, `peer` accepts IPv4 or IPv6 with an optional `@VRF` suffix. When copying, supply a distinct MAC address and change the peer or tunnel ID. Reset retains `mtu` but defaults an omitted `pw-l2mtu` to 1500. Repeat the tunnel ID and any larger pseudowire MTU. On 7.17.2 the reset guard checks the current name and omits it from the write.
+
+For [BGP signaling](https://manual.mikrotik.com/docs/user-guides/routing-and-networking-protocols/mpls/vpls/), supply either an RFC 4761 `site-id` from 0 to 65535 or a Cisco `cisco-id` such as `192.0.2.21&65011:42`. RouterOS can store both or neither while disabled. Choose one before enabling. A reset clears omitted identifiers and route targets. To switch an existing RFC 4761 row to Cisco signaling in one edit, use its current stable ID in `edit_routeros_item`.
+
+```json
+{
+  "menu": "/routing/bgp/vpls",
+  "id": "*A",
+  "confirm_target": "/routing/bgp/vpls *A",
+  "unset": ["site-id"],
+  "properties": { "cisco-id": "192.0.2.21&65011:42" }
+}
+```
+
+Use comma-separated values for `import-route-targets` and `export-route-targets`. In `read_routeros_table`, use `contains` for a single target and `=` for the full list. For example, `65011:3` does not match `65011:33`.
 
 ## Configure bonding monitors and VRRP timers
 

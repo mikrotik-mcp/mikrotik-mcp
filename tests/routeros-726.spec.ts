@@ -3006,7 +3006,8 @@ test("generic add validates selectors and verifies the inserted position in each
     "/openflow/port": { "port-id": 2, interface: "ether2" },
     "/ip/nat-pmp/interfaces": { interface: "ether3", type: "internal", disabled: true },
     "/ip/upnp/interfaces": { interface: "ether3", type: "internal", disabled: true },
-    "/interface/vpls": { name: "new-entry", "mac-address": "02:00:00:00:00:01" },
+    "/interface/vpls": { name: "new-entry", peer: "192.0.2.7", "mac-address": "02:00:00:00:00:01" },
+    "/routing/bgp/vpls": { name: "new-entry", disabled: true },
     "/interface/l2tp-ether": {
       name: "lab",
       "mac-address": "02:00:00:00:00:01",
@@ -3997,6 +3998,151 @@ test("VXLAN reset infers IPv6, keeping the name only as a guard on 7.17.2", asyn
     "main",
   );
   expect(command.mock.calls.at(-1)?.[0]).toContain("value-name=vrf");
+});
+
+test("BGP VPLS validates both signaling formats, AS widths and exact names", async () => {
+  const menu = "/routing/bgp/vpls";
+  const add = (properties: Record<string, unknown>) =>
+    run("add_routeros_item", { menu, confirm_menu: menu, properties });
+  for (const properties of [
+    { name: "empty" },
+    { "site-id": 0, "cisco-id": "192.0.2.1&65000:1" },
+    { "cisco-id": "192.0.2.1" },
+    { "cisco-id": "192.0.2.1&1L:65536" },
+    { "site-id": 12, rd: "65536:65536" },
+    { "site-id": 18, "import-route-targets": "65011:1,1.2:65536" },
+    { "site-id": 22, "export-route-targets": "bad" },
+  ])
+    expect(await add(properties)).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  for (const key of ["vrf", "bridge", "interface-list"]) {
+    command.mockResolvedValueOnce("0");
+    expect(await add({ "site-id": 20, [key]: "short" })).toContain(
+      `exact existing name for ${key}`,
+    );
+  }
+  for (const properties of [
+    { "site-id": 0 },
+    { "cisco-id": "192.0.2.11&65000L:22" },
+    { "site-id": 12, "cisco-id": "192.0.2.12&65001:3", disabled: true },
+  ]) {
+    command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+    expect(await add(properties)).toContain("verified *F");
+  }
+});
+
+test("VPLS edits preserve inherited MTU limits and switch signaling with one atomic edit", async () => {
+  const id = "*A";
+  for (const [menu, prior, change] of [
+    ["/interface/vpls", "vpls-id", "cisco-static-id"],
+    ["/routing/bgp/vpls", "site-id", "cisco-id"],
+  ] as const) {
+    const row = JSON.stringify([
+      { ".id": id, [prior]: prior === "site-id" ? 0 : "65000:1", mtu: 1600, "pw-l2mtu": 1650 },
+    ]);
+    const edit = (properties: Record<string, unknown>, unset: string[] = []) =>
+      run("edit_routeros_item", {
+        menu,
+        id,
+        properties,
+        ...(unset.length ? { unset } : {}),
+        confirm_target: `${menu} ${id}`,
+      });
+    const props = { [change]: change === "cisco-id" ? "192.0.2.1&1.2:10" : 0 };
+    command.mockResolvedValueOnce(row);
+    expect(await edit(props)).toContain("exactly one");
+    command.mockResolvedValueOnce('[{".id":"*B"}]');
+    expect(await edit(props, [prior])).toContain("Could not verify");
+    command
+      .mockResolvedValueOnce(row)
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("1");
+    expect(await edit(props, [prior])).toContain("accepted");
+    expect(command.mock.calls.at(-2)?.[0]).toContain(`!${prior} ${change}=`);
+    if (menu === "/interface/vpls") {
+      for (const patch of [{ mtu: 1700 }, { "pw-l2mtu": 1500 }]) {
+        command.mockResolvedValueOnce(row);
+        expect(await edit(patch)).toContain("mtu cannot exceed");
+      }
+    }
+  }
+});
+
+test("7.17.2 VPLS excludes interface-list and compares the rendered identifier before paging", async () => {
+  version.minor = 17;
+  version.patch = 2;
+  const menu = "/routing/bgp/vpls";
+  expect(await run("read_routeros_table", { menu, fields: ["interface-list"] })).toContain("lacks");
+  expect(
+    await run("add_routeros_item", {
+      menu,
+      confirm_menu: menu,
+      properties: { "site-id": 1, "interface-list": "list" },
+    }),
+  ).toContain("lacks");
+  expect(command).not.toHaveBeenCalled();
+  for (const [path, field] of [
+    [menu, "rd"],
+    ["/interface/vpls", "vpls-id"],
+    [menu, "import-route-targets"],
+  ] as const) {
+    command.mockResolvedValueOnce('{"total":0,"rows":[]}');
+    await run("read_routeros_table", {
+      menu: path,
+      fields: [field],
+      filters: [{ field, value: "65011:20" }],
+    });
+    expect(command.mock.calls.at(-1)?.[0]).toContain(
+      `number=$".id" value-name=${field} as-string]="65011:20"`,
+    );
+  }
+});
+
+test("BGP VPLS filters use complete target members and preserve regex matching", async () => {
+  for (const [operator, value] of [
+    ["contains", "65011:3"],
+    ["~", "^65011:"],
+  ] as const) {
+    command.mockResolvedValueOnce('{"total":0,"rows":[]}');
+    await run("read_routeros_table", {
+      menu: "/routing/bgp/vpls",
+      fields: ["name"],
+      filters: [{ field: "import-route-targets", operator, value }],
+    });
+    const cmd = command.mock.calls.at(-1)?.[0];
+    expect(cmd).toContain('get number=$".id" value-name=import-route-targets as-string');
+    expect(cmd).toContain(operator === "contains" ? '",65011:3,"' : '~"^65011:"');
+  }
+});
+
+test("VPLS reset retains interface MTU and guards the old interface name", async () => {
+  version.minor = 17;
+  version.patch = 2;
+  const menu = "/interface/vpls",
+    id = "*A";
+  const reset = (overrides: Record<string, unknown>) =>
+    run("reset_routeros_properties", {
+      menu,
+      id,
+      properties: { name: "wire", disabled: true, "vpls-id": "65011:7", ...overrides },
+    });
+  const existing = '[{".id":"*A","mtu":1600,"pw-l2mtu":1690,"cisco-static-id":22}]';
+  command.mockResolvedValueOnce(existing);
+  expect(await reset({})).toContain("mtu cannot exceed");
+  command
+    .mockResolvedValueOnce(existing)
+    .mockResolvedValueOnce(
+      "self  reset  cmd\nchild  numbers  arg\nchild  name  arg\nchild  disabled  arg\nchild  pw-l2mtu  arg\nchild  vpls-id  arg",
+    )
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0 name=wire disabled=yes");
+  const plan = JSON.parse(z.string().parse(await reset({ "pw-l2mtu": 1650 })));
+  expect(plan.command).toContain("vpls-id=65011:7");
+  expect(plan.command).not.toContain("name=wire");
+  expect(
+    command.mock.calls.some(([cmd]) => cmd.includes("name=wire") || cmd.includes('name="wire"')),
+  ).toBe(true);
 });
 
 test("BGP VPN creation validates the mandatory fields, AS widths, export sources and exact references", async () => {

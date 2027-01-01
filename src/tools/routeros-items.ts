@@ -45,7 +45,7 @@ import {
   progressFileCommand,
 } from "./_diagnostic-file";
 import { evpnError } from "./routing-bgp";
-import { referenceCondition, vtepError } from "./_row-operation";
+import { referenceCondition, vtepError, vplsError } from "./_row-operation";
 import { projectedRows } from "./_projected-rows";
 import { inspectArguments, pppQuotaWrite } from "./_checked-write";
 import { ip } from "./operations/read";
@@ -127,6 +127,10 @@ async function changeState(
   if ((await countById(path, a.id, ctx)) !== 1) return "Error: Target missing or inaccessible.";
   if (a.menu === "/interface/vxlan/vteps") {
     const issue = await vtepError(ctx, { disabled: !a.enabled }, a.id);
+    if (issue) return issue;
+  }
+  if (a.menu === "/routing/bgp/vpls" && a.enabled) {
+    const issue = await vplsError(ctx, a.menu, { disabled: false }, a.id);
     if (issue) return issue;
   }
   if (a.menu === "/routing/bgp/evpn" && a.enabled) {

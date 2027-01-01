@@ -113,6 +113,8 @@ export async function bgpReferenceError(
   const refs = {
     instance: "/routing bgp instance",
     "import.router-id": "/routing id",
+    bridge: "/interface bridge",
+    "interface-list": "/interface list",
     templates: "/routing bgp template",
     "routing-table": "/routing table",
     vrf: "/ip vrf",

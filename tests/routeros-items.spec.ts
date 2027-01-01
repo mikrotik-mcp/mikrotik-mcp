@@ -1625,7 +1625,9 @@ test("every state action checks the ID and resulting disabled flag on its exact 
         ? ['[{".id":"*2","interface":"vx1","remote-ip":"192.0.2.7","dynamic":false}]', "ipv4"]
         : menu === "/routing/bgp/evpn" && enabled
           ? ['[{".id":"*2","vni":["300"]}]']
-          : [];
+          : menu === "/routing/bgp/vpls" && enabled
+            ? ['[{".id":"*2","site-id":0,"disabled":true}]']
+            : [];
       for (const reply of ["1", ...checks, "0", netinstall ? "enabled" : "", "1"])
         command.mockResolvedValueOnce(reply);
       expect(
@@ -1643,6 +1645,23 @@ test("every state action checks the ID and resulting disabled flag on its exact 
   }
 });
 
+test("BGP VPLS activation requires a single signaling identifier", async () => {
+  for (const fields of [{}, { "site-id": 7, "cisco-id": "192.0.2.1&65011:1" }]) {
+    command
+      .mockClear()
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce(JSON.stringify([{ ".id": "*2", disabled: true, ...fields }]));
+    expect(
+      await run("set_routeros_item_enabled", {
+        menu: "/routing/bgp/vpls",
+        id: "*2",
+        enabled: true,
+        confirm: true,
+      }),
+    ).toContain("site-id or cisco-id");
+    expect(command).toHaveBeenCalledTimes(2);
+  }
+});
 test("an incomplete EVPN bundle stays disabled", async () => {
   command
     .mockResolvedValueOnce("1")

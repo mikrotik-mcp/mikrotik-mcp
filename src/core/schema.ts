@@ -1176,19 +1176,21 @@ export const radiusTimeout = z
   .describe("RADIUS response timeout in whole milliseconds, 10ms to 60s.");
 export const radiusProtocol = z.enum(["udp", "radsec"]);
 const radiusServices = new Set(["ppp", "login", "hotspot", "wireless", "dhcp", "ipsec", "dot1x"]);
+export const peerAddressWithVrf = z
+  .string()
+  .trim()
+  .refine((value) => {
+    const [host, vrf, ...extra] = value.split("@");
+    return (
+      peerAddress.safeParse(host).success &&
+      extra.length === 0 &&
+      (vrf === undefined || (vrf.trim() !== "" && vrf === vrf.trim()))
+    );
+  }, "Expected an IP address with an optional @VRF suffix.");
 export const radiusFields = {
-  address: z
-    .string()
-    .trim()
-    .refine((value) => {
-      const [host, vrf, ...extra] = value.split("@");
-      return (
-        peerAddress.safeParse(host).success &&
-        extra.length === 0 &&
-        (vrf === undefined || (vrf.trim() !== "" && vrf === vrf.trim()))
-      );
-    }, "Expected an IP address with an optional @VRF suffix.")
-    .describe("Server IPv4 or IPv6 address, optionally followed by @VRF, e.g. 2001:db8::1@blue."),
+  address: peerAddressWithVrf.describe(
+    "Server IPv4 or IPv6 address, optionally followed by @VRF, e.g. 2001:db8::1@blue.",
+  ),
   "src-address": peerAddress.describe(
     "Source IPv4 or IPv6 address without a prefix or VRF. Use 0.0.0.0 for automatic selection.",
   ),

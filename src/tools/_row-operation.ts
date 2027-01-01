@@ -194,6 +194,67 @@ export async function routingReferenceError(
   }
 }
 
+/** Verify the resulting pseudowire, including settings inherited by edits and copies. */
+export async function vplsError(
+  ctx: ToolContext,
+  menu: "/interface/vpls" | "/routing/bgp/vpls",
+  changes: Record<string, string | number | boolean>,
+  source?: string,
+  unset: string[] = [],
+  reset = false,
+) {
+  const bgp = menu === "/routing/bgp/vpls";
+  const first = bgp ? "site-id" : "vpls-id";
+  const second = bgp ? "cisco-id" : "cisco-static-id";
+  const copy = changes["copy-from"];
+  const touched = (key: string) => changes[key] !== undefined || unset.includes(key);
+  if (bgp && changes.disabled === true) return;
+  if (!bgp && !source && !changes.peer) return "Error: Supply the remote VPLS peer.";
+  if (!bgp && copy && !changes.peer && !touched(first) && !touched(second))
+    return "Error: Supply a distinct mac-address and change the peer or tunnel ID when copying a VPLS interface.";
+  if (
+    !bgp &&
+    changes.mtu !== undefined &&
+    changes["pw-l2mtu"] !== undefined &&
+    Number(changes.mtu) > Number(changes["pw-l2mtu"])
+  )
+    return "Error: mtu cannot exceed pw-l2mtu.";
+  const checkId =
+    !source ||
+    reset ||
+    touched(first) ||
+    touched(second) ||
+    (bgp && (changes.disabled === false || !!copy));
+  const checkMtu = !bgp && (!source || reset || touched("mtu") || touched("pw-l2mtu"));
+  if (!checkId && !checkMtu) return;
+
+  let current: Record<string, string> = {};
+  if (source) {
+    const rows = await projectedRows(
+      new Cmd(bgp ? "/routing bgp vpls print" : "/interface vpls print"),
+      [".id", first, second, ...(bgp ? ["disabled"] : ["mtu", "pw-l2mtu"])],
+      ctx,
+      new Cmd("where").set(".id", source),
+    );
+    if (rows?.length !== 1 || rows[0]?.[".id"]?.toUpperCase() !== source.toUpperCase())
+      return "Error: Could not verify the selected VPLS row. No change sent.";
+    current = rows[0]!;
+    if (
+      bgp &&
+      changes.disabled === undefined &&
+      (current.disabled === "true" || current.disabled === "yes")
+    )
+      return;
+  }
+  // Reset retains the interface MTU but clears the pseudowire MTU and signaling IDs.
+  const next: Record<string, unknown> = { ...(reset ? { mtu: current.mtu } : current), ...changes };
+  for (const key of unset) delete next[key];
+  if (checkId && (next[first] !== undefined) === (next[second] !== undefined))
+    return `Error: Supply exactly one of ${first} or ${second}. When switching, unset the previous identifier in the same edit.`;
+  if (checkMtu && Number(next.mtu ?? 1500) > Number(next["pw-l2mtu"] ?? 1500))
+    return "Error: mtu cannot exceed pw-l2mtu.";
+}
+
 /** RouterOS accepts remote VTEPs of the wrong family but never forwards to them. */
 export async function vtepError(
   ctx: ToolContext,

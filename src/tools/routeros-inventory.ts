@@ -915,6 +915,7 @@ export const inventoryTools: ToolModule = [
         route ||
         previous ||
         vteps ||
+        a.menu === "/interface/vpls" ||
         vpn ||
         container ||
         early ||
@@ -1239,8 +1240,27 @@ export const inventoryTools: ToolModule = [
           `(($item->"${field}")${value === true || value === "true" || value === "yes" ? "=" : "!="}true)`,
         );
       }
+      const path = a.menu.replaceAll("/", " ").trimStart();
+      const base = `/${path}`;
       const conditions = filters.map(({ field, value, operator = "=" }) => {
         const key = column(field);
+        // 7.17.2 misses numeric AS pairs in find. Compare the same text as the projected page.
+        if (
+          typeof value === "string" &&
+          (a.menu === "/routing/bgp/vpls" || a.menu === "/interface/vpls") &&
+          displayedTextField(a.menu, key) &&
+          (isRouterOS7172(version) || operator === "contains" || operator === "~")
+        ) {
+          const get = new Cmd(`${base} get`)
+            .raw('number=$".id"')
+            .set("value-name", key)
+            .raw("as-string")
+            .build();
+          if (operator === "contains" && key.endsWith("route-targets"))
+            return `([:typeof [:find ("," . [${get}] . ",") ${quoted(`,${value},`)}]]="num")`;
+          if (operator === "=" || operator === "!=" || operator === "~")
+            return `([${get}]${operator}${quoted(value)})`;
+        }
         if (typeof value === "string" && !["~", "in", "contains"].includes(operator)) {
           const time = timeCondition(a.menu, key, operator, value);
           if (time) return time;
@@ -1421,8 +1441,6 @@ export const inventoryTools: ToolModule = [
         );
       }
       const where = conditions.length ? ` where ${conditions.join(" and ")}` : "";
-      const path = a.menu.replaceAll("/", " ").trimStart();
-      const base = `/${path}`;
       // IP CALEA rejects print flags including as-value and count-only even on 7.26rc4.
       const ipCalea = a.menu === "/ip/firewall/calea";
       if (ipCalea && (a.group_by || nativeOrder))

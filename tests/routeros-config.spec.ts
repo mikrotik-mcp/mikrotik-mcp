@@ -106,6 +106,8 @@ function sample(menu: string, spec: FieldList) {
       expected:
         "instance=lab vrf=blue route-distinguisher=65011:20 label-allocation-policy=per-vrf",
     };
+  if (menu === "/routing/bgp/vpls")
+    return { properties: { disabled: true }, expected: "disabled=yes" };
   if (menu === "/routing/bgp/evpn" && spec === rowSetFields[menu])
     return { properties: { disabled: true }, expected: "disabled=yes" };
   if (menu === "/routing/bgp/evpn" && spec === rowAddFields[menu])
@@ -2004,6 +2006,20 @@ test("only documented writable properties can be cleared, including dotted and n
       expect(command.mock.calls[0]?.[0]).toContain(`set numbers=$hits !${unset.join(" !")}`);
       menus++;
       fields += unset.length;
+      continue;
+    }
+    if (menu === "/interface/vpls" || menu === "/routing/bgp/vpls") {
+      const bgp = menu === "/routing/bgp/vpls";
+      const keys = bgp ? unset : unset.filter((k) => k !== "vpls-id" && k !== "cisco-static-id");
+      command
+        .mockResolvedValueOnce('[{".id":"*A","disabled":true,"vpls-id":"65011:1"}]')
+        .mockResolvedValueOnce("1")
+        .mockResolvedValueOnce("")
+        .mockResolvedValueOnce("1");
+      expect(await run(tool, { menu, ...confirm, unset: keys })).toContain("accepted");
+      expect(command.mock.calls[2]?.[0]).toContain(`numbers=*A !${keys.join(" !")}`);
+      menus++;
+      fields += keys.length;
       continue;
     }
     if (menu === "/routing/pimsm/bsr/candidate") {
