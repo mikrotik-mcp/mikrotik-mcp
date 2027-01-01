@@ -8,6 +8,11 @@
       "minLength": 1,
       "description": "DNS name to resolve, e.g. 'example.com'"
     },
+    "type": {
+      "description": "Request an address family. Omit to keep the RouterOS default.",
+      "type": "string",
+      "enum": ["ipv4", "ipv6", "any", "any6"]
+    },
     "server": {
       "description": "Specific DNS server IP to query; defaults to the system resolver",
       "type": "string",

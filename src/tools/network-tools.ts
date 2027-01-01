@@ -1,4 +1,7 @@
 import { isIP } from "node:net";
+import { resolveDeviceName, getDevice } from "../core/runtime";
+import { isMacTelnetDevice } from "../core/transport";
+import { assertDeviceAccess } from "../core/scoped-access";
 import {
   bandwidthCommand,
   bandwidthPacketSize,
@@ -1284,16 +1287,101 @@ async function fetchFromRouter(
     .join("\n");
 }
 
+const torchPing = z.strictObject({
+  device: z.string().trim().min(1),
+  address: z.union([z.ipv4(), z.ipv6()]),
+  count: z.number().int().min(1).max(5).default(3),
+});
+
+// Time the markers emitted by the routers, excluding SSH connection setup.
+async function sampleWithPing(
+  command: string,
+  duration: number,
+  probe: z.infer<typeof torchPing>,
+  ctx: ToolContext,
+) {
+  const local = resolveDeviceName(ctx.device);
+  const remote = resolveDeviceName(probe.device);
+  if (local === remote) throw new Error("Choose a different router for the ping.");
+  assertDeviceAccess([local], "torch_interface", "READ");
+  assertDeviceAccess([remote], "ping", "READ");
+  if (ctx.tools && !ctx.tools.shape("ping")) throw new Error("Ping is unavailable.");
+  if ([local, remote].some((d) => isMacTelnetDevice(getDevice(d))))
+    throw new Error("Coordinated samples require SSH.");
+  const cancel = new AbortController();
+  const signal = ctx.signal ? AbortSignal.any([ctx.signal, cancel.signal]) : cancel.signal;
+  signal.throwIfAborted();
+  const timer = setTimeout(() => cancel.abort(), (duration + 15) * 1000);
+  const origin = performance.now();
+  const elapsed = () => Math.round(performance.now() - origin);
+  async function measure(device: string, cmd: string, onStart?: () => void) {
+    let startMs: number | undefined, endMs: number | undefined;
+    let pending = "";
+    const raw = await executeMikrotikCommand(
+      `:put "MCP_BEGIN"; ${cmd}; :put "MCP_END"`,
+      { ...ctx, device, sshOnly: true },
+      {
+        signal,
+        maxMs: (duration + 5) * 1000,
+        onData(chunk) {
+          pending = pending + chunk;
+          if (startMs === undefined && pending.includes("MCP_BEGIN")) {
+            startMs = elapsed();
+            if (!signal.aborted) onStart?.();
+          }
+          if (pending.includes("MCP_END")) endMs ??= elapsed();
+          pending = pending.slice(-9);
+        },
+      },
+    ).catch(() => undefined);
+    const output =
+      raw === undefined
+        ? ""
+        : flattenLiveOutput(raw.replace(/^MCP_(?:BEGIN|END)\r?$/gm, "")).trim();
+    const complete =
+      startMs !== undefined && endMs !== undefined && raw !== undefined && !looksLikeError(output);
+    return { device, startMs, endMs, complete, output };
+  }
+  let pingRun: ReturnType<typeof measure> | undefined;
+  try {
+    const torch = await measure(local, command, () => {
+      const ping = new Cmd(`/ping ${quoteValue(probe.address)}`)
+        .set("count", probe.count)
+        .set("interval", "250ms");
+      pingRun = measure(remote, ping.build());
+    });
+    if (!torch.complete) cancel.abort();
+    const ping = await pingRun;
+    const complete = torch.complete && ping?.complete && !signal.aborted;
+    const overlapMs = complete
+      ? Math.max(0, Math.min(torch.endMs!, ping.endMs!) - Math.max(torch.startMs!, ping.startMs!))
+      : null;
+    const status = !complete ? "incomplete" : overlapMs ? "overlap" : "missed";
+    return {
+      text: JSON.stringify({ torch, ping: ping ?? null, overlapMs, status }),
+      isError: !complete,
+    };
+  } finally {
+    clearTimeout(timer);
+    cancel.abort();
+  }
+}
+
 export const networkToolTools: ToolModule = [
   defineTool({
     name: "torch_interface",
     title: "Sample Interface Traffic with Torch",
     annotations: READ,
     description:
-      "Run a bounded RouterOS Torch sample on one interface. Shows live flow addresses, ports and rates. " +
+      "Run a bounded RouterOS Torch sample on one interface. Optionally supply ping to probe from a second SSH router during the sample. Reports observed start/end offsets in ms and overlap, missed or incomplete. Overlap does not prove packet capture. Shows live flow addresses, ports and rates. " +
       "Torch suspends FastTrack and IP fast path during sampling. Hardware-offloaded flows may be absent. Use mac_protocol to restrict the address family. A port filter alone still shows flows without ports.",
     inputSchema: {
       interface: z.string().min(1),
+      ping: torchPing
+        .optional()
+        .describe(
+          "Bounded ICMP probe from another authorized SSH device, started after the Torch command begins.",
+        ),
       ip_protocol: z
         .union([trafficIpProtocol, z.number().int().min(0).max(255)])
         .optional()
@@ -1394,15 +1482,13 @@ export const networkToolTools: ToolModule = [
       if (!ipv4) cmd.switch("src-address", false).switch("dst-address", false);
       if (!ipv6) cmd.switch("src-address6", false).switch("dst-address6", false);
       if (!ip) cmd.switch("ip-protocol", false).switch("port", false).switch("dscp", false);
-      const raw = await executeMikrotikCommand(
-        a.as_value
-          ? `:put [:serialize to=json options=json.no-string-conversion value=[${cmd.build()} as-value]]`
-          : cmd.build(),
-        ctx,
-        {
-          maxMs: (a.duration_seconds + 5) * 1000,
-        },
-      );
+      const command = a.as_value
+        ? `:put [:serialize to=json options=json.no-string-conversion value=[${cmd.build()} as-value]]`
+        : cmd.build();
+      if (a.ping) return sampleWithPing(command, a.duration_seconds, a.ping, ctx);
+      const raw = await executeMikrotikCommand(command, ctx, {
+        maxMs: (a.duration_seconds + 5) * 1000,
+      });
       if (looksLikeError(raw)) return { text: raw, isError: true };
       return flattenLiveOutput(raw) || "Torch returned no flow data during this sample.";
     },
@@ -1685,6 +1771,10 @@ export const networkToolTools: ToolModule = [
       "For managing static DNS entries on the device use `add_dns_static`.",
     inputSchema: {
       name: z.string().trim().min(1).describe("DNS name to resolve, e.g. 'example.com'"),
+      type: z
+        .enum(["ipv4", "ipv6", "any", "any6"])
+        .optional()
+        .describe("Request an address family. Omit to keep the RouterOS default."),
       server: z
         .string()
         .trim()
@@ -1694,7 +1784,7 @@ export const networkToolTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Resolving DNS name ${a.name}`);
-      const result = await executeMikrotikCommand(dnsResolveCommand(a.name, a.server), ctx);
+      const result = await executeMikrotikCommand(dnsResolveCommand(a.name, a.server, a.type), ctx);
       if (looksLikeError(result)) return `Failed to resolve ${a.name}: ${result}`;
       return isEmpty(result)
         ? `Failed to resolve ${a.name}: the router returned no address.`

@@ -104,7 +104,10 @@ const PINNED = new Set(PINNED_TOOLS);
 /** One tool as bound to one MCP server: what a direct call validates and runs. */
 interface BoundTool {
   shape: ZodRawShape | undefined;
-  callback: (args: Record<string, unknown>) => Promise<CallToolResult>;
+  callback: (
+    args: Record<string, unknown>,
+    extra?: { signal?: AbortSignal },
+  ) => Promise<CallToolResult>;
   /** False in `core` surface mode: the tool is not in `tools/list`, but it runs by name. */
   listed: boolean;
   schema?: Record<string, unknown>;
@@ -134,10 +137,14 @@ export function isListedTool(server: McpServer, name: string): boolean {
   return boundOf(server).get(name)?.listed !== false;
 }
 
-export function toolAccess(server: McpServer, surface: "full" | "core"): ToolAccess {
+export function toolAccess(
+  server: McpServer,
+  surface: "full" | "core",
+  signal?: AbortSignal,
+): ToolAccess {
   const bound = boundOf(server);
   return {
-    run: (name, args) => bound.get(name)?.callback(args),
+    run: (name, args) => bound.get(name)?.callback(args, signal ? { signal } : undefined),
     shape: (name) => {
       const tool = bound.get(name);
       return tool ? (tool.shape ?? {}) : undefined;
@@ -924,6 +931,7 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
       // Note: when a tool has no `inputSchema`, the MCP SDK calls `callback(extra)`
       // with only 1 argument; when it has `inputSchema`, it calls `callback(args, extra)`.
       type SdkExtra = {
+        signal?: AbortSignal;
         _meta?: { progressToken?: string | number };
         sendNotification?: (notification: {
           method: string;
@@ -970,7 +978,8 @@ export function defineTool<Shape extends ZodRawShape>(def: ToolDef<Shape>): Regi
           id,
         );
         ctx.risk = risk;
-        ctx.tools = toolAccess(server, surface);
+        ctx.signal = extra?.signal;
+        ctx.tools = toolAccess(server, surface, ctx.signal);
         ctx.reportProgress = (progress: number, total?: number, message?: string) => {
           if (progressToken === undefined || !extra?.sendNotification) return;
           const params: Record<string, unknown> = { progressToken, progress };

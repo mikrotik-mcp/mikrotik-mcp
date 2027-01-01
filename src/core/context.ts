@@ -11,6 +11,7 @@ import { formatLogMessage, logger } from "../logger";
 import { redactAuditText } from "../observability/event";
 
 export interface ToolContext {
+  signal?: AbortSignal;
   /** Bootstrap operations before REST credentials are available. */
   sshOnly?: boolean;
   /** Correlates this invocation with its result and saved activity record. */

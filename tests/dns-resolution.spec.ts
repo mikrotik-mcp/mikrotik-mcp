@@ -61,6 +61,14 @@ describe("test_dns_query", () => {
 });
 
 describe("resolve_dns", () => {
+  test("requests AAAA on a selected resolver", async () => {
+    await invoke(resolve, { name: "example.com", server: "192.0.2.1", type: "ipv6" });
+    expect(run).toHaveBeenCalledExactlyOnceWith(
+      ":put [:resolve domain-name=example.com server=192.0.2.1 type=ipv6]",
+      ctx,
+    );
+  });
+
   test("prints the system resolver without forcing an address family", async () => {
     expect(await invoke(resolve, { name: "example.com" })).toContain("203.0.113.10");
     expect(run).toHaveBeenCalledExactlyOnceWith(":put [:resolve domain-name=example.com]", ctx);
