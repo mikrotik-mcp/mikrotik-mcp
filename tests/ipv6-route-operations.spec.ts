@@ -280,18 +280,22 @@ test.each([
 ] as const)(
   "verifies static route type %s and hardware suppression",
   async (type, flag, suppress_hw_offload) => {
-    command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+    command
+      .mockResolvedValueOnce("self set cmd\nchild suppress-hw-offload arg")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("1");
     expect(
       await run("update_ipv6_route", { id: "*A", confirm: true, type, suppress_hw_offload }),
     ).toContain("accepted");
-    expect(command.mock.calls[0]?.[0]).toBe(
+    expect(command.mock.calls[1]?.[0]).toBe(
       "/ipv6 route print count-only where .id=*A and static=yes",
     );
-    expect(command.mock.calls[1]?.[0]).toBe(
+    expect(command.mock.calls[2]?.[0]).toBe(
       `/ipv6 route set numbers=*A ${flag} suppress-hw-offload=${suppress_hw_offload ? "yes" : "no"}`,
     );
-    expect(command.mock.calls[2]?.[0]).toContain(
-      `and static=yes and ${flag} and ${suppress_hw_offload ? "" : "!"}suppress-hw-offload`,
+    expect(command.mock.calls[3]?.[0]).toContain(
+      `and static=yes and ${flag} and suppress-hw-offload=${suppress_hw_offload ? "yes" : "no"}`,
     );
   },
 );

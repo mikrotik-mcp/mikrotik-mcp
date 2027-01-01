@@ -11695,6 +11695,102 @@ test("health after reboot validates the enum and verifies only the saved setting
   expect(command.mock.calls.map(([s]) => s)).toEqual([write, read, write, read]);
 });
 
+test.each(["/ip/route", "/ipv6/route"])(
+  "checks support before comparing or changing %s offload policy",
+  async (menu) => {
+    const key = "suppress-hw-offload";
+    const args = { menu, where: `${key}!=yes`, count_only: true };
+    const add = menu === "/ip/route" ? "add_route" : "add_ipv6_route";
+    const input = {
+      dst_address: menu === "/ip/route" ? "192.0.2.0/24" : "2001:db8::/64",
+      gateway: "ether1",
+      disabled: true,
+      suppress_hw_offload: false,
+    };
+    command.mockResolvedValueOnce("[]").mockResolvedValueOnce("self add cmd\nchild disabled arg");
+    expect(await run("read_routeros_table", args)).toContain("Cannot verify");
+    expect(await run(add, input)).toContain("No change sent");
+    expect(command.mock.calls.every(([cmd]) => cmd.includes("/console inspect"))).toBe(true);
+    command
+      .mockResolvedValueOnce(JSON.stringify([{ type: "completion", completion: key }]))
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce(`self add cmd\nchild ${key} arg`)
+      .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce("");
+    expect(await run("read_routeros_table", args)).toBe("1");
+    expect(command.mock.calls.at(-1)?.[0]).toContain("where suppress-hw-offload!=yes");
+    expect(await run(add, input)).toContain("readback failed");
+    expect(command.mock.calls.at(-1)?.[0]).toContain(
+      "where .id=*F and static=yes and suppress-hw-offload=no",
+    );
+    version.major = 6;
+    try {
+      command.mockClear();
+      expect(await run("read_routeros_table", { menu, id: "*A", value_name: key })).toContain(
+        "RouterOS 6",
+      );
+      expect(await run(add, input)).toContain("RouterOS 6");
+      expect(command).not.toHaveBeenCalled();
+    } finally {
+      version.major = 7;
+    }
+  },
+);
+
+test("IPv4 edits verify the explicit offload setting on the resolved row", async () => {
+  command
+    .mockResolvedValueOnce("self set cmd\nchild suppress-hw-offload arg")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("dst-address=192.0.2.0/24");
+  expect(await run("update_route", { route_id: "*A", suppress_hw_offload: false })).toContain(
+    "updated successfully",
+  );
+  expect(command.mock.calls.at(-1)?.[0]).toBe(
+    "/ip route print detail where .id=*A and suppress-hw-offload=no",
+  );
+});
+
+test("Ethernet power filters require an advertised field and preserve explicit no", async () => {
+  const menu = "/interface/ethernet";
+  const args = { menu, where: "power-cycle-ping-enabled=no", count_only: true };
+  command
+    .mockResolvedValueOnce("[]")
+    .mockResolvedValueOnce('[{"type":"completion","completion":"power-cycle-ping-enabled"}]')
+    .mockResolvedValueOnce("0");
+  expect(await run("read_routeros_table", args)).toContain("Cannot verify");
+  expect(await run("read_routeros_table", args)).toBe("0");
+  expect(command.mock.calls.at(-1)?.[0]).toContain("where power-cycle-ping-enabled=no");
+  version.major = 6;
+  try {
+    command.mockResolvedValueOnce("0").mockResolvedValueOnce("1\n2:*A,\n7:default,");
+    expect(await run("read_routeros_table", { menu, fields: ["poe-out"] })).toContain(
+      "Cannot verify",
+    );
+    expect(command.mock.calls.at(-1)?.[0]).toContain("value-name=poe-out");
+    const page = await run("read_routeros_table", { menu, fields: ["cable-settings"] });
+    expect(JSON.parse(z.string().parse(page)).rows[0]["cable-settings"]).toBe("default");
+    expect(command.mock.calls.at(-1)?.[0]).toContain("[/interface ethernet get number=$ref]");
+  } finally {
+    version.major = 7;
+  }
+});
+
+test.each([
+  ["/cmr/alert", ["name", "devices", "devices-on", "action-failures"]],
+  ["/cmr/device", ["peer", "auto-labels"]],
+  ["/cmr/layout/link", ["links"]],
+] as const)("projects %s state without action or credential fields", async (menu, fields) => {
+  command.mockResolvedValueOnce('{"total":0,"rows":[]}');
+  const page = await run("read_routeros_table", { menu, fields });
+  expect(JSON.parse(z.string().parse(page)).total).toBe(0);
+  expect(command.mock.calls[0]?.[0]).toContain(`proplist=${fields.join(",")}`);
+  expect(await run("read_routeros_table", { menu, fields: ["action.http-headers"] })).toContain(
+    "Error:",
+  );
+  expect(command).toHaveBeenCalledTimes(1);
+});
+
 test("distinguishes CRS settings from switch rows even when both advertise name", async () => {
   const menu = "/interface/ethernet/switch";
   const describe = async (args: Record<string, unknown>) =>

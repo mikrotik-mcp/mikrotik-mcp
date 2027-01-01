@@ -1745,7 +1745,7 @@ const otherResetFields: FieldMap = {
   "/ip/route": {
     values:
       "check-gateway comment distance dst-address gateway pref-src routing-table scope target-scope vrf-interface",
-    switches: "disabled",
+    switches: "disabled suppress-hw-offload",
     bare: "blackhole",
   },
   "/ip/vrf": { values: "comment interfaces name", switches: "disabled" },
@@ -1760,7 +1760,7 @@ const otherResetFields: FieldMap = {
   "/ipv6/route": {
     values:
       "check-gateway comment distance dst-address gateway pref-src routing-table scope target-scope vrf-interface",
-    switches: "disabled",
+    switches: "disabled suppress-hw-offload",
     bare: "blackhole",
   },
   "/mpls/interface": rowSetFields["/mpls/interface"]!,

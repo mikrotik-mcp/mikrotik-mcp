@@ -291,6 +291,8 @@ beforeEach(() => {
       return ["new-vrf", "new-qos-profile", "keep-qos-fields", "cpu-high-priority"]
         .map((name) => `child ${name} arg`)
         .join("\n");
+    if (text.startsWith("/console inspect ") && text.includes("ipv6,route,"))
+      return `self ${text.includes("ipv6,route,add") ? "add" : "set"} cmd\nchild suppress-hw-offload arg`;
     if (text.startsWith("/console inspect ") && text.includes("ipv6,pool,"))
       return "child address-lists arg";
     if (text.startsWith(":local wanted ") && text.includes("/interface list print as-value"))

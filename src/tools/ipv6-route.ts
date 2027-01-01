@@ -13,7 +13,12 @@ import {
 } from "../core/registry";
 
 import { z } from "zod";
-import { addStaticRoute, routeCopyFrom, legacyIpv6RouteError } from "./_static-route";
+import {
+  addStaticRoute,
+  routeOffloadError,
+  routeCopyFrom,
+  legacyIpv6RouteError,
+} from "./_static-route";
 import { staticRouteUnset } from "../core/routeros-config-fields";
 import { executeMikrotikCommand } from "../core/connector";
 import type { ToolModule } from "../core/registry";
@@ -297,6 +302,10 @@ export const ipv6RouteTools: ToolModule = [
       const cmd = new Cmd("/ipv6 route set").set("numbers", a.id);
       const before = cmd.build();
       const legacy = await isRouterOS6(ctx);
+      if (a.suppress_hw_offload !== undefined) {
+        const issue = await routeOffloadError("/ipv6/route", "set", ctx);
+        if (issue) return issue;
+      }
       if (legacy) {
         const issue = legacyIpv6RouteError(a);
         if (issue) return issue;
@@ -330,7 +339,7 @@ export const ipv6RouteTools: ToolModule = [
         else check.switch("blackhole", a.type === "blackhole");
       }
       if (a.suppress_hw_offload !== undefined)
-        check.raw("and").switch("suppress-hw-offload", a.suppress_hw_offload);
+        check.raw("and").bool("suppress-hw-offload", a.suppress_hw_offload);
       for (const key of a.unset ?? []) {
         if (key !== "comment") matchClearedRouteField(check, key);
       }

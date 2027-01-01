@@ -96,7 +96,7 @@ const commonFlags = new Set(
   "default disabled dynamic inactive invalid managed running slave".split(" "),
 );
 const routeFlags = new Set(
-  "active bgp bgp-mpls-vpn bgp-net blackhole connect dhcp ecmp evpn filtered hw-offloaded is-is isis ldp-address ldp-mapping modem ospf rip slaac static unreachable vpn".split(
+  "active bgp bgp-mpls-vpn bgp-net blackhole connect dhcp ecmp evpn filtered hw-offloaded is-is isis ldp-address ldp-mapping modem ospf rip slaac static suppress-hw-offload unreachable vpn".split(
     " ",
   ),
 );
@@ -131,7 +131,9 @@ const unavailable7172: Partial<Record<Menu, readonly string[]>> = {
   "/tool/netwatch": netwatchEarlyFields,
 };
 
-const unavailableOspf6: Partial<Record<Menu, readonly string[]>> = {
+const unavailable6: Partial<Record<Menu, readonly string[]>> = {
+  "/ip/route": ["suppress-hw-offload"],
+  "/ipv6/route": ["suppress-hw-offload"],
   "/routing/ospf/neighbor": ["area", "timeout", "virtual", "dynamic"],
   "/routing/ospf/lsa": [
     "dynamic",
@@ -1026,7 +1028,7 @@ export const inventoryTools: ToolModule = [
             : early && isRouterOS7172(version)
               ? early
               : version?.major === 6
-                ? unavailableOspf6[a.menu]
+                ? unavailable6[a.menu]
                 : undefined;
       const unsupported = excluded?.find((key) => a.fields?.includes(key) || a.value_name === key);
       if (
@@ -1144,6 +1146,44 @@ export const inventoryTools: ToolModule = [
         !order
       )
         return "Error: Select public fields of this menu. Sort by up to three fields, selected on the page or public for table sorting.";
+      const path = a.menu.replaceAll("/", " ").trimStart();
+      const base = `/${path}`;
+      // An unknown hardware property can match every row with !field or field!=yes.
+      if (route || a.menu === "/interface/ethernet") {
+        const keys = new Set(
+          [
+            ...(a.filters ?? []).map((f) => f.field),
+            ...order.map((o) => o.field),
+            a.group_by,
+            ...(version?.major === 6 && !a.get_all ? selected : []),
+          ].filter((field): field is string =>
+            route
+              ? field === "suppress-hw-offload"
+              : !!field && (field.startsWith("poe-") || field.startsWith("power-cycle-")),
+          ),
+        );
+        if (keys.size) {
+          if (version?.major === 6) {
+            // v6 has no console completion. Probe only the allowlisted Ethernet columns.
+            const checks = [...keys].map((field) => {
+              const get = new Cmd("/interface ethernet get")
+                .raw("number=[:pick [/interface ethernet find] 0]")
+                .set("value-name", field);
+              return `:local value [${get.build()}]`;
+            });
+            const probe = `:do { ${checks.join("; ")}; :put 1 } on-error={ :put 0 }`;
+            if ((await executeMikrotikCommand(probe, ctx).catch(() => "")).trim() !== "1")
+              return "Error: Cannot verify the requested Ethernet power fields on this device.";
+          } else {
+            const names = await inspectFieldNames(`${base} get value-name=`, ctx, keys).catch(
+              () => undefined,
+            );
+            for (const key of keys)
+              if (!names?.has(key))
+                return `Error: Cannot verify ${key} on this device. Check hardware support before filtering, grouping or sorting.`;
+          }
+        }
+      }
       const columns = [...new Set(selected.map(column))];
       // A peer keeps the RouterOS dictionary nonempty when every requested attribute is absent.
       if (advertisements && !columns.includes("peer")) columns.push("peer");
@@ -1277,8 +1317,6 @@ export const inventoryTools: ToolModule = [
           `(($item->"${field}")${value === true || value === "true" || value === "yes" ? "=" : "!="}true)`,
         );
       }
-      const path = a.menu.replaceAll("/", " ").trimStart();
-      const base = `/${path}`;
       const conditions = filters.map(({ field, value, operator = "=" }) => {
         const key = column(field);
         // 7.17.2 misses numeric AS pairs in find. Compare the same text as the projected page.
@@ -1313,7 +1351,9 @@ export const inventoryTools: ToolModule = [
           if (
             // Neighbor discovery reports a list of running services.
             (commonFlags.has(key) && !(key === "running" && a.menu === "/ip/neighbor")) ||
-            ((route || a.menu === "/routing/route") && routeFlags.has(key))
+            ((route || a.menu === "/routing/route") && routeFlags.has(key)) ||
+            ((a.menu === "/interface/ethernet" || a.menu === "/interface/ethernet/poe") &&
+              key === "power-cycle-ping-enabled")
           ) {
             if (value === "yes" || value === "true") return `${key}${operator}yes`;
             if (value === "no" || value === "false") return `${key}${operator}no`;
@@ -1714,6 +1754,7 @@ export const inventoryTools: ToolModule = [
       const readById =
         a.get_all ||
         !!link ||
+        (a.menu === "/interface/ethernet" && !a.print_mode) ||
         route ||
         legacyNetwatch ||
         a.menu === "/ipv6/pool/used" ||

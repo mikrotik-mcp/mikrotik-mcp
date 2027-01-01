@@ -2353,6 +2353,8 @@ export function lookupColumns(menu: string, fields: string) {
   return previous ? [...new Set([...keys, ...previous.split(",")])] : keys;
 }
 
+const powerCycleFields =
+  "power-cycle-interval,power-cycle-ping-address,power-cycle-ping-enabled,power-cycle-ping-timeout";
 export const tableQueryFields = {
   ...tableSummaryFields,
   "/ip/neighbor/lldp": `${tableSummaryFields["/ip/neighbor/lldp"]},address4,address6,lldp-chassis-id-subtype,lldp-port-description,lldp-port-id-subtype,lldp-system-caps,lldp-system-caps-enabled,lldp-system-description,lldp-system-name,lldp-ttl`,
@@ -2392,7 +2394,7 @@ export const tableQueryFields = {
   "/system/logging": `${tableSummaryFields["/system/logging"]},managed`,
   "/system/ntp/client/servers": `${tableSummaryFields["/system/ntp/client/servers"]},dynamic`,
   "/user-manager/router": `${tableSummaryFields["/user-manager/router"]},disabled`,
-  "/interface/ethernet/poe": `${tableSummaryFields["/interface/ethernet/poe"]},power-cycle-interval,power-cycle-ping-address,power-cycle-ping-enabled,power-cycle-ping-timeout`,
+  "/interface/ethernet/poe": `${tableSummaryFields["/interface/ethernet/poe"]},${powerCycleFields}`,
   "/system/resource/hardware": `${tableSummaryFields["/system/resource/hardware"]},inactive,device-id,device-path,io,irq,manufacturer-reported-max-power,memory,vendor-id`,
   "/ip/ipsec/key/rsa": `${tableSummaryFields["/ip/ipsec/key/rsa"]},rsa,key-size`,
   "/interface/w60g": `${tableSummaryFields["/interface/w60g"]},disabled,running,rx-mpdu-crc-err,rx-mpdu-crc-ok,rx-ppdu,tx-fw-msdu,tx-io-msdu,tx-mpdu-new,tx-mpdu-retry,tx-mpdu-total,tx-ppdu,tx-ppdu-from-q,tx-sw-msdu`,
@@ -2438,7 +2440,7 @@ export const tableQueryFields = {
   "/disk/btrfs/filesystem": `${tableSummaryFields["/disk/btrfs/filesystem"]},default-subvolume`,
   "/disk/btrfs/subvolume": `${tableSummaryFields["/disk/btrfs/subvolume"]},fullname,path,received-uuid,uuid,mounted,creation-time,dead,fs,mount,mountpoint,parent,recv-time,recv-trans-id,send-time,send-trans-id,snapshot,snapshots,subvolume-id,top-level`,
   "/disk/btrfs/transfer": `${tableSummaryFields["/disk/btrfs/transfer"]},file,ssh-receive-mount,fs,send-parent,send-subvolumes,ssh-address,ssh-port`,
-  "/interface/ethernet": `${tableSummaryFields["/interface/ethernet"]},slave,${ethernetCounters},arp-accept,combo-mode,disable-running-check,equipment-id,fec-mode,hw-version,loop-protect,loop-protect-disable-time,loop-protect-send-interval,loop-protect-status,mdix-enable,omcc-version,orig-mac-address,passthrough-interface,rx-flow-control,sfp-ignore-rx-los,sfp-rate-select,sfp-shutdown-temperature,sw-version,tx-flow-control,vendor-id`,
+  "/interface/ethernet": `${tableSummaryFields["/interface/ethernet"]},slave,${ethernetCounters},cable-settings,poe-out,poe-priority,poe-voltage,${powerCycleFields},arp-accept,combo-mode,disable-running-check,equipment-id,fec-mode,hw-version,loop-protect,loop-protect-disable-time,loop-protect-send-interval,loop-protect-status,mdix-enable,omcc-version,orig-mac-address,passthrough-interface,rx-flow-control,sfp-ignore-rx-los,sfp-rate-select,sfp-shutdown-temperature,sw-version,tx-flow-control,vendor-id`,
   "/interface/ethernet/switch": `${tableSummaryFields["/interface/ethernet/switch"]},${ethernetCounters},cpu-flow-control,mirror-source,mirror-target,mirror-egress-target,switch-all-ports,l3-hw-offloading,qos-hw-offloading,rspan,rspan-ingress-vlan-id,rspan-egress-vlan-id`,
   "/interface/ethernet/switch/host": `${tableSummaryFields["/interface/ethernet/switch/host"]},dynamic,invalid,copy-to-cpu,redirect-to-cpu,share-vlan-learned,timeout`,
   "/interface/ethernet/switch/port": `${tableSummaryFields["/interface/ethernet/switch/port"]},${ethernetCounters},default-vlan-id,egress-rate,ingress-rate,storm-rate,limit-broadcasts,limit-unknown-multicasts,limit-unknown-unicasts,l3-hw-offloading,${Object.keys(crsPortControls).join(",").replaceAll("_", "-")},ingress-mirror-to,egress-mirror-to,ingress-mirroring-according-to-vlan,ingress-customer-tpid,egress-customer-tpid,ingress-service-tpid,egress-service-tpid,learn,isolation-leakage-profile`,
@@ -2460,13 +2462,13 @@ export const tableQueryFields = {
   "/ip/firewall/nat": `${tableSummaryFields["/ip/firewall/nat"]},${firewallMatchFields},${firewallStateFields},fragment,hotspot,ipv4-options,layer7-protocol,psd,randomise-ports,realm,same-not-by-dst,socks5-port,socks5-server,socksify-service,to-addresses,to-ports`,
   "/ip/firewall/raw": `${tableSummaryFields["/ip/firewall/raw"]},${firewallMatchFields},address-list,fragment,hotspot,ipv4-options,psd,tcp-flags,tls-host`,
   "/ip/firewall/service-port": `${tableSummaryFields["/ip/firewall/service-port"]},invalid,sip-direct-media,sip-timeout`,
-  "/ip/route": `${tableSummaryFields["/ip/route"]},comment,bgp,bgp-mpls-vpn,connect,dhcp,ecmp,hw-offloaded,inactive,is-is,modem,ospf,rip,vpn,check-gateway,vrf-interface`,
+  "/ip/route": `${tableSummaryFields["/ip/route"]},comment,suppress-hw-offload,bgp,bgp-mpls-vpn,connect,dhcp,ecmp,hw-offloaded,inactive,is-is,modem,ospf,rip,vpn,check-gateway,vrf-interface`,
   "/ipv6/firewall/connection": `${tableSummaryFields["/ipv6/firewall/connection"]},assured,confirmed,dstnat,dying,expected,fasttrack,hw-offload,seen-reply,srcnat,uses-helper,${trackingFields}`,
   "/ipv6/firewall/filter": `${tableSummaryFields["/ipv6/firewall/filter"]},${firewallMatchFields},${firewallStateFields},connection-nat-state,headers,hop-limit,reject-with,tcp-flags,tls-host`,
   "/ipv6/firewall/mangle": `${tableSummaryFields["/ipv6/firewall/mangle"]},${firewallMatchFields},${firewallStateFields},${mangleFields},dst-prefix,headers,hop-limit,new-hop-limit,src-prefix`,
   "/ipv6/firewall/nat": `${tableSummaryFields["/ipv6/firewall/nat"]},${firewallMatchFields},${firewallStateFields},headers,hop-limit,tcp-flags,to-address,to-ports`,
   "/ipv6/firewall/raw": `${tableSummaryFields["/ipv6/firewall/raw"]},${firewallMatchFields},headers,hop-limit,tcp-flags,tls-host`,
-  "/ipv6/route": `${tableSummaryFields["/ipv6/route"]},comment,bgp,bgp-mpls-vpn,connect,dhcp,ecmp,hw-offloaded,inactive,is-is,modem,ospf,rip,slaac,vpn,check-gateway,vrf-interface`,
+  "/ipv6/route": `${tableSummaryFields["/ipv6/route"]},comment,suppress-hw-offload,bgp,bgp-mpls-vpn,connect,dhcp,ecmp,hw-offloaded,inactive,is-is,modem,ospf,rip,slaac,vpn,check-gateway,vrf-interface`,
   "/mpls/forwarding-table": `${tableSummaryFields["/mpls/forwarding-table"]},ldp,traffic-eng,vpn,label,nexthops,te-sender,te-session,vpls`,
   "/mpls/interface": `${tableSummaryFields["/mpls/interface"]},builtin,input,mpls-mtu`,
   "/mpls/ldp": `${tableSummaryFields["/mpls/ldp"]},inactive,distribute-for-default,hop-limit,loop-detect,lsr-id,path-vector-limit,preferred-afi,transport-addresses,use-explicit-null`,
@@ -2615,8 +2617,9 @@ export const tableQueryFields = {
   "/certificate/crl": `${tableSummaryFields["/certificate/crl"]},expired,fingerprint,next-update,num,revoked,trust-store`,
   "/certificate/scep-server/ra": `${tableSummaryFields["/certificate/scep-server/ra"]},smart-card-key,ca-fingerprint,fingerprint-algorithm,on-smart-card,ra-transaction-lifetime,req-fingerprint,template`,
   "/certificate/scep-server/requests": `${tableSummaryFields["/certificate/scep-server/requests"]},req-fingerprint`,
-  "/cmr/alert": `${tableSummaryFields["/cmr/alert"]},action.http-method,fired`,
-  "/cmr/device": `${tableSummaryFields["/cmr/device"]},controller,inactive,pending,remote-pending,stale,upgrade-available,alerts,allowed-versions,channel,connected-time,disconnected-since,minimum-version,packages,upgrade-rule,uptime`,
+  "/cmr/alert": `${tableSummaryFields["/cmr/alert"]},action.http-method,devices,devices-on,fired,action-failures`,
+  "/cmr/layout/link": `${tableSummaryFields["/cmr/layout/link"]},links`,
+  "/cmr/device": `${tableSummaryFields["/cmr/device"]},peer,auto-labels,controller,inactive,pending,remote-pending,stale,upgrade-available,alerts,allowed-versions,channel,connected-time,disconnected-since,minimum-version,packages,upgrade-rule,uptime`,
   "/cmr/upgrade/job": `${tableSummaryFields["/cmr/upgrade/job"]},disabled,fail-policy,order,packages,run-time`,
   "/container": `${tableSummaryFields["/container"]},deleting,default-user,default-workdir,devices,domain-name,envlists,file,hostname,hosts,layer-dir,layers,mount,mountlists,root-dir,tag,tmpfs,user,workdir,download/extract failed,downloading/extracting,dynamic,healthy,starting,starting-with-healthcheck,stopped,stopping,unhealthy,check-certificate,check-update-result,container-size,cpu-list,data-size,default-dns,default-healthcheck-interval,default-healthcheck-retries,default-healthcheck-start-interval,default-healthcheck-start-period,default-healthcheck-timeout,default-stop-signal,dns,healthcheck-interval,healthcheck-retries,healthcheck-start-interval,healthcheck-start-period,healthcheck-timeout,ignore-remote-image-change,image-id,logging,memory-high,memory-max,os,privileged,restart-interval,restart-max-count,restart-policy,shm-size,start-on-boot,stop-on-unhealthy,stop-signal,stop-time,swap-current,swap-max`,
   "/dude/ros/address": `${tableSummaryFields["/dude/ros/address"]},broadcast,interface,netmask`,

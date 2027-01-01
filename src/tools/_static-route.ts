@@ -10,6 +10,7 @@ import {
 import { isRouterOS6, isRouterOS725OrLater } from "../core/routeros-v6";
 import { executeMikrotikCommand } from "../core/connector";
 import { rowId } from "./_row-operation";
+import { inspectArguments } from "./_checked-write";
 
 export const staticDestination = z.union([z.cidrv4(), z.cidrv6(), z.ipv4(), z.ipv6()]);
 
@@ -36,6 +37,18 @@ interface AddRouteArgs {
   suppress_hw_offload?: boolean;
   type?: "unicast" | "blackhole";
   route_tag?: number;
+}
+
+/** Offload suppression depends on the device and command, even across CHR releases. */
+export async function routeOffloadError(
+  menu: "/ip/route" | "/ipv6/route",
+  operation: "add" | "set",
+  ctx: ToolContext,
+) {
+  if (await isRouterOS6(ctx)) return "Error: RouterOS 6 lacks suppress-hw-offload.";
+  const args = await inspectArguments(`${menu}/${operation}`, ctx, true).catch(() => undefined);
+  if (!args?.has("suppress-hw-offload"))
+    return `Error: Cannot verify suppress-hw-offload for ${menu}/${operation}. No change sent.`;
 }
 
 /** RouterOS 6 has only the main IPv6 table and no blackhole type. */
@@ -104,7 +117,8 @@ export function staticRouteReset(
   const check = match();
   for (const [key, value] of Object.entries(expected)) {
     check.raw("and");
-    if (value === false || value === undefined || (key === "comment" && value === ""))
+    if (key === "suppress-hw-offload" && typeof value === "boolean") check.bool(key, value);
+    else if (value === false || value === undefined || (key === "comment" && value === ""))
       check.switch(key, false);
     else if (value === true) check.bool(key, true);
     else check.set(key, value);
@@ -127,6 +141,10 @@ export async function addStaticRoute(
   if (!a.copy_from && !a.gateway && a.type !== "blackhole" && !a.disabled)
     return "Error: Supply a gateway for a unicast route.";
   const legacy = await isRouterOS6(ctx);
+  if (a.suppress_hw_offload !== undefined) {
+    const issue = await routeOffloadError(ipv6 ? "/ipv6/route" : "/ip/route", "add", ctx);
+    if (issue) return issue;
+  }
   if (legacy && ipv6) {
     const issue = legacyIpv6RouteError(a);
     if (issue) return issue;
@@ -166,6 +184,8 @@ export async function addStaticRoute(
   if (!id?.startsWith("*"))
     return "Error: Route addition sent but unable to verify the new ID. Refresh before retrying.";
   const read = new Cmd(`${path} print detail where`).set(".id", id).raw("and static=yes");
+  if (a.suppress_hw_offload !== undefined)
+    read.raw("and").bool("suppress-hw-offload", a.suppress_hw_offload);
   const details = await executeMikrotikCommand(read.build(), ctx);
   if (readBackUnavailable(details) || !/(?:^|\s)dst-address=/.test(details))
     return `Error: Route ${id} was added but readback failed. Refresh before retrying.`;

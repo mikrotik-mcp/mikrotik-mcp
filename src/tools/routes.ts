@@ -3,7 +3,12 @@ import { addressLiteral, canonicalAddress, referenceCondition, rowId } from "./_
 import { measurementTime, checkGateway, routeDistance, unsetProperties } from "../core/schema";
 import { emptyRoutePrint, terse, printInventory, routePrintInput } from "./_terse";
 import { z } from "zod";
-import { addStaticRoute, routeCopyFrom, staticDestination } from "./_static-route";
+import {
+  addStaticRoute,
+  routeOffloadError,
+  routeCopyFrom,
+  staticDestination,
+} from "./_static-route";
 import { staticRouteUnset } from "../core/routeros-config-fields";
 import { monitorJSON, monitorOptions, monitorTiming } from "./_monitor";
 import { summaryFields } from "../core/routeros-menus";
@@ -58,9 +63,12 @@ const routeNotFound = (id: string): string => notFoundMessage("Route", id, "list
 async function readUpdatedRoute(
   id: string,
   ctx: Parameters<typeof executeMikrotikCommand>[1],
+  suppress?: boolean,
 ): Promise<string> {
   try {
-    const details = await executeMikrotikCommand(`/ip route print detail where .id=${id}`, ctx);
+    const read = new Cmd("/ip route print detail where").set(".id", id);
+    if (suppress !== undefined) read.raw("and").bool("suppress-hw-offload", suppress);
+    const details = await executeMikrotikCommand(read.build(), ctx);
     if (readBackUnavailable(details) || !/(?:^|\s)dst-address=/.test(details)) {
       throw new Error("read-back returned no usable route record");
     }
@@ -342,6 +350,10 @@ export const routeTools: ToolModule = [
     async handler(a, ctx) {
       if (a.type !== undefined && (a.unset?.includes("type") || a.unset?.includes("blackhole")))
         return "Error: Cannot set and clear the route type together.";
+      if (a.suppress_hw_offload !== undefined) {
+        const issue = await routeOffloadError("/ip/route", "set", ctx);
+        if (issue) return issue;
+      }
       ctx.info(`Updating route: route_id=${a.route_id}`);
       const id = await resolveRouteId(a.route_id, ctx);
       if (!id) return routeNotFound(a.route_id);
@@ -385,7 +397,7 @@ export const routeTools: ToolModule = [
       const result = await executeMikrotikCommand(built, ctx);
       if (looksLikeError(result)) return `Failed to update route: ${result}`;
 
-      const details = await readUpdatedRoute(id, ctx);
+      const details = await readUpdatedRoute(id, ctx, a.suppress_hw_offload);
       // Name the resolved .id: when the caller passed a row position, this is
       // the only way they can tell WHICH route actually changed.
       return `Route ${id} updated successfully:\n\n${details}`;

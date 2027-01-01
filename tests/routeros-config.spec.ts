@@ -8322,6 +8322,7 @@ test.each(["/routing/route", "/ipv6/route"])(
           comment: "",
           gateway: "2001:db8::3",
           "check-gateway": "ping",
+          "suppress-hw-offload": false,
           distance: 52,
         };
     const req = { menu, id: "*A", properties };
@@ -8368,7 +8369,10 @@ test.each(["/routing/route", "/ipv6/route"])(
     const read = command.mock.calls.at(-1)![0];
     expect(read).toContain("and !comment");
     expect(read).toContain(combined ? "gateway=2001:db8::2" : "gateway=2001:db8::3");
-    if (!combined) expect(read).toContain("check-gateway=ping");
+    if (!combined) {
+      expect(read).toContain("check-gateway=ping");
+      expect(read).toContain("suppress-hw-offload=no");
+    }
     result = "0";
     expect(await run(resetTool, apply)).toContain("unconfirmed");
     if (!combined) {

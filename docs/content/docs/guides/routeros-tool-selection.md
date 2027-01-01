@@ -740,6 +740,8 @@ RouterOS 7 can store `2001:db8::27` and `2001:db8::27/128` as separate destinati
 
 For routes, [interfaces](https://manual.mikrotik.com/docs/cli-reference/interface/) and [DHCP servers](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-server/), `where: "disabled=yes"` selects disabled entries. The tool sends native boolean comparisons for common flags because RouterOS 6.49.18 and 7.17.2 can miss matches when the value is quoted. Use `!disabled` to include entries where the flag is absent. An explicit `disabled=no` requires a stored negative value and can miss dynamic entries. In text comparisons such as `comment="yes"`, the value remains a string.
 
+On supported [IPv4](https://manual.mikrotik.com/docs/cli-reference/ip/route/) and [IPv6](https://manual.mikrotik.com/docs/cli-reference/ipv6/route/) routes, request `suppress-hw-offload` for the configured policy and `hw-offloaded` for the current state. An explicit `suppress-hw-offload=no` permits hardware offload without guaranteeing it. Use `describe_routeros_fields` with `live: true` for the operation you intend to run. CHR 7.17.2 accepted both settings in lab tests. CHR 7.25.3 and 7.26rc4 omitted this field.
+
 ## Reset a static route
 
 Read the current `.id`, `dst-address`, `routing-table` and forwarding settings with `read_routeros_table`. Use `change_static_route` for a targeted edit. If the listing returns a bare address, it checks that host with and without `/32` or `/128` on the same static row.
@@ -747,6 +749,7 @@ Read the current `.id`, `dst-address`, `routing-table` and forwarding settings w
 For `reset_routeros_properties`, supply the menu, a stable `id` and `properties`. Check the preview and management path before repeating the request with `confirm_target`. A reset can affect reachability. Stage changes with `disabled=true` when appropriate.
 
 - The [combined route table](https://manual.mikrotik.com/docs/cli-reference/routing/route/) is documented as read-only. CHR 7.26rc4 accepted `/routing/route/reset` on static IPv4 and IPv6 routes with `disabled` and `comment`. The gateway or blackhole flag survived. Distance, scope, target scope, gateway checks, preferred source and VRF interface overrides were cleared. Omitted comments persisted. Use an empty comment to clear one.
+- On supported devices, include `"suppress-hw-offload": true` in `properties` to keep a route excluded from hardware offload after reset. Check the preview before confirming.
 - On `/ip/route` and `/ipv6/route`, repeat the gateway or `blackhole=true` to retain it. Omitting both can remove the next hop. The tool rejects an enabled unicast route without a gateway and rejects a gateway combined with `blackhole=true`. Review omitted settings after the reset.
 
 ## Reset an isolated Fantasy routing rule
@@ -1729,6 +1732,8 @@ Legacy wireless rates retain the slash in `basic-rates-a/g`, `supported-rates-a/
 
 ## Hardware and optional package inventory
 
+For [Ethernet](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/), request `cable-settings` explicitly. On supported boards, read `poe-out`, `poe-priority`, `poe-voltage` and the power-cycle settings on the same row. The [PoE menu](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/poe/) also supports these power settings. A negative filter on a missing power field can match unrelated rows, so the tool checks support before filtering.
+
 `read_routeros_table` can project model-specific tables documented in the [MikroTik CLI reference](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/). For example, use `/interface/ethernet/switch/qos/profile` for traffic classes and `/interface/ethernet/switch/qos/port` for profile assignments. A switch chip may have different fields or no such menu. These paths are based on the manual and tested with mocked responses. Verify them on the intended model before relying on them.
 
 To find active [QoS profiles](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/qos/profile/) processed by the switch chip, use the following arguments with `read_routeros_table`.
@@ -1749,6 +1754,8 @@ For [switch ACLs](https://manual.mikrotik.com/docs/cli-reference/interface/ether
 The BFD authentication view excludes keys. The Back To Home file projection omits share URLs and keys. These views support inventory only. They do not provision keys, publish files or modify switch settings.
 
 ## CMR alerts
+
+For [CMR alerts](https://manual.mikrotik.com/docs/cli-reference/cmr/alert/), compare `devices` (covered devices), `devices-on` (active state alerts), `fired` (occurrences) and `action-failures` (failed actions) with `read_routeros_table`. Request `peer` and `auto-labels` on [devices](https://manual.mikrotik.com/docs/cli-reference/cmr/device/) or `links` on [layout links](https://manual.mikrotik.com/docs/cli-reference/cmr/layout/link/) for topology details.
 
 A new `/cmr/alert` needs at least one condition. State conditions must all match.
 Choose at most one event. The interface type and change describe one event, as do
