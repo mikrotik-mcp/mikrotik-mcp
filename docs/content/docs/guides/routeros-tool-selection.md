@@ -738,6 +738,8 @@ Use `exact_dst` on `list_routes` or `list_ipv6_routes`, or filter by `dst-addres
 
 RouterOS 7 can store `2001:db8::27` and `2001:db8::27/128` as separate destinations. Keep the suffix returned for the selected row. RouterOS 6 stores bare hosts as full-width prefixes, so exact lookups there add `/32` or `/128` when needed. Expanded IPv6 input also works for `get_ipv6_route` and exact filters. Regular expressions match the router's spelling.
 
+For route flags, `where: "disabled=yes"` selects disabled entries. Use `!disabled` to include entries where the flag is absent. An explicit `disabled=no` requires a stored negative value and can miss dynamic entries. In text comparisons such as `comment="yes"`, the value remains a string.
+
 ## Reset a static route
 
 Read the current `.id`, `dst-address`, `routing-table` and forwarding settings with `read_routeros_table`. Use `change_static_route` for a targeted edit. If the listing returns a bare address, it checks that host with and without `/32` or `/128` on the same static row.

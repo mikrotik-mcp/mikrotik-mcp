@@ -4000,6 +4000,31 @@ test("VXLAN reset infers IPv6, keeping the name only as a guard on 7.17.2", asyn
   expect(command.mock.calls.at(-1)?.[0]).toContain("value-name=vrf");
 });
 
+test.each(["/ip/route", "/ipv6/route", "/routing/route"])(
+  "%s keeps route flag values distinct from text and missing flags",
+  async (menu) => {
+    version.minor = 17;
+    version.patch = 2;
+    for (const [field, operator, value, expected] of [
+      ["disabled", "=", "yes", "disabled=yes"],
+      ["static", "!=", "false", "static!=no"],
+      ["active", "=", "no", "active=no"],
+      ["connect", "=", "true", "connect=yes"],
+      ["comment", "=", "yes", 'comment="yes"'],
+      ["disabled", "~", "yes", 'disabled~"yes"'],
+    ] as const) {
+      await run("read_routeros_table", {
+        menu,
+        count_only: true,
+        filters: [{ field, operator, value }],
+      });
+      expect(command.mock.lastCall?.[0]).toContain(`print count-only where ${expected}`);
+    }
+    await run("read_routeros_table", { menu, count_only: true, where: "!active and disabled=yes" });
+    expect(command.mock.lastCall?.[0]).toContain("!active and disabled=yes");
+  },
+);
+
 test("IPv6 prefixes keep their width in projected inventory and exact filters", async () => {
   version.minor = 17;
   version.patch = 2;

@@ -92,6 +92,12 @@ import {
 export { inventoryFields };
 
 type Menu = keyof typeof tableQueryFields;
+const routeFlags = new Set(
+  "active bgp bgp-mpls-vpn bgp-net blackhole connect dhcp disabled dynamic ecmp evpn filtered hw-offloaded inactive is-is isis ldp-address ldp-mapping modem ospf rip slaac static unreachable vpn".split(
+    " ",
+  ),
+);
+
 const legacyFields: Partial<Record<Menu, string>> = {
   "/interface/ethernet/pon": "name,status",
   "/routing/stats/memory": legacyMemoryFields,
@@ -1300,6 +1306,11 @@ export const inventoryTools: ToolModule = [
           if (time) return time;
         }
         if ((operator === "=" || operator === "!=") && typeof value === "string") {
+          // Quoted yes/no can miss on older CHR. Keep explicit no distinct from !flag.
+          if ((route || a.menu === "/routing/route") && routeFlags.has(key)) {
+            if (value === "yes" || value === "true") return `${key}${operator}yes`;
+            if (value === "no" || value === "false") return `${key}${operator}no`;
+          }
           if (
             field === "interfaces" &&
             (a.menu === "/routing/ospf/interface-template" ||
