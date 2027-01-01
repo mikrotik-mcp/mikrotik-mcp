@@ -202,7 +202,7 @@ export class MikroTikSSHClient {
    * when `opts.jump` is set. Resolves `true` on success, `false` on failure
    * (with the reason on `lastError`).
    */
-  async connect(): Promise<boolean> {
+  async connect(deadline?: AbortSignal): Promise<boolean> {
     if (this.client) return true;
     this.lastError = undefined;
     try {
@@ -212,14 +212,14 @@ export class MikroTikSSHClient {
       for (let j = this.opts.jump; j; j = j.jump) hops.unshift(j);
       let via: Client | undefined;
       for (const hop of hops) {
-        const { client } = await this.connectEndpoint(hop, via);
+        const { client } = await this.connectEndpoint(hop, via, deadline);
         this.bastions.push(client);
         via = client;
       }
 
       // Finally open the real session to the target (over the last hop's channel
       // when jumping, or directly when there were no hops).
-      const { client, host } = await this.connectEndpoint(this.opts, via);
+      const { client, host } = await this.connectEndpoint(this.opts, via, deadline);
       this.client = client;
       this.connectedHost = host;
       client.once("close", () => {
@@ -238,12 +238,15 @@ export class MikroTikSSHClient {
   private async connectEndpoint(
     o: SSHClientOptions,
     via?: Client,
+    deadline?: AbortSignal,
   ): Promise<{ client: Client; host: string }> {
     const port = o.port ?? 22;
     const { host, value: client } = await connectAddress(
       o.hosts?.() ?? [o.host],
       port,
       async (address, signal) => {
+        if (deadline) signal = AbortSignal.any([signal, deadline]);
+        signal.throwIfAborted();
         const sock = via
           ? await this.forwardOut(via, address, port, o.timeoutMs ?? 10_000, signal)
           : undefined;

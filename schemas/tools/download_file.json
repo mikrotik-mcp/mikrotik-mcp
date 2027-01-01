@@ -3,6 +3,16 @@
   "title": "download_file",
   "type": "object",
   "properties": {
+    "timeout_ms": {
+      "description": "Total SFTP connection and read budget, 1000–180000 ms.",
+      "type": "integer",
+      "minimum": 1000,
+      "maximum": 180000
+    },
+    "public_certificate": {
+      "description": "Read only one public PEM certificate from a root .crt file up to 4095 bytes over the command channel.",
+      "type": "boolean"
+    },
     "filename": {
       "type": "string",
       "description": "Name of the file on the device, e.g. 'cert.p12' or 'backup.backup'"

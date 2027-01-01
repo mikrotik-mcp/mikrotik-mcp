@@ -1,3 +1,4 @@
+import { rootCertificates } from "node:tls";
 import { primeCapabilities } from "../src/core/capability-cache";
 import { unknownCapabilities } from "../src/core/capability";
 import { parseVersion } from "../src/core/firmware-lifecycle";
@@ -535,4 +536,34 @@ test("encrypted backup resolves only dedicated secrets and never retries in plai
   } finally {
     vi.unstubAllEnvs();
   }
+});
+
+test("a bounded SFTP download uses one budget and classifies failures", async () => {
+  const args = { filename: "site.crt", timeout_ms: 2000 };
+  download
+    .mockRejectedValueOnce(new Error("connection timed out"))
+    .mockRejectedValueOnce(new Error("permission denied"));
+  expect(await tool("download_file").handler(args, ctx)).toContain("timed out");
+  expect(await tool("download_file").handler(args, ctx)).toContain("access denied");
+  expect(download).toHaveBeenCalledWith(ctx.device, args.filename, 2000);
+  expect(command).not.toHaveBeenCalled();
+});
+test("public CRT mode rejects extra blocks, private data and oversized responses", async () => {
+  const pem = rootCertificates[0].trim();
+  const args = { filename: "site.crt", public_certificate: true };
+  command.mockResolvedValueOnce(pem);
+  expect(await tool("download_file").handler(args, ctx)).toBe(
+    `FILE_CONTENT_BASE64:${Buffer.from(pem).toString("base64")}`,
+  );
+  for (const other of [
+    `${pem}\n-----BEGIN PRIVATE KEY-----`,
+    `${pem}\n${pem}`,
+    "x".repeat(4096),
+    "-----BEGIN CERTIFICATE-----\neA==\n-----END CERTIFICATE-----",
+  ]) {
+    command.mockResolvedValueOnce(other);
+    expect(await tool("download_file").handler(args, ctx)).toMatch(/^Error:/);
+  }
+  expect(command.mock.calls[0][0]).toContain("size<=4095");
+  expect(download).not.toHaveBeenCalled();
 });

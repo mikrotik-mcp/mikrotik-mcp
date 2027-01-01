@@ -222,3 +222,15 @@ test("continuous follow survives idle periods and releases the channel without a
   expect(s.channel.close).toHaveBeenCalledOnce();
   expect(vi.getTimerCount()).toBe(0);
 });
+
+test("a bounded SFTP download closes its channel and releases listeners on timeout", async () => {
+  vi.useFakeTimers();
+  const { client, connection, sftp } = fileSession();
+  const result = client.downloadFile("site.crt", 1500).catch((error: Error) => error);
+  await vi.advanceTimersByTimeAsync(1500);
+  expect(await result).toBeInstanceOf(Error);
+  expect(sftp.end).toHaveBeenCalledOnce();
+  expect(connection.listenerCount("close")).toBe(0);
+  expect(connection.listenerCount("error")).toBe(0);
+  expect(vi.getTimerCount()).toBe(0);
+});

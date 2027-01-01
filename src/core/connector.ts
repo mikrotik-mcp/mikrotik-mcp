@@ -394,6 +394,7 @@ export async function uploadFileToDevice(
 export async function downloadFileFromDevice(
   deviceName: string | undefined,
   remotePath: string,
+  timeoutMs?: number,
 ): Promise<Buffer> {
   const name = resolveDeviceName(deviceName);
   const dc = getDevice(deviceName);
@@ -404,12 +405,22 @@ export async function downloadFileFromDevice(
         "(stdout mode) instead of a binary backup.",
     );
   }
-  const ssh = new MikroTikSSHClient({ ...sshOptionsOf(dc), jump: resolveJump(dc) });
-  if (!(await ssh.connect())) {
+  const started = performance.now();
+  const deadline = timeoutMs === undefined ? undefined : AbortSignal.timeout(timeoutMs);
+  const ssh = new MikroTikSSHClient({
+    ...sshOptionsOf(dc),
+    jump: resolveJump(dc),
+    ...(timeoutMs === undefined ? {} : { timeoutMs }),
+  });
+  if (!(await ssh.connect(deadline))) {
+    if (deadline?.aborted) throw new Error("SFTP connection timed out.");
     throw new DeviceConnectionError(name, connectErrorMessage(name, dc, ssh.lastError));
   }
   try {
-    return await ssh.downloadFile(remotePath);
+    const remaining =
+      timeoutMs === undefined ? undefined : Math.ceil(timeoutMs - (performance.now() - started));
+    if (remaining !== undefined && remaining <= 0) throw new Error("SFTP connection timed out.");
+    return await ssh.downloadFile(remotePath, remaining);
   } finally {
     ssh.disconnect();
   }

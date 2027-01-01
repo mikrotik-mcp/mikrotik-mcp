@@ -5,7 +5,7 @@
  * importing scripts, and moving files on and off the device filesystem.
  */
 import { isRouterOS6, legacyPrint, legacyRows } from "../core/routeros-v6";
-import { createHash } from "node:crypto";
+import { X509Certificate, createHash } from "node:crypto";
 import { fingerprintOf } from "../core/approvals";
 import { inactiveManagerPath, guardManagerDatabase, managerDirectory } from "./user-manager";
 import { inspectArguments } from "./_checked-write";
@@ -934,12 +934,25 @@ export const backupTools: ToolModule = [
     description:
       "Downloads a file from the device filesystem over SFTP and returns its raw bytes base64-encoded" +
       " as `FILE_CONTENT_BASE64:<data>`. Works for any file type — `.backup`, `.rsc`, `.p12`" +
-      " certificates, keys, etc. Verifies file existence first (`/file print count-only`). The SSH" +
+      " certificates, keys, etc. By default checks existence first. Set timeout_ms for a single bounded SFTP download without a separate check. Use public_certificate instead to read one public CRT without SFTP. The SSH" +
       " user MUST have the `read` policy (and `sensitive` for `.backup` / certificate files) on" +
       " RouterOS for SFTP downloads to work. NOT available on MAC-Telnet devices (Layer-2 has no" +
       " file transfer). To list available files use `list_backups`; for file metadata use" +
       " `backup_info`; to push a file onto the device use `upload_file`.",
     inputSchema: {
+      timeout_ms: z
+        .number()
+        .int()
+        .min(1000)
+        .max(180000)
+        .optional()
+        .describe("Total SFTP connection and read budget, 1000–180000 ms."),
+      public_certificate: z
+        .boolean()
+        .optional()
+        .describe(
+          "Read only one public PEM certificate from a root .crt file up to 4095 bytes over the command channel.",
+        ),
       filename: z
         .string()
         .describe("Name of the file on the device, e.g. 'cert.p12' or 'backup.backup'"),
@@ -947,22 +960,57 @@ export const backupTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Downloading file: filename=${a.filename}`);
 
-      // Verify file exists on device before attempting SFTP download.
-      const count = await executeMikrotikCommand(
-        `/file print count-only where name=${quoteValue(a.filename)}`,
-        ctx,
-      );
-      if (count.trim() === "0") return `File '${a.filename}' not found on the device.`;
+      if (a.public_certificate) {
+        if (
+          a.timeout_ms !== undefined ||
+          !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,90}\.crt$/i.test(a.filename)
+        )
+          return "Error: Use a root .crt filename without an SFTP timeout.";
+        const find = new Cmd("/file find where")
+          .set("name", a.filename)
+          .raw("and size>0 and size<=4095");
+        const read = `:local ids [${find.build()}]; :if ([:len $ids]=1) do={ :put [/file get [:pick $ids 0] contents] }`;
+        const raw = await executeMikrotikCommand(read, ctx).catch(() => undefined);
+        if (raw === undefined)
+          return "Error: Public certificate read failed. Check connectivity and file permissions.";
+        const invalid = "Error: Expected exactly one public PEM certificate of at most 4095 bytes.";
+        const pem = raw.trim();
+        const match =
+          /^-----BEGIN CERTIFICATE-----\r?\n([a-zA-Z0-9+/=\r\n]+)\r?\n-----END CERTIFICATE-----$/.exec(
+            pem,
+          );
+        if (!match || Buffer.byteLength(pem) > 4095) return invalid;
+        try {
+          const cert = new X509Certificate(pem);
+          if (cert.raw.toString("base64") !== match[1].replace(/[\r\n]/g, "")) return invalid;
+          return `FILE_CONTENT_BASE64:${Buffer.from(pem).toString("base64")}`;
+        } catch {
+          return invalid;
+        }
+      }
 
       try {
-        const data = await downloadFileFromDevice(ctx.device, a.filename);
-        const encoded = data.toString("base64");
-        return `FILE_CONTENT_BASE64:${encoded}`;
+        if (a.timeout_ms === undefined) {
+          const count = await executeMikrotikCommand(
+            new Cmd("/file print count-only where").set("name", a.filename).build(),
+            ctx,
+          );
+          if (count.trim() === "0") return `File '${a.filename}' not found on the device.`;
+          if (count.trim() !== "1")
+            return "Error: Unable to verify file existence or read permission.";
+        }
+        const data = await downloadFileFromDevice(ctx.device, a.filename, a.timeout_ms);
+        return `FILE_CONTENT_BASE64:${data.toString("base64")}`;
       } catch (e) {
-        return (
-          `Failed to download '${a.filename}': ${e instanceof Error ? e.message : String(e)}. ` +
-          "Ensure the SSH user has the 'read' and 'sensitive' policies on RouterOS."
-        );
+        const reason = e instanceof Error ? e.message : String(e);
+        if (/permission|denied|authentication|auth methods/i.test(reason))
+          return "Error: SFTP access denied. Check credentials and RouterOS read and sensitive policies.";
+        if (/time[ -]?out|timed out|did not finish in/i.test(reason))
+          return "Error: Download timed out. Check connectivity or adjust timeout_ms.";
+        if (/no such file/i.test(reason)) return "Error: File not found.";
+        if (/MAC-Telnet/i.test(reason))
+          return "Error: SFTP requires SSH, unavailable over MAC-Telnet.";
+        return "Error: SFTP download failed. Check whether the device is offline or the connection closed.";
       }
     },
   }),

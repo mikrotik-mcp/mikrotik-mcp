@@ -106,11 +106,13 @@ Export one menu, such as ip firewall address-list, to a RouterOS .rsc script. Us
 
 **Download File from Device** · Risk: **read**
 
-Downloads a file from the device filesystem over SFTP and returns its raw bytes base64-encoded as `FILE_CONTENT_BASE64:<data>`. Works for any file type — `.backup`, `.rsc`, `.p12` certificates, keys, etc. Verifies file existence first (`/file print count-only`). The SSH user MUST have the `read` policy (and `sensitive` for `.backup` / certificate files) on RouterOS for SFTP downloads to work. NOT available on MAC-Telnet devices (Layer-2 has no file transfer). To list available files use `list_backups`; for file metadata use `backup_info`; to push a file onto the device use `upload_file`.
+Downloads a file from the device filesystem over SFTP and returns its raw bytes base64-encoded as `FILE_CONTENT_BASE64:<data>`. Works for any file type — `.backup`, `.rsc`, `.p12` certificates, keys, etc. By default checks existence first. Set timeout_ms for a single bounded SFTP download without a separate check. Use public_certificate instead to read one public CRT without SFTP. The SSH user MUST have the `read` policy (and `sensitive` for `.backup` / certificate files) on RouterOS for SFTP downloads to work. NOT available on MAC-Telnet devices (Layer-2 has no file transfer). To list available files use `list_backups`; for file metadata use `backup_info`; to push a file onto the device use `upload_file`.
 
-| Parameter  | Required | Definition                                                                             |
-| ---------- | -------- | -------------------------------------------------------------------------------------- |
-| `filename` | Yes      | Name of the file on the device, e.g. 'cert.p12' or 'backup.backup' `{"type":"string"}` |
+| Parameter            | Required | Definition                                                                                                                 |
+| -------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `timeout_ms`         | No       | Total SFTP connection and read budget, 1000–180000 ms. `{"type":"integer","minimum":1000,"maximum":180000}`                |
+| `public_certificate` | No       | Read only one public PEM certificate from a root .crt file up to 4095 bytes over the command channel. `{"type":"boolean"}` |
+| `filename`           | Yes      | Name of the file on the device, e.g. 'cert.p12' or 'backup.backup' `{"type":"string"}`                                     |
 
 ## upload_file
 
