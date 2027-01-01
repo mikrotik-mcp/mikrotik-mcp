@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="700" height="168" viewBox="0 0 700 168" fill="none" role="img" aria-labelledby="title desc">
+  <title id="title">MikroTik MCP</title>
+  <desc id="desc">Three network paths converge into the M. A packet follows the letter and fans out to three destinations.</desc>
+  <style>
+    .name { fill: #202321 }
+    .wires { color: #CDD2CA; stroke: currentColor }
+    @media (prefers-color-scheme: dark) {
+      .name { fill: #F8F7F2 }
+      .wires { color: #525960 }
+    }
+
+    .signal { display: none }
+    @media (prefers-reduced-motion: no-preference) {
+      .signal:not(:target) { display: inline }
+      .signal * { animation: 5s linear infinite }
+      .in { animation-name: receive }
+      .packet { animation-name: route }
+      .ring { animation-name: ping; animation-timing-function: ease-out }
+      .line { animation-name: send }
+      .out { animation-name: deliver }
+      .ports { animation-name: light }
+      @keyframes receive {
+        0% { stroke-dashoffset: 20 }
+        14%, 100% { stroke-dashoffset: -80 }
+      }
+      @keyframes route {
+        0%, 11% { stroke-dashoffset: 4 }
+        18% { stroke-dashoffset: -54 }
+        45% { stroke-dashoffset: -227 }
+        50%, 100% { stroke-dashoffset: -255 }
+      }
+      @keyframes ping {
+        0%, 44% { r: 5px; opacity: 0 }
+        45% { r: 5px; opacity: 1 }
+        60%, 100% { r: 28px; opacity: 0 }
+      }
+      @keyframes send {
+        0%, 46% { stroke-dashoffset: 4 }
+        73% { stroke-dashoffset: -414 }
+        77%, 100% { stroke-dashoffset: -480 }
+      }
+      @keyframes deliver {
+        0%, 73% { stroke-dashoffset: -80 }
+        84%, 100% { stroke-dashoffset: 20 }
+      }
+      @keyframes light {
+        0%, 78%, 99%, 100% { opacity: 0 }
+        82%, 86% { opacity: 1 }
+      }
+    }
+  </style>
+  <defs>
+    <linearGradient id="tile" x2="1" y2="1">
+      <stop stop-color="#FC8054"/>
+      <stop offset="1" stop-color="#EB5735"/>
+    </linearGradient>
+    <path id="lanes" d="M24 82H52C70 82 70 108 88 108M12 108H88M24 134H52C70 134 70 108 88 108"/>
+    <g id="nodes" fill="currentColor">
+      <circle cx="24" cy="82" r="4"/>
+      <circle cx="12" cy="108" r="4"/>
+      <circle cx="24" cy="134" r="4"/>
+    </g>
+    <path id="route" d="M88 108H142V61L170 89L198 61V108"/>
+    <path id="link" d="M198 108H612"/>
+  </defs>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <g class="wires" stroke-width="2">
+      <use xlink:href="#lanes"/>
+      <use xlink:href="#lanes" transform="translate(700) scale(-1 1)"/>
+      <path d="M88 108H612"/>
+      <use xlink:href="#nodes" stroke-width="4"/>
+      <use xlink:href="#nodes" stroke-width="4" transform="translate(700) scale(-1 1)"/>
+    </g>
+    <rect x="112" y="26" width="116" height="116" rx="32" fill="url(#tile)"/>
+    <path d="M142 108V61L170 89L198 61V90" stroke="#FFFCF5" stroke-width="9"/>
+    <circle cx="198" cy="108" r="5" fill="#FFFCF5"/>
+    <g id="still" class="signal" color="#F2653D" stroke="currentColor" stroke-width="4">
+      <use class="in" xlink:href="#lanes" stroke-dasharray="16 100"/>
+      <!-- Each tail ends at the start of the next dash cycle, aligned with the packet. -->
+      <g class="packet">
+        <use xlink:href="#route" stroke="#FFB079" stroke-width="6" stroke-dasharray="0 278 22 0"/>
+        <use xlink:href="#route" stroke="#FFFCF5" stroke-width="13" stroke-dasharray="0 300"/>
+        <use xlink:href="#route" stroke="#D94317" stroke-width="8" stroke-dasharray="0 300"/>
+      </g>
+      <circle class="ring" cx="198" cy="108" stroke="#FFFCF5" stroke-width="2"/>
+      <g class="line">
+        <use xlink:href="#link" stroke="#FF8F66" stroke-dasharray="0 446 54 0"/>
+        <use xlink:href="#link" stroke="#FFFCF5" stroke-width="11" stroke-dasharray="0 500"/>
+        <use xlink:href="#link" stroke-width="8" stroke-dasharray="0 500"/>
+      </g>
+      <g transform="translate(700) scale(-1 1)">
+        <use class="out" xlink:href="#lanes" stroke-dasharray="16 100"/>
+        <use class="ports" xlink:href="#nodes"/>
+      </g>
+    </g>
+  </g>
+  <text class="name" x="257" y="88" font-family="Helvetica Neue, Helvetica, Arial, sans-serif"
+        font-size="56" font-weight="600" letter-spacing="-2" textLength="344" lengthAdjust="spacingAndGlyphs">MikroTik <tspan fill="#F2653D">MCP</tspan></text>
+</svg>

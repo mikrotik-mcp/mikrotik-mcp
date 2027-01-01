@@ -1,0 +1,48 @@
+name: README contributors
+
+on:
+  push:
+    branches: [master]
+  schedule:
+    # GitHub can cache the contributor list for several hours after a push.
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: readme-contributors
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          sparse-checkout: scripts
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+      - name: Render circular avatars
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/contributors?per_page=100" |
+            bun scripts/contributors.ts > "$RUNNER_TEMP/contributors.svg"
+      - name: Publish changed avatars
+        run: |
+          if git ls-remote --exit-code origin refs/heads/contributors; then
+            git fetch --depth=1 origin refs/heads/contributors
+            git switch --detach FETCH_HEAD
+          else
+            git switch --orphan contributors
+          fi
+          mv "$RUNNER_TEMP/contributors.svg" contributors.svg
+          git add -- contributors.svg
+          git diff --cached --quiet && exit 0
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "docs: refresh contributor avatars"
+          git push origin HEAD:refs/heads/contributors
