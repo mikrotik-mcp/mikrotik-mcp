@@ -527,6 +527,10 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
       delete args.prefix;
       args.iaid = 0;
     }
+    if (tool.name === "add_dhcp_client") {
+      delete args.host_name;
+      delete args.client_id;
+    }
     if (tool.name === "add_ipv6_dhcp_relay") delete args.delay_time;
     if (tool.name === "add_bridge_port") {
       delete args.trusted_ipsg;
@@ -558,7 +562,7 @@ test.each(optionalCases)(
       tool.name.includes("_dot1x_") ||
       tool.name.endsWith("_ipv6_pool") ||
       tool.name === "add_ipv6_address" ||
-      tool.name === "add_ipv6_dhcp_client" ||
+      dhcpAdds.has(tool.name) ||
       tool.name === "add_ipv6_nd_prefix"
     )
       primeCapabilities(ctx.device, { ...unknownCapabilities(), version: parseVersion("7.26") });

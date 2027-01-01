@@ -1,6 +1,5 @@
 /** IPv4 DHCP client — `/ip dhcp-client` (get an address/gateway/DNS on an interface). */
-import { isRouterOS725OrLater } from "../core/routeros-v6";
-import { addDhcpService, changeDhcpService, getDhcpService } from "./_dhcp-service";
+import { dhcpInputError, addDhcpService, changeDhcpService, getDhcpService } from "./_dhcp-service";
 import { z } from "zod";
 import { printDhcpService, dhcpClientInput } from "./_terse";
 import { addSelectors } from "./_create-rule";
@@ -97,12 +96,6 @@ export const ipDhcpClientTools: ToolModule = [
       comment: z.string().optional(),
     },
     async handler(a, ctx) {
-      if (
-        (a.host_name !== undefined || a.client_id !== undefined) &&
-        (await isRouterOS725OrLater(ctx))
-      )
-        return "Error: Use dhcp_options with configured DHCP options 12 and 61 instead of host_name or client_id.";
-      if (a.copy_from && !a.name) return "Error: Supply a new name for the DHCP client copy.";
       ctx.info(`Adding DHCP client on ${a.interface}`);
       const cmd = new Cmd("/ip dhcp-client add")
         .set("interface", a.interface)
@@ -172,11 +165,8 @@ export const ipDhcpClientTools: ToolModule = [
       disabled: z.boolean().optional(),
     },
     async handler(a, ctx) {
-      if (
-        (a.host_name !== undefined || a.client_id !== undefined) &&
-        (await isRouterOS725OrLater(ctx))
-      )
-        return "Error: Use dhcp_options with configured DHCP options 12 and 61 instead of host_name or client_id.";
+      const error = await dhcpInputError(menu, ctx, a);
+      if (error) return error;
       ctx.info(`Updating DHCP client on ${a.interface}`);
       const row = await prepareEventChange(ctx, menu, a.interface, a.new_interface ?? a.interface, {
         script: a.script,

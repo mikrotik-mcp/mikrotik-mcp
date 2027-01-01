@@ -1186,6 +1186,149 @@ test.each([6, 7])(
   },
 );
 
+test.each([
+  ["create_ipv6_dhcp_server", "/ipv6/dhcp-server", "ignore-ia-na-bindings", false],
+  ["add_ipv6_dhcp_relay", "/ipv6/dhcp-relay", "store-relayed-bindings", false],
+  ["create_dhcp_server", "/ip/dhcp-server", "add-dns-entries", true],
+  ["add_dhcp_client", "/ip/dhcp-client", "dscp", 0],
+] as const)(
+  "%s rejects unavailable %s options before add, edit and filter on 7.17.2",
+  async (tool, menu, field, value) => {
+    version.minor = 17;
+    version.patch = 2;
+    const input = { interface: "lan", [field.replaceAll("-", "_")]: value };
+    expect(
+      await run(tool, {
+        ...input,
+        name: menu === "/ip/dhcp-client" ? undefined : "srv",
+        dhcp_server: "2001:db8::1",
+      }),
+    ).toContain(field);
+    const edit =
+      menu === "/ip/dhcp-client"
+        ? await run("set_dhcp_client", input)
+        : await run("edit_routeros_item", {
+            menu,
+            id: "*1",
+            confirm_target: `${menu} *1`,
+            properties: { [field]: value },
+          });
+    expect(edit).toContain(field);
+    for (const selector of [
+      { fields: [field] },
+      { count_only: true, where: `!${field}` },
+      { id: "*1", value_name: field },
+    ])
+      expect(await run("read_routeros_table", { menu, ...selector })).toContain(field);
+    expect(command).not.toHaveBeenCalled();
+  },
+);
+
+test("DHCPv6 server dns-none is unavailable on 7.25.3 even with explicit false", async () => {
+  version.minor = 25;
+  version.patch = 3;
+  expect(
+    await run("create_ipv6_dhcp_server", { name: "d", interface: "lan", dns_none: false }),
+  ).toContain("dns-none");
+  expect(
+    await run("reset_routeros_properties", {
+      menu: "/ipv6/dhcp-server",
+      id: "*1",
+      properties: { name: "d", interface: "lan", disabled: true, "dns-none": false },
+    }),
+  ).toContain("dns-none");
+  expect(command).not.toHaveBeenCalled();
+});
+
+test.each([6, 7])(
+  "RouterOS %i legacy DHCP clients copy without a name and reject deprecated identifiers",
+  async (major) => {
+    version.major = major;
+    version.minor = 17;
+    version.patch = 2;
+    try {
+      expect(await run("list_dhcp_clients", { exact_name: "wan" })).toContain("exact_interface");
+      expect(await run("add_dhcp_client", { interface: "wan", host_name: "old" })).toContain(
+        "dhcp_options",
+      );
+      expect(await run("set_dhcp_client", { interface: "wan", client_id: "old" })).toContain(
+        "dhcp_options",
+      );
+      expect(command).not.toHaveBeenCalled();
+      command.mockResolvedValueOnce("1").mockResolvedValueOnce("1").mockResolvedValueOnce("*F");
+      expect(
+        await run("add_dhcp_client", { interface: "lan", copy_from: "*A", disabled: true }),
+      ).toContain("verified *F");
+      expect(command.mock.calls[2]?.[0]).toContain("interface=lan disabled=yes copy-from=*A");
+      command.mockClear();
+      const reset = {
+        menu: "/ip/dhcp-client",
+        id: "*A",
+        properties: { interface: "wan", disabled: true },
+      };
+      if (major === 6) {
+        expect(await run("reset_routeros_properties", reset)).toContain("set_dhcp_client");
+        expect(command).not.toHaveBeenCalled();
+      } else {
+        command
+          .mockResolvedValueOnce("1")
+          .mockResolvedValueOnce(
+            "self reset cmd\nchild numbers arg\nchild interface arg\nchild disabled arg\nchild script arg",
+          )
+          .mockResolvedValueOnce("1")
+          .mockResolvedValueOnce("a".repeat(128));
+        const plan = JSON.parse(z.string().parse(await run("reset_routeros_properties", reset)));
+        expect(plan.command).toContain("interface=wan disabled=yes");
+        expect(plan.command).not.toContain("name=");
+      }
+    } finally {
+      version.major = 7;
+    }
+  },
+);
+
+test("RouterOS 6 reads DHCP flags by stable ID and uses one server pool for delegated prefixes", async () => {
+  version.major = 6;
+  try {
+    const args = { name: "srv", interface: "lan", disabled: true };
+    expect(
+      await run("create_ipv6_dhcp_server", { ...args, address_pool: "v6", prefix_pool: "pd" }),
+    ).toContain("single prefix pool");
+    for (const tool of ["add_ip_dhcp_relay", "update_ip_dhcp_relay"])
+      expect(
+        await run(tool, { ...args, dhcp_server: "192.0.2.1", local_address_as_src_ip: false }),
+      ).toContain("local-address-as-src-ip");
+    expect(command).not.toHaveBeenCalled();
+    for (const prefix_pool of [undefined, "pd"]) {
+      command
+        .mockClear()
+        .mockResolvedValueOnce("1")
+        .mockResolvedValueOnce("*F")
+        .mockResolvedValueOnce("*F name=srv");
+      await run("create_ipv6_dhcp_server", { ...args, prefix_pool });
+      const add = command.mock.calls[1]?.[0];
+      expect(add).toContain(`address-pool=${prefix_pool ?? "static-only"}`);
+      expect(add).not.toContain("prefix-pool=");
+    }
+    for (const menu of [
+      "/ip/dhcp-server",
+      "/ipv6/dhcp-server",
+      "/ip/dhcp-client",
+      "/ip/dhcp-relay",
+      "/ipv6/dhcp-relay",
+    ]) {
+      command.mockResolvedValueOnce("1\n2:*A,\n5:false,");
+      const page = await run("read_routeros_table", { menu, fields: ["disabled"] });
+      expect(JSON.parse(z.string().parse(page)).rows[0].disabled).toBe("false");
+      expect(command.mock.lastCall?.[0]).toContain(
+        `[${menu.replace("/dhcp-", " dhcp-")} get number=$ref]`,
+      );
+    }
+  } finally {
+    version.major = 7;
+  }
+});
+
 test("DHCP masks and custom identifiers are checked at creation, including zero", async () => {
   const network = "192.0.2.0/24";
   const client = { interface: "ether1", request: "address", disabled: true };

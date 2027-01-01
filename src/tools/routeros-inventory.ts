@@ -21,6 +21,7 @@ import {
   isRouterOS6Or7172,
   missingPoolFields,
   missingAddressFields,
+  isDhcpServiceMenu,
   modbusTimingFields,
   isRouterOS7172,
   ripAfi,
@@ -161,9 +162,7 @@ const since726: Partial<Record<Menu, readonly string[]>> = {
   "/cmr/upgrade/job": ["disabled"],
   "/routing/bgp/evpn/esi": ["inactive"],
   "/iot/lora": ["ftime-mode"],
-  "/ip/dhcp-client": ["cmr-address"],
   "/ip/dhcp-server/network": ["cmr-none", "cmr-server"],
-  "/ipv6/dhcp-server": ["dns-none"],
   "/ipv6/pool": ["address-lists"],
   "/tool/netwatch": netwatch726Fields,
   "/user-manager/user/group": ["allowed-auth-methods", "offered-eap-methods"],
@@ -912,15 +911,17 @@ export const inventoryTools: ToolModule = [
       const link = isLinkMenu(a.menu) ? a.menu : undefined;
       const newer = since726[a.menu];
       const early = unavailable7172[a.menu];
-      const addressTable = [
-        "/ip/address",
-        "/ipv6/address",
-        "/ipv6/neighbor",
-        "/ipv6/nd",
-        "/ipv6/nd/prefix",
-        "/ipv6/dhcp-client",
-        "/ipv6/dhcp-server/binding",
-      ].includes(a.menu);
+      const dhcpService = isDhcpServiceMenu(a.menu);
+      const addressTable =
+        dhcpService ||
+        [
+          "/ip/address",
+          "/ipv6/address",
+          "/ipv6/neighbor",
+          "/ipv6/nd",
+          "/ipv6/nd/prefix",
+          "/ipv6/dhcp-server/binding",
+        ].includes(a.menu);
       const pool =
         a.menu === "/ip/pool" || a.menu === "/ipv6/pool" ? missingPoolFields[a.menu] : undefined;
       const version =
@@ -1485,7 +1486,7 @@ export const inventoryTools: ToolModule = [
                 a.menu === "/ipv6/nd/proxy" ||
                 a.menu === "/ipv6/nd/prefix" ||
                 a.menu === "/ip/dhcp-server/alert" ||
-                /^\/ip(?:v6)?\/dhcp-(client|server|relay)$/.test(a.menu))) ||
+                dhcpService)) ||
             (a.menu === "/ipv6/nd/prefix" && field === "6to4-interface") ||
             (a.menu === "/ipv6/neighbor" && (field === "interface" || field === "vrf")) ||
             ((a.menu === "/ip/address" || a.menu === "/ipv6/address") &&
@@ -1768,7 +1769,7 @@ export const inventoryTools: ToolModule = [
         a.get_all ||
         !!link ||
         (a.menu === "/interface/ethernet" && !a.print_mode) ||
-        a.menu === "/ipv6/dhcp-client" ||
+        dhcpService ||
         (a.menu === "/ipv6/dhcp-server/binding" && !a.print_mode) ||
         route ||
         legacyNetwatch ||

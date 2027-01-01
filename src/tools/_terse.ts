@@ -17,6 +17,7 @@ import {
   routerOSVersion,
   printWithRowIds,
   missingAddressFields,
+  isRouterOS6Or7172,
 } from "../core/routeros-v6";
 import {
   tableQueryFields,
@@ -300,6 +301,8 @@ export async function printDhcpService(
   const where = filters.length ? ` where ${filters.join(" and ")}` : "";
   const version = await routerOSVersion(ctx.device);
   const legacy = version?.major === 6;
+  if (menu === "/ip dhcp-client" && a.exact_name && isRouterOS6Or7172(version))
+    return "Error: This RouterOS DHCP client has no name. Use exact_interface.";
   if (legacy && (a.print_mode || a.show_ids !== undefined))
     return "Error: Native DHCP layouts require RouterOS 7. Use the default read on RouterOS 6.";
   const fields = await dhcpPrintFields(menu, version, ctx);

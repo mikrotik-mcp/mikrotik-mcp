@@ -3,7 +3,6 @@ import { addDhcpService, changeDhcpService, getDhcpService } from "./_dhcp-servi
 import { z } from "zod";
 import { printDhcpService, dhcpClientInput } from "./_terse";
 import { addSelectors } from "./_create-rule";
-import { missingAddressFields, routerOSVersion } from "../core/routeros-v6";
 import { dhcpCustomId, dhcp6ClientStatus, dhcp6PoolLength, routeDistance } from "../core/schema";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -82,12 +81,6 @@ export const ipv6DhcpClientTools: ToolModule = [
       const request = a.request ?? (a.copy_from ? undefined : "prefix");
       if (request?.includes("prefix") && !a.pool_name?.trim() && !a.copy_from)
         return "Error: pool_name is required when request includes prefix.";
-      const version = await routerOSVersion(ctx.device);
-      const unsupported = missingAddressFields("/ipv6/dhcp-client", version).find(
-        (field) => a[field.replaceAll("-", "_") as keyof typeof a] !== undefined,
-      );
-      if (unsupported)
-        return `Error: RouterOS ${version?.major === 6 ? "6" : "7.17.2"} lacks ${unsupported} on ${menu}.`;
       ctx.info(`Adding DHCPv6 client: interface=${a.interface}`);
       const cmd = new Cmd("/ipv6 dhcp-client add")
         .set("interface", a.interface)

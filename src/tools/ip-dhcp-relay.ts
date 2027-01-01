@@ -1,5 +1,5 @@
 /** IPv4 DHCP Relay — `/ip dhcp-relay`. */
-import { addDhcpService, changeDhcpService, dhcpDetails } from "./_dhcp-service";
+import { dhcpInputError, addDhcpService, changeDhcpService, dhcpDetails } from "./_dhcp-service";
 import { z } from "zod";
 import { printDhcpService, dhcpRelayInput } from "./_terse";
 import { addSelectors } from "./_create-rule";
@@ -113,6 +113,8 @@ export const ipDhcpRelayTools: ToolModule = [
       unset: unsetProperties,
     },
     async handler(a, ctx) {
+      const unsupported = await dhcpInputError("/ip dhcp-relay", ctx, a);
+      if (unsupported) return unsupported;
       ctx.info(`Updating IPv4 DHCP relay: name=${a.name}`);
       if (a.interface !== undefined) {
         const error = await interfaceNameError(ctx, a.interface);

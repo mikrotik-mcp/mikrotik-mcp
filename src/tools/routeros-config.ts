@@ -408,6 +408,7 @@ import {
   missingIoT7172,
   isRouterOS6Or7172,
   missingAddressFields,
+  isDhcpServiceMenu,
   modbusTimingFields,
   isRouterOS7253,
   isRouterOS725OrLater,
@@ -2747,6 +2748,7 @@ function matchSettings(check: Cmd, fields: Record<string, string | number | bool
 function dhcpResetError(
   path: keyof typeof dhcpHooks,
   values: NonNullable<z.infer<typeof properties>>,
+  unnamedClient: boolean,
 ) {
   if (
     typeof values.interface !== "string" ||
@@ -2755,7 +2757,7 @@ function dhcpResetError(
   )
     return "Error: Supply interface and disabled explicitly for a DHCP reset.";
   if (
-    (path.endsWith("dhcp-server") || path === "/ip dhcp-client") &&
+    (path.endsWith("dhcp-server") || (path === "/ip dhcp-client" && !unnamedClient)) &&
     (typeof values.name !== "string" || !values.name.trim())
   )
     return "Error: Supply name. Reset otherwise clears the DHCP name.";
@@ -4243,12 +4245,11 @@ async function applyFields(
     const error = normalizeGroupMethods(changes, await legacyManagerGroups(ctx.device), !!row);
     if (error) return error;
   }
-  if (
-    menu === "/ipv6/address" ||
-    menu === "/ipv6/dhcp-client" ||
-    menu === "/ipv6/dhcp-server/binding"
-  ) {
-    const unsupported = missingAddressFields(menu, await routerOSVersion(ctx.device)).find(
+  if (menu === "/ipv6/address" || isDhcpServiceMenu(menu) || menu === "/ipv6/dhcp-server/binding") {
+    const version = await routerOSVersion(ctx.device);
+    if (reset && version?.major === 6 && menu === "/ip/dhcp-client")
+      return "Error: RouterOS 6 has no DHCP client reset. Use set_dhcp_client.";
+    const unsupported = missingAddressFields(menu, version).find(
       (key) => Object.hasOwn(changes, key) || unset.includes(key),
     );
     if (unsupported) return `Error: This RouterOS version lacks ${unsupported} on ${menu}.`;
@@ -6856,8 +6857,11 @@ export const routerConfigTools: ToolModule = [
       }
       if (dhcp) {
         const error =
-          dhcpResetError(dhcp, properties) ??
-          (await interfaceNameError(ctx, String(properties.interface)));
+          dhcpResetError(
+            dhcp,
+            properties,
+            dhcp === "/ip dhcp-client" && isRouterOS7172(await routerOSVersion(ctx.device)),
+          ) ?? (await interfaceNameError(ctx, String(properties.interface)));
         if (error) return error;
       }
       if (queue) {

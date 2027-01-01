@@ -2924,7 +2924,13 @@ On the server, [make-static](https://manual.mikrotik.com/docs/cli-reference/ip/d
 
 For [IPv4 DHCP servers](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-server/), use `client_mac_limit` on creation and `client-mac-limit` on edit or reset. Use `unlimited` to remove the cap. Zero is a separate stored value. All four CHR versions stored 2147483648 as 2147483647, so the tools reject higher values.
 
-Use `reset_routeros_properties` for `/ip/dhcp-client`, `/ipv6/dhcp-client`, `/ip/dhcp-server`, `/ipv6/dhcp-server` or `/ip/dhcp-server/alert`. Read the static row first. Supply its stable `id` and specify `interface` and `disabled` explicitly. Both servers and the IPv4 client require a name because a reset can erase it.
+Use `reset_routeros_properties` for `/ip/dhcp-client`, `/ipv6/dhcp-client`, `/ip/dhcp-server`, `/ipv6/dhcp-server` or `/ip/dhcp-server/alert`. Read the static row first. Supply its stable `id` and specify `interface` and `disabled` explicitly. Supply the server name and, on releases with named IPv4 clients, the client name. Reset can erase an omitted name. On 7.17.2 omit the IPv4 client name when copying or resetting. On RouterOS 6 copy without a name and use `set_dhcp_client` for changes. That version has no IPv4 DHCP client reset.
+
+For IPv4 client identification, configure DHCP options 12 and 61 and select them in `dhcp_options`. The four tested versions reject direct `host-name` and `client-id` writes. On 6.49.18 and 7.17.2 select the client by `exact_interface`. Both versions reject `name`, `dscp` and `use-broadcast`, even when the value is zero or the filter negates a field.
+
+On [DHCPv6 servers](https://manual.mikrotik.com/docs/cli-reference/ipv6/dhcp-server/), supply `prefix_pool` for delegation. RouterOS 6 uses a single `address-pool` for this purpose. On a new server the tool uses `static-only` if you omit the pool. Copies inherit the source pool. Use the actual field name `address-pool` for generic reads and edits on that version. RouterOS 7 can use a separate `address_pool` for individual addresses. The server option `dns-none` requires 7.26 or later.
+
+On 6.49.18 and 7.17.2 omit automatic DNS entry settings on both server families. The [DHCPv6 relay](https://manual.mikrotik.com/docs/cli-reference/ipv6/dhcp-relay/) also lacks `dhcp-options` and `store-relayed-bindings` on these versions. Use `describe_routeros_fields` with `live=true` to check the available columns on RouterOS 7.
 
 When requesting a delegated prefix, choose a pool prefix length from 32 to 128. It must be at least as long as the assigned prefix.
 

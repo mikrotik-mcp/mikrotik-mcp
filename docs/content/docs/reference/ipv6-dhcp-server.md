@@ -23,7 +23,7 @@ description: "DHCPv6 server, static bindings and custom options (`/ipv6 dhcp-ser
 Creates an IPv6 DHCPv6 server instance (`/ipv6 dhcp-server`) bound to a network interface, delegating prefixes or addresses from a named IPv6 pool. Use this to provision stateful DHCPv6 service on an interface. For IPv4 DHCP use create_dhcp_server; for pinning a prefix to a known client by DUID use add_ipv6_dhcp_binding. Returns public details including the created server's `.id` and omits event scripts.
 
 Argument notes:
-address_pool assigns addresses. Set prefix_pool for delegated prefixes.
+Set prefix_pool for delegated prefixes. RouterOS 7 also supports address_pool for addresses. On RouterOS 6 use only prefix_pool, sent as address-pool.
 lease_time: RouterOS duration string e.g. '1d', '12h', '30m'.
 rapid_commit: enable 2-message (Solicit/Reply) exchange.
 preference: server preference (0-255) used in multi-server deployments.

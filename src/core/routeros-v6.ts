@@ -55,13 +55,24 @@ export const missingPoolFields = {
   "/ipv6/pool": ["actual-prefix", "from-pool", "inactive"],
 } as const;
 
+/** Service rows share version checks across dedicated commands and table operations. */
+export function isDhcpServiceMenu(menu: string) {
+  return /^\/ip(?:v6)?\/dhcp-(?:client|relay|server)$/.test(menu);
+}
+
 /** Columns missing from older address tables can silently match all rows or none. */
 export function missingAddressFields(
   menu: string,
   version: Awaited<ReturnType<typeof routerOSVersion>>,
 ): readonly string[] {
-  if (!isRouterOS6Or7172(version)) return [];
   const v6 = version?.major === 6;
+  if (!isRouterOS6Or7172(version)) {
+    if (version?.major === 7 && version.minor < 26) {
+      if (menu === "/ipv6/dhcp-server") return ["dns-none"];
+      if (menu === "/ip/dhcp-client") return ["cmr-address"];
+    }
+    return [];
+  }
   switch (menu) {
     case "/ip/address":
       return v6 ? ["vrf", "slave"] : ["vrf"];
@@ -79,6 +90,42 @@ export function missingAddressFields(
     case "/ipv6/nd/prefix":
     case "/ipv6/nd/prefix/default":
       return ["dhcp6-pd-preferred"];
+    case "/ip/dhcp-client":
+      return [
+        "name",
+        "allow-reconfigure",
+        "check-gateway",
+        "custom-hostname-suffix",
+        "custom-source-mac-address",
+        "default-route-tables",
+        "dscp",
+        "cmr-address",
+        "reconfigure-last-counter",
+        "use-broadcast",
+        "vlan-priority",
+      ];
+    case "/ip/dhcp-relay":
+      return v6 ? ["dhcp-server-vrf", "local-address-as-src-ip"] : [];
+    case "/ipv6/dhcp-relay":
+      return ["dhcp-options", "store-relayed-bindings"];
+    case "/ip/dhcp-server":
+      return [
+        "add-dns-entries",
+        "add-dns-entries-suffix",
+        "dynamic-lease-identifiers",
+        "ipv6-only-preferred",
+        "support-broadband-tr101",
+        "use-reconfigure",
+        ...(v6 ? ["address-lists", "server-address"] : []),
+      ];
+    case "/ipv6/dhcp-server":
+      return [
+        "add-dns-entries",
+        "add-dns-entries-suffix",
+        "dns-none",
+        "ignore-ia-na-bindings",
+        ...(v6 ? ["address-lists", "prefix-pool", "use-reconfigure"] : []),
+      ];
     case "/ipv6/dhcp-client":
       return [
         "custom-iana-id",

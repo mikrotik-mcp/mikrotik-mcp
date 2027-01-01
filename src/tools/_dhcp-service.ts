@@ -8,7 +8,13 @@ import {
   readBackUnavailable,
 } from "../core/routeros";
 import { rowId } from "../core/routeros-menus";
-import { legacyPrint, routerOSVersion } from "../core/routeros-v6";
+import {
+  legacyPrint,
+  routerOSVersion,
+  missingAddressFields,
+  isRouterOS6Or7172,
+  isRouterOS725OrLater,
+} from "../core/routeros-v6";
 import { executeMikrotikCommand } from "../core/connector";
 import { redactSecrets } from "../utils";
 import { dhcpPrintFields } from "./_terse";
@@ -73,6 +79,28 @@ export async function getDhcpService(menu: Menu, ctx: ToolContext, target: strin
     : `${labels[menu].toUpperCase()} DETAILS:\n\n${result}`;
 }
 
+/** Reject unavailable flags even when their requested value is false or zero. */
+export async function dhcpInputError(menu: Menu, ctx: ToolContext, input: Record<string, unknown>) {
+  const version = await routerOSVersion(ctx.device);
+  if (menu === "/ip dhcp-client") {
+    if (
+      (input.host_name !== undefined || input.client_id !== undefined) &&
+      (isRouterOS6Or7172(version) || (await isRouterOS725OrLater(ctx)))
+    )
+      return "Error: Use dhcp_options with configured DHCP options 12 and 61 instead of host_name or client_id.";
+    if (input.copy_from && !input.name && !isRouterOS6Or7172(version))
+      return "Error: Supply a new name for the DHCP client copy.";
+  }
+  const unsupported = missingAddressFields(menu.replace(" ", "/"), version).find(
+    (field) => input[field.replaceAll("-", "_")] !== undefined,
+  );
+  if (unsupported && version) {
+    const release =
+      version.major === 6 ? "6" : `${version.major}.${version.minor}.${version.patch}`;
+    return `Error: RouterOS ${release} lacks ${unsupported} on ${menu}.`;
+  }
+}
+
 /** A unique abbreviation is accepted even by add. Check the destination by name before adding or copying. */
 export async function addDhcpService(
   menu: Menu,
@@ -81,7 +109,8 @@ export async function addDhcpService(
   input: { interface: string; name?: string; copy_from?: string; disabled?: boolean },
   script?: string,
 ) {
-  const error = await interfaceNameError(ctx, input.interface);
+  const error =
+    (await dhcpInputError(menu, ctx, input)) ?? (await interfaceNameError(ctx, input.interface));
   if (error) return error;
   if (input.copy_from) {
     if (menu !== "/ip dhcp-relay" && menu !== "/ipv6 dhcp-relay")

@@ -32,7 +32,7 @@ export const ipv6DhcpServerTools: ToolModule = [
       "For IPv4 DHCP use create_dhcp_server; for pinning a prefix to a known client by DUID use add_ipv6_dhcp_binding. " +
       "Returns public details including the created server's `.id` and omits event scripts.\n\n" +
       "Argument notes:\n" +
-      "    address_pool assigns addresses. Set prefix_pool for delegated prefixes.\n" +
+      "    Set prefix_pool for delegated prefixes. RouterOS 7 also supports address_pool for addresses. On RouterOS 6 use only prefix_pool, sent as address-pool.\n" +
       "    lease_time: RouterOS duration string e.g. '1d', '12h', '30m'.\n" +
       "    rapid_commit: enable 2-message (Solicit/Reply) exchange.\n" +
       "    preference: server preference (0-255) used in multi-server deployments.\n" +
@@ -85,10 +85,22 @@ export const ipv6DhcpServerTools: ToolModule = [
     },
     async handler(a, ctx) {
       ctx.info(`Creating DHCPv6 server: name=${a.name}, interface=${a.interface}`);
+      // RouterOS 6 delegates prefixes through its single mandatory address-pool.
+      const legacy = (await routerOSVersion(ctx.device))?.major === 6;
+      if (legacy && a.prefix_pool && a.address_pool)
+        return "Error: RouterOS 6 has a single prefix pool. Supply only prefix_pool.";
+      const input = legacy
+        ? {
+            ...a,
+            prefix_pool: undefined,
+            address_pool:
+              a.prefix_pool ?? a.address_pool ?? (a.copy_from ? undefined : "static-only"),
+          }
+        : a;
       const cmd = new Cmd("/ipv6 dhcp-server add")
         .set("name", a.name)
         .set("interface", a.interface)
-        .opt("address-pool", a.address_pool)
+        .opt("address-pool", input.address_pool)
         .opt("lease-time", a.lease_time)
         .opt("binding-script", a.binding_script)
         .bool("rapid-commit", a.rapid_commit)
@@ -101,14 +113,14 @@ export const ipv6DhcpServerTools: ToolModule = [
         .bool("allow-dual-stack-queue", a.allow_dual_stack_queue)
         .opt("parent-queue", a.parent_queue)
         .opt("dhcp-option", a.dhcp_option?.length ? a.dhcp_option.join(",") : undefined)
-        .opt("prefix-pool", a.prefix_pool)
+        .opt("prefix-pool", input.prefix_pool)
         .bool("use-reconfigure", a.use_reconfigure)
         .opt("address-lists", a.address_lists)
         .opt("insert-queue-before", a.insert_queue_before)
         .bool("ignore-ia-na-bindings", a.ignore_ia_na_bindings)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled);
-      return addDhcpService("/ipv6 dhcp-server", ctx, cmd, a, a.binding_script);
+      return addDhcpService("/ipv6 dhcp-server", ctx, cmd, input, a.binding_script);
     },
   }),
 
