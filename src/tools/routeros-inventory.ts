@@ -1,3 +1,4 @@
+import { poolPrefixCondition } from "./ipv6-pool";
 /** Fixed read projections from the RouterOS 7.25.3 and 7.26 trees and model-specific CLI reference.
  * Keep CLI fields and scope local. Do not select secrets, scripts or payloads.
  */
@@ -1569,6 +1570,11 @@ export const inventoryTools: ToolModule = [
         if (a.menu === "/ip/dhcp-server/lease" && field === "server" && value === "all") {
           if (operator === "=") return sharedLeaseCondition;
           if (operator === "!=") return `!${sharedLeaseCondition}`;
+        }
+        if (a.menu === "/ipv6/pool" && (operator === "=" || operator === "!=")) {
+          if (field === "prefix" && !isRouterOS6Or7172(version))
+            return poolPrefixCondition(value, operator);
+          if (field === "address-lists") return listCondition(field, value, operator);
         }
         const literal =
           (operator === "=" || operator === "!=") &&

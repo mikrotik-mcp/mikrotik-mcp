@@ -120,6 +120,10 @@ export function referenceCondition(
     | "type"
     | "user"
     | "profile"
+    | "address-lists"
+    | "comment"
+    | "prefix"
+    | "from-pool"
     | "limitation",
   value: string,
   operator: "=" | "!=" = "=",

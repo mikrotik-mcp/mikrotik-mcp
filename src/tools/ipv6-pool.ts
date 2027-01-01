@@ -1,8 +1,21 @@
 /** IPv6 address/prefix pools — `/ipv6 pool`. */
 import { inspectArguments } from "./_checked-write";
-import { addressLiteral, namedReferenceCondition, resolveSingleRowId } from "./_row-operation";
+import { hostOrNetwork } from "../core/schema";
+import {
+  addressLiteral,
+  canonicalAddress,
+  referenceCondition,
+  listCondition,
+  namedReferenceCondition,
+  resolveSingleRowId,
+} from "./_row-operation";
 import { bridgePrintInput, printInventory, nativeFlag } from "./_terse";
-import { printWithRowIds, isRouterOS6Or7172, routerOSVersion } from "../core/routeros-v6";
+import {
+  isRouterOS7172,
+  printWithRowIds,
+  isRouterOS6Or7172,
+  routerOSVersion,
+} from "../core/routeros-v6";
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
 import { addVerifiedRow, addSelectors } from "./_create-rule";
@@ -22,19 +35,77 @@ const menu = "/ipv6 pool";
 const parentError =
   "Error: This RouterOS version lacks IPv6 pool delegation from a parent. Use a static prefix.";
 const name = z.string().refine((v) => v.trim().length > 0, "Expected a non-empty pool name.");
-const addressLists = z
+const network = hostOrNetwork(6);
+export const poolPrefix = z
+  .cidrv6()
+  .refine((value) => network.safeParse(value).success, "Use a network prefix with zero host bits.");
+export const poolLists = z
   .string()
-  .trim()
-  .min(1)
+  .refine(
+    (value) => value === "" || value.split(",").every((item) => item.trim().length > 0),
+    "Use comma-separated list names without empty entries.",
+  );
+const addressLists = poolLists
   .optional()
   .describe(
-    "Comma-separated IPv6 firewall address lists. Requires support for address-lists (7.26).",
+    "Comma-separated IPv6 firewall address lists. Use an empty string to clear on supported routers (7.26).",
   );
+
+/** An automatic delegation has no configured prefix. Its assigned block is in actual-prefix. */
+export function poolPrefixCondition(value: string, operator: "=" | "!=" = "=") {
+  return canonicalAddress(value) === "::/0"
+    ? referenceCondition("prefix", "", operator)
+    : `prefix${operator}${addressLiteral(value)}`;
+}
+
+/** Preserve the allocation settings when older firmware would reset them both to zero. */
+export async function ipv6PoolReset(
+  device?: string,
+): Promise<{ required: string[]; warning: string; unsupported?: boolean }> {
+  const version = await routerOSVersion(device);
+  if (version?.major === 6)
+    return {
+      required: [],
+      warning: "RouterOS 6 has no IPv6 pool reset. Use update_ipv6_pool.",
+      unsupported: true,
+    };
+  if (isRouterOS7172(version))
+    return {
+      required: ["name", "prefix", "prefix-length"],
+      warning:
+        "Repeat name, prefix and prefix-length. Omitting allocation fields on 7.17.2 can reset the pool to ::/0 with a zero delegation length.",
+    };
+  return {
+    required: ["name"],
+    warning:
+      "Repeat the pool name. Omitted prefix and from-pool can persist. Use prefix=::/0 to request any parent allocation or an empty from-pool with a static prefix to detach. Repeat prefix-length to avoid a default of 64. Omitted address lists and comments can be cleared.",
+  };
+}
+
+/** Verify the stored configuration independently of a pending upstream allocation. */
+export function matchPoolFields(read: Cmd, fields: Record<string, unknown>) {
+  const prefix = fields.prefix,
+    parent = fields["from-pool"],
+    lists = fields["address-lists"];
+  if (fields["prefix-length"] !== undefined)
+    read.raw("and").set("prefix-length", Number(fields["prefix-length"]));
+  if (typeof parent === "string") {
+    if (parent) read.raw("and").set("from-pool", parent);
+    else read.raw("and").raw(referenceCondition("from-pool", ""));
+  }
+  if (typeof prefix === "string") read.raw("and").raw(poolPrefixCondition(prefix));
+  if (typeof lists === "string") read.raw("and").raw(listCondition("address-lists", lists));
+  if (typeof fields.comment === "string")
+    read.raw("and").raw(referenceCondition("comment", fields.comment));
+  return read;
+}
+
 async function supportsLists(op: "add" | "set", ctx: ToolContext) {
   return (await inspectArguments(`/ipv6/pool/${op}`, ctx))?.has("address-lists");
 }
 
-function lengthError(prefix?: string, length?: number) {
+/** A client delegation must fit within its source block. */
+export function poolLengthError(prefix?: string, length?: number) {
   if (prefix && length !== undefined && length < Number(prefix.split("/")[1]))
     return "Error: prefix_length must be at least the supplied prefix length.";
 }
@@ -44,18 +115,30 @@ async function poolResult(
   expectedName: string,
   action: "created" | "updated",
   ctx: ToolContext,
-  input: { prefix_length?: number; from_pool?: string },
+  input: {
+    prefix_length?: number;
+    from_pool?: string;
+    prefix?: string;
+    address_lists?: string;
+    comment?: string;
+  },
 ) {
   const read = new Cmd("/ipv6 pool print detail show-ids where")
     .set(".id", id)
     .raw("and")
     .set("name", expectedName);
-  if (input.prefix_length !== undefined) read.raw("and").set("prefix-length", input.prefix_length);
-  if (input.from_pool) read.raw("and").set("from-pool", input.from_pool);
+  matchPoolFields(read, {
+    "prefix-length": input.prefix_length,
+    "from-pool": input.from_pool,
+    prefix: input.prefix,
+    "address-lists": input.address_lists,
+    comment: input.comment,
+  });
   const details = await executeMikrotikCommand(await printWithRowIds(read.build(), ctx), ctx).catch(
     () => "",
   );
-  return readBackUnavailable(details) || details.match(/^[ \t]*(\*[\dA-F]+)\s/im)?.[1] !== id
+  return readBackUnavailable(details) ||
+    details.match(/^[ \t]*(\*[\dA-F]+)\s/im)?.[1]?.toUpperCase() !== id.toUpperCase()
     ? `Error: IPv6 pool ${id} ${action} but read-back unverified. Inspect the pool before retrying.`
     : `IPv6 pool ${action} successfully (.id=${id}):\n\n${details}`;
 }
@@ -73,38 +156,58 @@ export const ipv6PoolTools: ToolModule = [
       "Use `prefix` for a static block (e.g. `2001:db8::/48`) or `from_pool` to acquire it dynamically. " +
       "`prefix_length` is the size of each carved delegation (e.g. 64) and must be " +
       "equal to or longer than the pool prefix length. When both prefix and from_pool are supplied, prefix requests a specific parent allocation. " +
+      "Copies can inherit prefix_length and the parent. Replace a static source prefix to avoid overlapping pools. " +
       "Returns the saved pool. A pending upstream pool can leave it inactive. Check actual-prefix before assigning clients.",
     inputSchema: {
       copy_from: addSelectors.copy_from,
       name,
-      from_pool: z.string().trim().min(1).optional(),
-      prefix: z.cidrv6().optional().describe("Overall block, e.g. '2001:db8::/48'"),
+      from_pool: z
+        .union([z.literal(""), z.string().trim().min(1)])
+        .optional()
+        .describe(
+          "Parent pool name. To detach a copy, supply an empty string and a static prefix.",
+        ),
+      prefix: poolPrefix.optional().describe("Overall block, e.g. '2001:db8::/48'"),
       address_lists: addressLists,
       prefix_length: z
         .number()
         .int()
         .min(1)
         .max(128)
-        .describe("Size of each carved delegation, e.g. 64"),
+        .optional()
+        .describe("Size of each delegation, e.g. 64. Required unless inherited with copy_from."),
       comment: z.string().optional(),
     },
     async handler(a, ctx) {
-      if ((!a.prefix || a.prefix === "::/0") && !a.from_pool)
+      if (!a.copy_from && a.prefix_length === undefined)
+        return "Error: Supply prefix_length for a new pool.";
+      if (!a.copy_from && (!a.prefix || canonicalAddress(a.prefix) === "::/0") && !a.from_pool)
         return "Error: Specify prefix or from_pool to create an IPv6 pool.";
-      const error = lengthError(a.prefix, a.prefix_length);
+      const error = poolLengthError(a.prefix, a.prefix_length);
       if (error) return error;
-      if (a.from_pool && isRouterOS6Or7172(await routerOSVersion(ctx.device))) return parentError;
-      if (a.address_lists && !(await supportsLists("add", ctx)))
+      if (a.from_pool === "" && (!a.copy_from || !a.prefix || a.prefix.endsWith("/0")))
+        return "Error: Use an empty from_pool only with copy_from and a static prefix.";
+      if (
+        (a.from_pool !== undefined || a.prefix?.endsWith("/0")) &&
+        isRouterOS6Or7172(await routerOSVersion(ctx.device))
+      )
+        return parentError;
+      if (a.address_lists !== undefined && !(await supportsLists("add", ctx)))
         return "Error: Cannot verify IPv6 pool address-lists support on this router.";
       ctx.info(`Creating IPv6 pool: name=${a.name}`);
       const builder = new Cmd("/ipv6 pool add")
         .set("name", a.name)
         .opt("prefix", a.prefix)
         .opt("from-pool", a.from_pool)
-        .set("prefix-length", a.prefix_length)
-        .opt("address-lists", a.address_lists)
+        .opt("prefix-length", a.prefix_length)
         .opt("comment", a.comment);
-      if (a.copy_from) return addVerifiedRow("/ipv6 pool", builder, ctx, a);
+      if (a.from_pool === "") builder.set("from-pool", "");
+      if (a.address_lists !== undefined) builder.set("address-lists", a.address_lists);
+      if (a.copy_from)
+        return addVerifiedRow(menu, builder, ctx, a, async (id) => {
+          const result = await poolResult(id, a.name, "created", ctx, a);
+          return result.startsWith("Error:") ? result : undefined;
+        });
       const cmd = builder.build();
 
       const result = await executeMikrotikCommand(`:put [${cmd}]`, ctx);
@@ -153,8 +256,13 @@ export const ipv6PoolTools: ToolModule = [
       if (a.prefix_filter) filters.push(`prefix~${quoted(a.prefix_filter)}`);
 
       if (a.exact_prefix && a.prefix_filter) return "Error: Choose exact_prefix or prefix_filter.";
-      if (a.exact_prefix) filters.push(`prefix=${addressLiteral(a.exact_prefix)}`);
       const version = await routerOSVersion(ctx.device);
+      if (a.exact_prefix)
+        filters.push(
+          isRouterOS6Or7172(version)
+            ? `prefix=${addressLiteral(a.exact_prefix)}`
+            : poolPrefixCondition(a.exact_prefix),
+        );
       if (
         (a.actual_prefix || a.from_pool || a.inactive !== undefined) &&
         isRouterOS6Or7172(version)
@@ -276,15 +384,17 @@ export const ipv6PoolTools: ToolModule = [
       "Returns the updated pool's full detail after the change.",
     inputSchema: {
       unset: z
-        .array(z.enum(["comment", "prefix", "from-pool", "from_pool"]))
+        .array(
+          z.enum(["comment", "prefix", "from-pool", "from_pool", "address-lists", "address_lists"]),
+        )
         .optional()
         .describe(
-          "Clear a preferred prefix to use the parent pool, detach the parent with a valid static prefix, or clear the comment.",
+          "Clear a preferred prefix to use the parent pool, detach the parent with a valid static prefix, or clear the address lists or comment.",
         ),
       name,
       new_name: name.optional(),
       from_pool: z.string().trim().min(1).optional(),
-      prefix: z.cidrv6().optional(),
+      prefix: poolPrefix.optional(),
       address_lists: addressLists,
       prefix_length: z.number().int().min(1).max(128).optional(),
       comment: z.string().optional(),
@@ -297,30 +407,40 @@ export const ipv6PoolTools: ToolModule = [
         clear.some((k) => a[k.replaceAll("-", "_") as keyof typeof a] !== undefined)
       )
         return "Error: Do not repeat a field or both set and clear it.";
-      const error = lengthError(a.prefix, a.prefix_length);
+      const error = poolLengthError(a.prefix, a.prefix_length);
       if (error) return error;
       if (
-        (a.from_pool || clear.includes("from-pool") || clear.includes("prefix")) &&
+        (a.from_pool ||
+          a.prefix?.endsWith("/0") ||
+          clear.includes("from-pool") ||
+          clear.includes("prefix")) &&
         isRouterOS6Or7172(await routerOSVersion(ctx.device))
       )
         return parentError;
+      const values = {
+        ...a,
+        prefix: clear.includes("prefix") ? "::/0" : a.prefix,
+        from_pool: clear.includes("from-pool") ? "" : a.from_pool,
+        address_lists: clear.includes("address-lists") ? "" : a.address_lists,
+        comment: clear.includes("comment") ? "" : a.comment,
+      };
       const cmd = new Cmd("/ipv6 pool set")
         .opt("name", a.new_name)
-        .opt("prefix", clear.includes("prefix") ? "::/0" : a.prefix)
+        .opt("prefix", values.prefix)
         .opt("prefix-length", a.prefix_length)
-        .opt("from-pool", a.from_pool)
-        .opt("address-lists", a.address_lists)
-        .opt("comment", clear.includes("comment") ? "" : a.comment);
-      if (clear.includes("from-pool")) cmd.set("from-pool", "");
+        .opt("comment", values.comment);
+      if (values.address_lists !== undefined) cmd.set("address-lists", values.address_lists);
+      if (values.from_pool !== undefined) cmd.set("from-pool", values.from_pool);
+
       if (cmd.build() === "/ipv6 pool set") return "No updates specified.";
-      if (a.address_lists && !(await supportsLists("set", ctx)))
+      if (values.address_lists !== undefined && !(await supportsLists("set", ctx)))
         return "Error: Cannot verify IPv6 pool address-lists support on this router.";
       const id = await resolveSingleRowId(menu, "name", a.name, undefined, ctx);
       if (!id) return "Error: IPv6 pool not found or name ambiguous.";
       cmd.set("numbers", id);
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to update IPv6 pool: ${result}`;
-      return poolResult(id, a.new_name ?? a.name, "updated", ctx, a);
+      return poolResult(id, a.new_name ?? a.name, "updated", ctx, values);
     },
   }),
 

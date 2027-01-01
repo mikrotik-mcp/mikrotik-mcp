@@ -229,3 +229,53 @@ test("pool layouts keep zero counters, upstream filters and the assigned prefix 
   );
   expect(execute).toHaveBeenCalledTimes(2);
 });
+
+test.each(["ip", "ipv6"])(
+  "%s pool readback matches the complete hexadecimal ID regardless of case",
+  async (family) => {
+    const tool = `update_${family}_pool`;
+    const args = { name: "lan", comment: "test" };
+    execute
+      .mockResolvedValueOnce("*a")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("*A name=lan");
+    expect(await call(tool, args)).toContain("success");
+    execute
+      .mockResolvedValueOnce("*a")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("*A0 name=lan");
+    expect(await call(tool, args)).toContain("unverified");
+  },
+);
+test("IPv6 pool copies can inherit the delegation length and verify their replacement prefix", async () => {
+  const input = { name: "copy", prefix: "2001:0db8:1::/48" };
+  expect(await call("create_ipv6_pool", input)).toContain("prefix_length");
+  await expect(
+    call("create_ipv6_pool", { ...input, prefix: "2001:db8:1::1/48", prefix_length: 64 }),
+  ).rejects.toThrow();
+  expect(execute).not.toHaveBeenCalled();
+  execute
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*a")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*A name=copy");
+  expect(await call("create_ipv6_pool", { ...input, copy_from: "*1" })).toContain("verified");
+  expect(execute.mock.calls[1][0]).not.toContain("prefix-length");
+  expect(execute.mock.lastCall?.[0]).toContain('prefix="2001:db8:1::/48"');
+});
+test("IPv6 pools explicitly clear address lists and check the stored empty list", async () => {
+  const name = "lab";
+  await expect(call("update_ipv6_pool", { name, address_lists: "a,,b" })).rejects.toThrow();
+  expect(
+    await call("update_ipv6_pool", { name, address_lists: "a", unset: ["address-lists"] }),
+  ).toContain("both set and clear");
+  expect(execute).not.toHaveBeenCalled();
+  execute
+    .mockResolvedValueOnce("child address-lists arg")
+    .mockResolvedValueOnce("*B")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("*B name=lab");
+  expect(await call("update_ipv6_pool", { name, unset: ["address_lists"] })).toContain("success");
+  expect(execute.mock.calls[2][0]).toContain('address-lists=""');
+  expect(execute.mock.lastCall?.[0]).toContain('[:tostr $"address-lists"]=""');
+});

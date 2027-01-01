@@ -4,11 +4,11 @@
   "type": "object",
   "properties": {
     "unset": {
-      "description": "Clear a preferred prefix to use the parent pool, detach the parent with a valid static prefix, or clear the comment.",
+      "description": "Clear a preferred prefix to use the parent pool, detach the parent with a valid static prefix, or clear the address lists or comment.",
       "type": "array",
       "items": {
         "type": "string",
-        "enum": ["comment", "prefix", "from-pool", "from_pool"]
+        "enum": ["comment", "prefix", "from-pool", "from_pool", "address-lists", "address_lists"]
       }
     },
     "name": {
@@ -27,9 +27,8 @@
       "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
     },
     "address_lists": {
-      "description": "Comma-separated IPv6 firewall address lists. Requires support for address-lists (7.26).",
-      "type": "string",
-      "minLength": 1
+      "description": "Comma-separated IPv6 firewall address lists. Use an empty string to clear on supported routers (7.26).",
+      "type": "string"
     },
     "prefix_length": {
       "type": "integer",

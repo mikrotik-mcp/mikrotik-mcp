@@ -3834,6 +3834,7 @@ test.each([
     expect(command).toHaveBeenCalledOnce();
     command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
     if (name === "add_ipv6_nd_prefix") command.mockResolvedValueOnce("1");
+    if (name === "create_ipv6_pool") command.mockResolvedValueOnce("*F name=p");
     expect(await run(name, { ...args, copy_from: "*A" })).toContain("verified *F");
     expect(command.mock.calls[2]?.[0]).toBe(`:put [${commandText} copy-from=*A]`);
   },
@@ -13617,6 +13618,42 @@ test.each([6, 7])(
     }
   },
 );
+test("IPv6 pool reset on 7.17.2 requires both allocation fields before preview", async () => {
+  version.minor = 17;
+  version.patch = 2;
+  const menu = "/ipv6/pool";
+  const info = JSON.parse(
+    z.string().parse(await run("describe_routeros_fields", { menu, operation: "reset" })),
+  );
+  expect(info.reset.required).toEqual(["name", "prefix", "prefix-length"]);
+  for (const properties of [
+    { name: "lab" },
+    { name: "lab", prefix: "2001:db8::/48" },
+    { name: "lab", "prefix-length": 64 },
+    { name: "lab", prefix: "::/0", "prefix-length": 56 },
+  ]) {
+    expect(await run("reset_routeros_properties", { menu, id: "*1", properties })).toMatch(
+      /^Error:/,
+    );
+  }
+  expect(command).not.toHaveBeenCalled();
+});
+test("IPv6 pool inventory compares automatic parent allocation and ordered address lists", async () => {
+  version.minor = 26;
+  command.mockResolvedValue("0");
+  for (const [field, value, expected] of [
+    ["prefix", "::/0", '[:tostr $"prefix"]=""'],
+    ["address-lists", "blue, red", '[:tostr $"address-lists"]="blue;red"'],
+  ] as const) {
+    await run("read_routeros_table", {
+      menu: "/ipv6/pool",
+      count_only: true,
+      filters: [{ field, operator: "=", value }],
+    });
+    expect(command.mock.lastCall?.[0]).toContain(expected);
+  }
+});
+
 test("RouterOS 6 verifies the actual pool ID and keeps terse and expansion reads bounded", async () => {
   version.major = 6;
   try {
@@ -13688,6 +13725,7 @@ test.each([6, 7])(
     try {
       for (const input of [{ used: 0 }, { available: 0 }, { total: 1 }])
         expect(await run("list_ip_pools", input)).toContain("lacks");
+      expect(await run("update_ipv6_pool", { name: "lab", prefix: "::/0" })).toContain("lacks");
       for (const input of [
         { inactive: false },
         { from_pool: "wan" },

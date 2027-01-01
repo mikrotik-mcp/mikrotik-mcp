@@ -52,7 +52,8 @@ async function poolResult(
   const details = await executeMikrotikCommand(await printWithRowIds(read.build(), ctx), ctx).catch(
     () => "",
   );
-  return readBackUnavailable(details) || details.trim().split(/\s+/, 1)[0] !== id
+  return readBackUnavailable(details) ||
+    details.trim().split(/\s+/, 1)[0]?.toUpperCase() !== id.toUpperCase()
     ? `Error: IP pool ${id} ${action} but read-back unverified. Inspect the pool before retrying.`
     : `IP pool ${action} successfully (.id=${id}):\n\n${details}`;
 }
