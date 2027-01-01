@@ -212,6 +212,8 @@ export const ipv6DhcpServerTools: ToolModule = [
       const version = await routerOSVersion(ctx.device);
       if (version?.major === 6 && iaType === "na")
         return "Error: RouterOS 6 supports DHCPv6 prefix delegation only.";
+      if (version?.major === 6 && (a.queue_type || a.parent_queue))
+        return "Error: RouterOS 6 lacks queue-type and parent-queue on DHCPv6 bindings.";
       // Older builds require a pool even when the operator supplies a fixed prefix.
       const fixed = !a.copy_from && (a.prefix || a.address) && isRouterOS6Or7172(version);
       ctx.info(`Adding DHCPv6 binding: duid=${a.duid}`);

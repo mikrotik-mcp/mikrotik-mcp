@@ -918,6 +918,7 @@ export const inventoryTools: ToolModule = [
         "/ipv6/neighbor",
         "/ipv6/nd",
         "/ipv6/nd/prefix",
+        "/ipv6/dhcp-client",
         "/ipv6/dhcp-server/binding",
       ].includes(a.menu);
       const pool =
@@ -1030,7 +1031,12 @@ export const inventoryTools: ToolModule = [
               : version?.major === 6
                 ? unavailable6[a.menu]
                 : undefined;
-      const unsupported = excluded?.find((key) => a.fields?.includes(key) || a.value_name === key);
+      const unsupported = excluded?.find(
+        (key) =>
+          a.fields?.includes(key) ||
+          a.value_name === key ||
+          a.filters?.some(({ field }) => field === key),
+      );
       if (
         a.menu === "/ipv6/nd" &&
         isRouterOS6Or7172(version) &&
@@ -1205,8 +1211,15 @@ export const inventoryTools: ToolModule = [
       const filters: z.infer<typeof tableFilter>[] = [];
       for (const filter of a.filters ?? []) {
         if (!supportsTableFilter(a.menu, filter, matchAny))
-          return "Error: Use simple flag values for boolean fields and AND for AH or ESP.";
+          return ["iaid", "custom-iana-id", "custom-iapd-id"].includes(filter.field)
+            ? "Error: Use a 32-bit DHCPv6 identifier for comparisons."
+            : "Error: Use simple flag values for boolean fields and AND for AH or ESP.";
         const { field, value } = filter;
+        // Older RouterOS ignores quoted hexadecimal IAIDs in binding comparisons.
+        if (field === "iaid" && typeof value === "string" && filter.operator !== "~") {
+          filters.push({ ...filter, value: String(Number(value)) });
+          continue;
+        }
         // The route manual uses ip4 in examples and ip in the current enum.
         if (
           a.menu === "/routing/route" &&
@@ -1755,6 +1768,8 @@ export const inventoryTools: ToolModule = [
         a.get_all ||
         !!link ||
         (a.menu === "/interface/ethernet" && !a.print_mode) ||
+        a.menu === "/ipv6/dhcp-client" ||
+        (a.menu === "/ipv6/dhcp-server/binding" && !a.print_mode) ||
         route ||
         legacyNetwatch ||
         a.menu === "/ipv6/pool/used" ||

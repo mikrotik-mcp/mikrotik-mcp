@@ -2910,7 +2910,9 @@ The device can advertise operations that it cannot perform. On CHR 7.26rc4, `/ap
 
 ## DHCP network masks and client identifiers
 
-For an [IPv4 DHCP network](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-server/network/), `netmask` accepts a contiguous dotted mask or a prefix length between 0 and 32. Zero uses the network's prefix. For a [DHCPv6 client](https://manual.mikrotik.com/docs/cli-reference/ipv6/dhcp-client/), `custom_iana_id` and `custom_iapd_id` accept unsigned 32-bit numbers, including zero and hexadecimal strings. On 7.17.2 omit both fields. Generic edits use `custom-iana-id` and `custom-iapd-id`.
+For an [IPv4 DHCP network](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-server/network/), `netmask` accepts a contiguous dotted mask or a prefix length between 0 and 32. Zero uses the network's prefix. For a [DHCPv6 client](https://manual.mikrotik.com/docs/cli-reference/ipv6/dhcp-client/), `custom_iana_id` and `custom_iapd_id` accept unsigned 32-bit numbers, including zero and hexadecimal strings. Omit both overrides on RouterOS 6 and 7.17.2. Generic edits use `custom-iana-id` and `custom-iapd-id`.
+
+Use `read_routeros_table` on `/ipv6/dhcp-client` to check `custom-iana-id` for addresses and `custom-iapd-id` for delegated prefixes. These columns show the configured overrides. To check what the server received, select `iaid`, `ia-type`, `address` and `status` on [DHCPv6 bindings](https://manual.mikrotik.com/docs/cli-reference/ipv6/dhcp-server/binding/). RouterOS 6 supports prefix delegation only. Omit `ia-type` on that version. The filter `iaid=0xffffffff` matches `4294967295` even on older releases. Values above this limit can wrap to zero on the router, so the tool rejects them. For a specific client, supply both `duid` and `iaid` to `list_ipv6_dhcp_bindings`.
 
 ## Renew a DHCP client or reserve a lease
 

@@ -1098,6 +1098,94 @@ test("MPLS tunnel edits cannot silently lose path settings on affected builds", 
   ).toContain("primary-path");
   expect(command).not.toHaveBeenCalled();
 });
+test.each([
+  ["/ipv6/dhcp-client", "custom-iana-id", "0"],
+  ["/ipv6/dhcp-client", "custom-iapd-id", "1k"],
+  ["/ipv6/dhcp-server/binding", "iaid", "0xFFFFFFFF"],
+])("%s reads %s without allowing IAID wraparound", async (menu, field, value) => {
+  const tool = "read_routeros_table";
+  const args = { menu, count_only: true };
+  for (const invalid of ["-1", "4294967296", "0x100000000", "1.5"]) {
+    expect(await run(tool, { ...args, filters: [{ field, value: invalid }] })).toContain("Error:");
+    expect(printSelection(`${menu}/print count-only where ${field}=${invalid}`)).toBeUndefined();
+  }
+  for (const name of ["duid", "custom-duid", "reconfigure-key"])
+    expect(await run(tool, { menu, fields: [name] })).toContain("Error:");
+  expect(command).not.toHaveBeenCalled();
+  expect(await run(tool, { ...args, where: `${field}=${value}` })).toBe("1");
+  expect(command.mock.lastCall?.[0]).toContain(
+    `${field}="${field === "iaid" ? "4294967295" : value}"`,
+  );
+  command.mockResolvedValueOnce("value=0");
+  expect(await run(tool, { menu, id: "*1", value_name: field })).toContain(`"${field}":"0"`);
+  expect(command.mock.lastCall?.[0]).toContain(`value-name=${field}`);
+});
+
+test.each([6, 7])(
+  "older RouterOS %i rejects unsupported DHCPv6 fields before I/O",
+  async (major) => {
+    version.major = major;
+    version.minor = 17;
+    version.patch = 2;
+    const menu = "/ipv6/dhcp-client";
+    try {
+      for (const field of [
+        "custom-iana-id",
+        "custom-iapd-id",
+        "check-gateway",
+        "validate-server-duid",
+      ]) {
+        expect(
+          await run("read_routeros_table", { menu, where: `!${field}`, count_only: true }),
+        ).toContain(field);
+        expect(await run("read_routeros_table", { menu, fields: [field] })).toContain(field);
+      }
+      expect(
+        await run("add_ipv6_dhcp_client", {
+          interface: "wan",
+          request: "address",
+          validate_server_duid: false,
+        }),
+      ).toContain("validate-server-duid");
+      expect(
+        await run("edit_routeros_item", {
+          menu,
+          id: "*A",
+          confirm_target: `${menu} *A`,
+          unset: ["custom-iapd-id"],
+        }),
+      ).toContain("custom-iapd-id");
+      if (major === 6) {
+        expect(
+          await run("add_ipv6_dhcp_binding", {
+            duid: "0x00030001020000000001",
+            iaid: 0,
+            queue_type: "default",
+          }),
+        ).toContain("queue-type");
+      }
+      expect(command).not.toHaveBeenCalled();
+      const binding = "/ipv6/dhcp-server/binding";
+      expect(
+        await run("read_routeros_table", {
+          menu: binding,
+          where: "iaid=0xffffffff",
+          count_only: true,
+        }),
+      ).toBe("1");
+      expect(command.mock.lastCall?.[0]).toContain('iaid="4294967295"');
+      if (major === 6) {
+        command.mockResolvedValueOnce("1\n2:*A,\n10:4294967295,");
+        const page = await run("read_routeros_table", { menu: binding, fields: ["iaid"] });
+        expect(JSON.parse(z.string().parse(page)).rows[0].iaid).toBe("4294967295");
+        expect(command.mock.lastCall?.[0]).toContain("[/ipv6 dhcp-server binding get number=$ref]");
+      }
+    } finally {
+      version.major = 7;
+    }
+  },
+);
+
 test("DHCP masks and custom identifiers are checked at creation, including zero", async () => {
   const network = "192.0.2.0/24";
   const client = { interface: "ether1", request: "address", disabled: true };

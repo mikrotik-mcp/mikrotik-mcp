@@ -558,6 +558,7 @@ test.each(optionalCases)(
       tool.name.includes("_dot1x_") ||
       tool.name.endsWith("_ipv6_pool") ||
       tool.name === "add_ipv6_address" ||
+      tool.name === "add_ipv6_dhcp_client" ||
       tool.name === "add_ipv6_nd_prefix"
     )
       primeCapabilities(ctx.device, { ...unknownCapabilities(), version: parseVersion("7.26") });

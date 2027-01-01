@@ -3,7 +3,7 @@ import { addDhcpService, changeDhcpService, getDhcpService } from "./_dhcp-servi
 import { z } from "zod";
 import { printDhcpService, dhcpClientInput } from "./_terse";
 import { addSelectors } from "./_create-rule";
-import { isRouterOS7172, routerOSVersion } from "../core/routeros-v6";
+import { missingAddressFields, routerOSVersion } from "../core/routeros-v6";
 import { dhcpCustomId, dhcp6ClientStatus, dhcp6PoolLength, routeDistance } from "../core/schema";
 import { WRITE_IDEMPOTENT, WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
@@ -82,11 +82,12 @@ export const ipv6DhcpClientTools: ToolModule = [
       const request = a.request ?? (a.copy_from ? undefined : "prefix");
       if (request?.includes("prefix") && !a.pool_name?.trim() && !a.copy_from)
         return "Error: pool_name is required when request includes prefix.";
-      if (
-        (a.custom_iana_id !== undefined || a.custom_iapd_id !== undefined) &&
-        isRouterOS7172(await routerOSVersion(ctx.device))
-      )
-        return "Error: RouterOS 7.17.2 lacks custom-iana-id and custom-iapd-id.";
+      const version = await routerOSVersion(ctx.device);
+      const unsupported = missingAddressFields("/ipv6/dhcp-client", version).find(
+        (field) => a[field.replaceAll("-", "_") as keyof typeof a] !== undefined,
+      );
+      if (unsupported)
+        return `Error: RouterOS ${version?.major === 6 ? "6" : "7.17.2"} lacks ${unsupported} on ${menu}.`;
       ctx.info(`Adding DHCPv6 client: interface=${a.interface}`);
       const cmd = new Cmd("/ipv6 dhcp-client add")
         .set("interface", a.interface)

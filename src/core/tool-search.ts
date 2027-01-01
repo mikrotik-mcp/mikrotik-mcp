@@ -20,7 +20,6 @@ import { z } from "zod";
 import { tableFilters } from "./table-where";
 import {
   inventoryItemName,
-  dhcpIaid,
   dhcpDuid,
   dhcpBindingAddress,
   dhcpIaType,
@@ -832,7 +831,7 @@ export function lookupSelection(
 /** Use equality inputs for exact CLI matches. Never turn a prefix into a regex. */
 function nativePrintSelection(menu: string, flags: string[], where: string | undefined) {
   const modes = flags.filter((flag) => flag !== "show-ids");
-  // The generic binding projection excludes client identity fields.
+  // Keep exact DUID and IAID lookups on the dedicated binding tool.
   if (
     !flags.length &&
     menu === "/ipv6/dhcp-server/binding" &&
@@ -934,7 +933,6 @@ function nativePrintSelection(menu: string, flags: string[], where: string | und
         )
           return;
         if (field === "duid" && !dhcpDuid.safeParse(value).success) return;
-        if (field === "iaid" && !dhcpIaid.safeParse(value).success) return;
         if (field === "ia-type" && !dhcpIaType.safeParse(value).success) return;
         if (
           key === "address" &&

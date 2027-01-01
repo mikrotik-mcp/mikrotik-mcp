@@ -249,8 +249,9 @@ export async function dhcpPrintFields(
     version?.major === 7 && version.minor < 25
       ? await inspectFieldNames(`${menu} print proplist=`, ctx).catch(() => undefined)
       : undefined;
+  const missing = missingAddressFields(menu.replace(" ", "/"), version);
   return columns
-    .filter((k) => !supported?.has("interface") || supported.has(k))
+    .filter((k) => !missing.includes(k) && (!supported?.has("interface") || supported.has(k)))
     .filter(
       (k) =>
         (k !== "cmr-address" && k !== "dns-none") ||

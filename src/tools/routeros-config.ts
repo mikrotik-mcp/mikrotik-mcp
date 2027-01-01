@@ -1554,7 +1554,6 @@ const missingOn7172: Readonly<Record<string, readonly string[]>> = {
   "/caps-man/configuration": ["hw-protection-threshold"],
   "/caps-man/interface": ["configuration.hw-protection-threshold"],
   "/caps-man/actual-interface-configuration": ["configuration.hw-protection-threshold"],
-  "/ipv6/dhcp-client": ["custom-iana-id", "custom-iapd-id"],
   "/ipv6/nd/settings": ["router-advertisement-route-distance"],
   ...missingBgp7172,
   ...missingIoT7172,
@@ -4244,7 +4243,11 @@ async function applyFields(
     const error = normalizeGroupMethods(changes, await legacyManagerGroups(ctx.device), !!row);
     if (error) return error;
   }
-  if (menu === "/ipv6/address" || menu === "/ipv6/dhcp-server/binding") {
+  if (
+    menu === "/ipv6/address" ||
+    menu === "/ipv6/dhcp-client" ||
+    menu === "/ipv6/dhcp-server/binding"
+  ) {
     const unsupported = missingAddressFields(menu, await routerOSVersion(ctx.device)).find(
       (key) => Object.hasOwn(changes, key) || unset.includes(key),
     );

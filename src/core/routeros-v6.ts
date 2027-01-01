@@ -79,8 +79,28 @@ export function missingAddressFields(
     case "/ipv6/nd/prefix":
     case "/ipv6/nd/prefix/default":
       return ["dhcp6-pd-preferred"];
+    case "/ipv6/dhcp-client":
+      return [
+        "custom-iana-id",
+        "custom-iapd-id",
+        "custom-duid",
+        "check-gateway",
+        "default-route-tables",
+        "accept-prefix-without-address",
+        "validate-server-duid",
+        ...(v6
+          ? [
+              "allow-reconfigure",
+              "reconfigure-last-counter",
+              "prefix-address-lists",
+              "use-interface-duid",
+            ]
+          : []),
+      ];
     case "/ipv6/dhcp-server/binding":
-      return v6 ? ["ia-type"] : [];
+      return v6
+        ? ["ia-type", "queue-type", "parent-queue", "reconfigure-last-sent", "reconfigure-status"]
+        : [];
     default:
       return [];
   }

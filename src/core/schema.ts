@@ -474,6 +474,12 @@ export function supportsTableFilter(
 ) {
   const protocol = menu === "/ip/ipsec/installed-sa" && (field === "AH" || field === "ESP");
   if (protocol && matchAny) return false;
+  // RouterOS can wrap 4294967296 to zero and select the wrong association.
+  if (typeof value === "string" && operator !== "~") {
+    if (field === "iaid") return dhcpIaid.safeParse(value).success;
+    if (field === "custom-iana-id" || field === "custom-iapd-id")
+      return dhcpCustomId.safeParse(value).success;
+  }
   if (!operator) return true;
   if (typeof value !== "string") return false;
   if (operator === "=") return true;
