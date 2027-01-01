@@ -82,7 +82,8 @@
       "type": "string"
     },
     "redistribute": {
-      "type": "string"
+      "type": "string",
+      "description": "Comma-separated RIP route sources from connected, static, rip, ospf, isis, bgp, vpn, dhcp, fantasy, modem, bgp-mpls-vpn, slaac. Empty text clears the list."
     },
     "in_filter_chain": {
       "type": "string"

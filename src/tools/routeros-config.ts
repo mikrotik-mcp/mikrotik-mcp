@@ -314,6 +314,10 @@ import {
   logPort,
   keyId,
   ripTemplatePassword,
+  ripSources,
+  ospfNetworks,
+  scopedPeerAddress,
+  ripRedistribute,
   mqttKeepAlive,
   mqttQos,
   mqttScriptLimit,
@@ -381,6 +385,7 @@ import {
   tlsVersionError,
   isRouterOS7172,
   ripAfi,
+  ripRedistributionError,
   netwatchEarlyFields,
   missingIoT7172,
   isRouterOS6Or7172,
@@ -432,6 +437,7 @@ import {
   interfaceCondition,
   interfaceNameError,
   routingReferenceError,
+  ripKeyChainError,
 } from "./_row-operation";
 import { instanceAddressFilter } from "./operations/manage-zerotier-membership";
 import { addSelectors, addVerifiedRow, executeRuleCreate, placement } from "./_create-rule";
@@ -1388,19 +1394,9 @@ const timeProperties = (fields: Record<string, z.ZodString>) =>
   Object.fromEntries(Object.entries(fields).map(([field, timer]) => [field, scalarText(timer)]));
 const pimCandidate = {
   instance: serviceName,
-  address: z
-    .string()
-    .refine((value) => {
-      const [ip, iface, extra] = value.split("%");
-      return (
-        serviceAddress.safeParse(ip).success &&
-        extra === undefined &&
-        (iface === undefined || iface.trim().length > 0)
-      );
-    })
-    .describe(
-      "Candidate IP with %interface, e.g. 192.0.2.1%ether2. Only disabled rows may omit the interface.",
-    ),
+  address: scopedPeerAddress.describe(
+    "Candidate IP with %interface, e.g. 192.0.2.1%ether2. Only disabled rows may omit the interface.",
+  ),
   priority: byteField.describe("Use 0..255. RouterOS 7.17.2 can store 0..4294967295."),
 };
 const igmpSettings = {
@@ -2320,7 +2316,13 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
       .enum(["ip", "ipv6", "ip,ipv6", "ipv6,ip"])
       .describe("Use ip, ipv6 or both, separated by a comma."),
   },
-  "/routing/rip/interface-template": { cost: uint32Field, interfaces: routingInterfaces },
+  "/routing/rip/instance": { redistribute: ripRedistribute },
+  "/routing/rip/static-neighbor": { address: scopedPeerAddress },
+  "/routing/rip/interface-template": {
+    cost: uint32Field,
+    interfaces: routingInterfaces,
+    "source-addresses": ripSources,
+  },
   "/routing/rip/keys": { "valid-from": routerDateTime, "valid-till": routerDateTime },
   "/routing/bfd/configuration": {
     ...timeProperties({ "min-rx": bfdInterval, "min-tx": bfdInterval }),
@@ -2366,7 +2368,11 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
   "/mpls/ldp/interface": timeProperties(ldpTimers),
   "/routing/rpki": { ...rpkiIntervals, address: serviceAddress },
   "/routing/ospf/interface": ospfLinkFields,
-  "/routing/ospf/interface-template": { ...ospfLinkFields, interfaces: routingInterfaces },
+  "/routing/ospf/interface-template": {
+    ...ospfLinkFields,
+    interfaces: routingInterfaces,
+    networks: ospfNetworks,
+  },
   "/routing/ospf/static-neighbor": { "instance-id": byteField },
   [isisInstance]: {
     ...isisNumbers(isisInstance, /^(?:areas-max$|l[12]\.lsp-)/),
@@ -4226,8 +4232,24 @@ async function applyFields(
         isRouterOS7172(await routerOSVersion(ctx.device))
           ? uint32Field
           : propertyValidators[menu]?.[key];
-      if (validator && !validator.safeParse(value).success)
-        return `Error: ${key} — ${validator.description}`;
+      if (validator) {
+        const parsed = validator.safeParse(value);
+        if (!parsed.success) return `Error: ${key} — ${validator.description}`;
+        if (
+          validator === ripSources ||
+          validator === ripRedistribute ||
+          validator === ospfNetworks
+        ) {
+          const list = String(parsed.data);
+          if (key === "redistribute") {
+            const error = await ripRedistributionError(ctx, list);
+            if (error) return error;
+          }
+          cmd.set(key, list);
+          changes[key] = list;
+          continue;
+        }
+      }
       const choices = configChoices[menu]?.[key];
       // Tunnel callers used false before dont-fragment became a no/inherit enum.
       const scalar = key === "dont-fragment" && choices && value === false ? "no" : value;
@@ -4332,6 +4354,10 @@ async function applyFields(
   ) {
     const error = await routingReferenceError(ctx, "RIP", changes);
     if (error) return error;
+    if (changes["key-chain"] !== undefined) {
+      const missing = await ripKeyChainError(ctx, changes["key-chain"]);
+      if (missing) return missing;
+    }
   }
   if (menu === isisTemplate) {
     if ("instance" in changes && !label.safeParse(changes.instance).success)

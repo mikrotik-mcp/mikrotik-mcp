@@ -48495,8 +48495,8 @@
             "description": "Comma-separated exact interface names, interface list names or stable IDs. An empty string selects no interfaces."
           },
           "networks": {
-            "description": "Network prefix(es) to enable OSPF on, e.g. \"10.0.0.0/24\"",
-            "type": "string"
+            "type": "string",
+            "description": "Comma-separated IPv4 or IPv6 addresses or prefixes. IPv6 prefixes require zero host bits. Empty text clears networks on copy."
           },
           "cost": {
             "description": "OSPF link cost (1 to 65535)",
@@ -48798,8 +48798,8 @@
             "type": "string"
           },
           "redistribute": {
-            "description": "Comma list, e.g. \"connected,static\"",
-            "type": "string"
+            "type": "string",
+            "description": "Comma-separated RIP route sources from connected, static, rip, ospf, isis, bgp, vpn, dhcp, fantasy, modem, bgp-mpls-vpn, slaac. Empty text clears the list."
           },
           "in_filter_chain": {
             "type": "string"
@@ -48915,7 +48915,8 @@
             "type": "string"
           },
           "redistribute": {
-            "type": "string"
+            "type": "string",
+            "description": "Comma-separated RIP route sources from connected, static, rip, ospf, isis, bgp, vpn, dhcp, fantasy, modem, bgp-mpls-vpn, slaac. Empty text clears the list."
           },
           "in_filter_chain": {
             "type": "string"
@@ -48994,9 +48995,8 @@
             "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "source_addresses": {
-            "description": "Comma-separated source addresses. RouterOS 7 allows this selector without interfaces.",
             "type": "string",
-            "minLength": 1
+            "description": "Comma-separated IPv4 or IPv6 addresses without prefixes or interface suffixes. RouterOS 7 allows these without interfaces. Empty text clears the list on copy."
           },
           "use_bfd": {
             "type": "boolean"
@@ -49037,8 +49037,9 @@
             "type": "boolean"
           },
           "key_chain": {
-            "description": "Key-chain name for authentication",
-            "type": "string"
+            "description": "Exact name of a chain with an enabled RIP key. On RouterOS 7 the chain takes precedence when password is also supplied.",
+            "type": "string",
+            "minLength": 1
           },
           "comment": {
             "type": "string"
@@ -49096,7 +49097,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Add a static RIP neighbor entry (`/routing rip static-neighbor add`) to unicast RIP updates to a specific IPv4 address on non-broadcast or point-to-point links. Optionally scope to a specific RIP instance by name (obtain from list_rip_instances). For multicast-reachable peers, binding an interface with add_rip_interface_template is sufficient. Returns a confirmation message on success. Requires RouterOS v7 with the routing package.",
+      "description": "Add a static RIP neighbor entry (`/routing rip static-neighbor add`) to unicast RIP updates to a specific IPv4 or IPv6 address, optionally scoped with %interface. RouterOS 6 accepts only an unscoped IPv4 address. Optionally select a RIP instance by name (obtain from list_rip_instances). For multicast-reachable peers, binding an interface with add_rip_interface_template is sufficient. Returns a confirmation message on success.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -49108,7 +49109,7 @@
           },
           "address": {
             "type": "string",
-            "description": "Neighbor IP address"
+            "description": "A complete IPv4 or IPv6 address with an optional %interface suffix."
           },
           "instance": {
             "description": "RIP instance name",

@@ -1,12 +1,29 @@
 /** RIP — `/routing rip` (instance, interface-template, static-neighbor, neighbor) — RouterOS v7. */
-import { rowId, resolveSingleRowId, routingReferenceError } from "./_row-operation";
+import {
+  rowId,
+  resolveSingleRowId,
+  routingReferenceError,
+  ripKeyChainError,
+} from "./_row-operation";
 import {
   routingInterfaces,
   resolveRoutingInterfaces,
   verifyRoutingTemplate,
 } from "./_interface-refs";
-import { isRouterOS6, ripAfi, isRouterOS725OrLater } from "../core/routeros-v6";
-import { ripTemplatePassword, originateDefault, unsetProperties } from "../core/schema";
+import {
+  isRouterOS6,
+  ripAfi,
+  isRouterOS725OrLater,
+  ripRedistributionError,
+} from "../core/routeros-v6";
+import {
+  scopedPeerAddress,
+  ripSources,
+  ripRedistribute,
+  ripTemplatePassword,
+  originateDefault,
+  unsetProperties,
+} from "../core/schema";
 import { redactSecrets } from "../utils/redact-secrets";
 import { z } from "zod";
 import { exactRouterOSDurationSeconds } from "../core/routeros-time";
@@ -95,7 +112,7 @@ export const routingRipTools: ToolModule = [
       router_id: z.string().optional().describe("IPv4 address, 'main', or a /routing id name"),
       vrf: z.string().optional(),
       routing_table: z.string().optional().describe("Routing table to install routes into"),
-      redistribute: z.string().optional().describe('Comma list, e.g. "connected,static"'),
+      redistribute: ripRedistribute.optional(),
       in_filter_chain: z.string().optional(),
       out_filter_chain: z.string().optional(),
       originate_default: originateDefault.optional().describe("never, if-installed, or always"),
@@ -108,6 +125,8 @@ export const routingRipTools: ToolModule = [
         (await isRouterOS725OrLater(ctx))
       )
         return "Error: RIP instances do not accept router-id or comment on this version.";
+      const error = await ripRedistributionError(ctx, a.redistribute);
+      if (error) return error;
       ctx.info(`Adding RIP instance: ${a.name}`);
       const cmd = new Cmd("/routing rip instance add")
         .set("name", a.name)
@@ -119,13 +138,13 @@ export const routingRipTools: ToolModule = [
         .opt("router-id", a.router_id)
         .opt("vrf", a.vrf)
         .opt("routing-table", a.routing_table)
-        .opt("redistribute", a.redistribute)
         .opt("in-filter-chain", a.in_filter_chain)
         .opt("out-filter-chain", a.out_filter_chain)
         .opt("originate-default", a.originate_default)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled);
 
+      if (a.redistribute !== undefined) cmd.set("redistribute", a.redistribute);
       if (a.copy_from) return addVerifiedRow("/routing rip instance", cmd, ctx, a);
       const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
@@ -161,7 +180,7 @@ export const routingRipTools: ToolModule = [
       out_filter_select: z.string().trim().min(1).optional(),
       router_id: z.string().optional(),
       routing_table: z.string().optional().describe("Routing table to install routes into"),
-      redistribute: z.string().optional(),
+      redistribute: ripRedistribute.optional(),
       in_filter_chain: z.string().optional(),
       out_filter_chain: z.string().optional(),
       originate_default: originateDefault.optional(),
@@ -174,6 +193,8 @@ export const routingRipTools: ToolModule = [
         (await isRouterOS725OrLater(ctx))
       )
         return "Error: RIP instances do not accept router-id or comment on this version.";
+      const error = await ripRedistributionError(ctx, a.redistribute);
+      if (error) return error;
       ctx.info(`Updating RIP instance: ${a.name}`);
       const base = "/routing rip instance set";
       const cmd = new Cmd(base)
@@ -186,10 +207,10 @@ export const routingRipTools: ToolModule = [
         .opt("router-id", a.router_id)
         .opt("vrf", a.vrf)
         .opt("routing-table", a.routing_table)
-        .opt("redistribute", a.redistribute)
         .opt("in-filter-chain", a.in_filter_chain)
         .opt("out-filter-chain", a.out_filter_chain)
         .opt("originate-default", a.originate_default);
+      if (a.redistribute !== undefined) cmd.set("redistribute", a.redistribute);
       if (a.comment !== undefined) cmd.set("comment", a.comment);
       if (a.disabled !== undefined) cmd.bool("disabled", a.disabled);
 
@@ -278,14 +299,7 @@ export const routingRipTools: ToolModule = [
       "instance and one interface or all.",
     inputSchema: {
       copy_from: addSelectors.copy_from,
-      source_addresses: z
-        .string()
-        .trim()
-        .min(1)
-        .optional()
-        .describe(
-          "Comma-separated source addresses. RouterOS 7 allows this selector without interfaces.",
-        ),
+      source_addresses: ripSources.optional(),
       use_bfd: z.boolean().optional(),
       cost: z.int().min(0).max(4294967295).optional(),
       password: ripTemplatePassword.optional(),
@@ -300,7 +314,13 @@ export const routingRipTools: ToolModule = [
       passive: z.boolean().optional(),
       split_horizon: z.boolean().optional().describe("Enable split-horizon loop prevention"),
       poison_reverse: z.boolean().optional().describe("Advertise back with infinite metric"),
-      key_chain: z.string().optional().describe("Key-chain name for authentication"),
+      key_chain: z
+        .string()
+        .min(1)
+        .optional()
+        .describe(
+          "Exact name of a chain with an enabled RIP key. On RouterOS 7 the chain takes precedence when password is also supplied.",
+        ),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
     },
@@ -309,8 +329,6 @@ export const routingRipTools: ToolModule = [
       if (a.comment !== undefined && (await isRouterOS725OrLater(ctx)))
         return "Error: RIP interface templates do not support comments on this version.";
       if (a.mode !== undefined && a.passive !== undefined) return "Error: Choose mode or passive.";
-      if (a.password !== undefined && a.key_chain !== undefined)
-        return "Error: Choose password or key_chain.";
       const legacy = await isRouterOS6(ctx);
       if (legacy && a.instance !== "default")
         return "Error: RouterOS 6 has only the default instance.";
@@ -318,6 +336,10 @@ export const routingRipTools: ToolModule = [
       if (!legacy) {
         const error = await routingReferenceError(ctx, "RIP", { instance: a.instance });
         if (error) return error;
+        if (a.key_chain !== undefined) {
+          const missing = await ripKeyChainError(ctx, a.key_chain);
+          if (missing) return missing;
+        }
       }
       const resolved =
         legacy || a.interfaces === undefined
@@ -327,7 +349,6 @@ export const routingRipTools: ToolModule = [
         return "Error: Supply exact RIP interface or list names or stable IDs.";
       const cmd = new Cmd(`${path} add`)
         .opt("instance", legacy ? undefined : a.instance)
-        .opt("source-addresses", a.source_addresses)
         .bool("use-bfd", a.use_bfd)
         .opt("cost", a.cost)
         .opt("password", a.password)
@@ -336,7 +357,7 @@ export const routingRipTools: ToolModule = [
       if (legacy) {
         if (
           a.mode === "strict" ||
-          a.source_addresses ||
+          a.source_addresses !== undefined ||
           a.use_bfd !== undefined ||
           a.cost !== undefined ||
           a.password !== undefined
@@ -356,6 +377,7 @@ export const routingRipTools: ToolModule = [
         cmd.bool("passive", a.mode === "passive" ? true : a.passive);
       } else {
         if (resolved) cmd.set("interfaces", resolved.ids);
+        if (a.source_addresses !== undefined) cmd.set("source-addresses", a.source_addresses);
         if (a.copy_from && a.passive === false) cmd.switch("mode", false);
         else cmd.opt("mode", a.mode ?? (a.passive ? "passive" : undefined));
       }
@@ -429,13 +451,12 @@ export const routingRipTools: ToolModule = [
     annotations: WRITE,
     description:
       "Add a static RIP neighbor entry (`/routing rip static-neighbor add`) to unicast RIP updates to a specific " +
-      "IPv4 address on non-broadcast or point-to-point links. Optionally scope to a specific RIP instance by name " +
+      "IPv4 or IPv6 address, optionally scoped with %interface. RouterOS 6 accepts only an unscoped IPv4 address. Optionally select a RIP instance by name " +
       "(obtain from list_rip_instances). For multicast-reachable peers, binding an interface with " +
-      "add_rip_interface_template is sufficient. Returns a confirmation message on success. Requires RouterOS v7 " +
-      "with the routing package.",
+      "add_rip_interface_template is sufficient. Returns a confirmation message on success.",
     inputSchema: {
       copy_from: addSelectors.copy_from,
-      address: z.string().describe("Neighbor IP address"),
+      address: scopedPeerAddress,
       instance: z.string().optional().describe("RIP instance name"),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
@@ -447,6 +468,8 @@ export const routingRipTools: ToolModule = [
       const legacy = await isRouterOS6(ctx);
       if (legacy && a.instance && a.instance !== "default")
         return "Error: RouterOS 6 has only the default instance.";
+      if (legacy && !z.ipv4().safeParse(a.address).success)
+        return "Error: RouterOS 6 RIP neighbors require one unscoped IPv4 address.";
       const path = legacy ? "/routing rip neighbor" : "/routing rip static-neighbor";
       if (!legacy) {
         const error = await routingReferenceError(ctx, "RIP", { instance: a.instance });

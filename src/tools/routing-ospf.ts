@@ -13,7 +13,13 @@ import {
 } from "./_interface-refs";
 import { rowId, referenceCondition, routingReferenceError } from "./_row-operation";
 import type { ToolContext } from "../core/context";
-import { originateDefault, unsetProperties, ospfLinkTimer, routerUint32 } from "../core/schema";
+import {
+  originateDefault,
+  unsetProperties,
+  ospfLinkTimer,
+  ospfNetworks,
+  routerUint32,
+} from "../core/schema";
 import { z } from "zod";
 import { addVerifiedRow, addSelectors } from "./_create-rule";
 import { executeMikrotikCommand } from "../core/connector";
@@ -475,10 +481,7 @@ export const routingOspfTools: ToolModule = [
 
       area: z.string().describe("OSPF area name to attach matched interfaces to"),
       interfaces: routingInterfaces.optional(),
-      networks: z
-        .string()
-        .optional()
-        .describe('Network prefix(es) to enable OSPF on, e.g. "10.0.0.0/24"'),
+      networks: ospfNetworks.optional(),
       cost: z.int().min(1).max(65535).optional().describe("OSPF link cost (1 to 65535)"),
       priority: z
         .number()
@@ -556,7 +559,6 @@ export const routingOspfTools: ToolModule = [
       const cmd = new Cmd("/routing ospf interface-template add")
         .set("area", a.area)
         .bool("use-bfd", a.use_bfd)
-        .opt("networks", a.networks)
         .opt("cost", a.cost)
         .opt("priority", a.priority)
         .opt("type", a.type)
@@ -572,6 +574,7 @@ export const routingOspfTools: ToolModule = [
         .opt("auth-id", a.auth_id)
         .opt("auth-key", a.auth_key)
         .opt("comment", a.comment);
+      if (a.networks !== undefined) cmd.set("networks", a.networks);
       if (resolved) cmd.set("interfaces", resolved.ids);
       cmd.switch("passive", a.passive);
       cmd.bool("disabled", a.disabled);

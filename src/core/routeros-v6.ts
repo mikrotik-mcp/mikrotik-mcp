@@ -35,6 +35,16 @@ export async function ripAfi(ctx: { device?: string }, afi: string) {
   return afi === "ip" && isRouterOS7172(await routerOSVersion(ctx.device)) ? "ipv4" : afi;
 }
 
+/** CHR 7.17.2 rejects slaac even when the other RIP sources are supported. */
+export async function ripRedistributionError(ctx: { device?: string }, sources: unknown) {
+  if (
+    typeof sources === "string" &&
+    sources.split(",").includes("slaac") &&
+    isRouterOS7172(await routerOSVersion(ctx.device))
+  )
+    return "Error: RouterOS 7.17.2 does not support RIP redistribution of slaac.";
+}
+
 /** Limit compatibility overrides to the older dialects verified on CHR. */
 export function isRouterOS6Or7172(version: Awaited<ReturnType<typeof routerOSVersion>>) {
   return version?.major === 6 || isRouterOS7172(version);

@@ -697,6 +697,45 @@ export const ospfLinkTimer = z
   .describe("OSPF interval from 1 to 65535 whole seconds, e.g. 10s.");
 
 export const peerAddress = z.union([z.ipv4(), z.ipv6()]);
+export const scopedPeerAddress = z
+  .string()
+  .refine((value) => {
+    const [ip, iface, extra] = value.split("%");
+    return (
+      peerAddress.safeParse(ip).success &&
+      extra === undefined &&
+      (iface === undefined || (iface.trim().length > 0 && !/\p{Cc}/u.test(iface)))
+    );
+  })
+  .describe("A complete IPv4 or IPv6 address with an optional %interface suffix.");
+// Only an explicit empty string may clear an inherited routing list.
+const routingSelection = z
+  .string()
+  .refine((value) => value === "" || value.trim().length > 0)
+  .overwrite((value) =>
+    value
+      .split(",")
+      .map((item) => item.trim())
+      .join(","),
+  );
+// CHR preserves host bits in IPv4 prefixes but silently masks them in IPv6.
+const ospfNetwork = z.union([z.ipv4(), z.cidrv4(), network6]);
+export const ospfNetworks = routingSelection
+  .refine(
+    (list) => list === "" || list.split(",").every((entry) => ospfNetwork.safeParse(entry).success),
+    "Use complete IPv4 or IPv6 addresses or prefixes with zero IPv6 host bits.",
+  )
+  .describe(
+    "Comma-separated IPv4 or IPv6 addresses or prefixes. IPv6 prefixes require zero host bits. Empty text clears networks on copy.",
+  );
+export const ripSources = routingSelection
+  .refine(
+    (list) => list === "" || list.split(",").every((entry) => peerAddress.safeParse(entry).success),
+    "Expected complete IPv4 or IPv6 addresses without prefixes or interface suffixes.",
+  )
+  .describe(
+    "Comma-separated IPv4 or IPv6 addresses without prefixes or interface suffixes. RouterOS 7 allows these without interfaces. Empty text clears the list on copy.",
+  );
 export const pimGroup = z
   .union([peerAddress, z.cidrv4(), z.cidrv6()])
   .refine(
@@ -992,10 +1031,9 @@ export const bgpKeepaliveTime = z
     );
   }, "Expected 1s through 30m in 10ms increments.")
   .describe("1s through 30m in 10ms increments, e.g. 1.5s.");
-function routingList(values: string[], label: string, empty = false) {
+function routingList(values: string[], label: string, empty = false, input = z.string()) {
   const hint = `Comma-separated ${label} from ${values.join(", ")}.${empty ? " Empty text clears the list." : ""}`;
-  return z
-    .string()
+  return input
     .refine(
       (value) => (empty && value === "") || value.split(",").every((x) => values.includes(x)),
       hint,
@@ -1020,6 +1058,12 @@ const routeSources = [
   "bgp-mpls-vpn",
   "slaac",
 ];
+export const ripRedistribute = routingList(
+  routeSources,
+  "RIP route sources",
+  true,
+  routingSelection,
+);
 export const bgpRedistribute = routingList(routeSources, "BGP route sources");
 export const isisRedistribute = routingList(
   routeSources.filter((source) => source !== "isis"),

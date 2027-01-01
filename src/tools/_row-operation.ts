@@ -93,6 +93,7 @@ export function referenceCondition(
     | "group"
     | "via"
     | "instance"
+    | "key-chain"
     | "area"
     | "vlink-transit-area"
     | "network-type"
@@ -123,6 +124,19 @@ export function poolCondition(
   if (!legacy) return `${field}${operator}${quoted(value)}`;
   const get = new Cmd(`${menu} get`).set("number", value).set("value-name", "name");
   return `(${key}${operator}[${get.build()}])`;
+}
+
+/** A chain may have several active key IDs. A disabled key cannot select a chain. */
+export async function ripKeyChainError(ctx: ToolContext, chain: unknown) {
+  if (typeof chain === "string" && chain.trim()) {
+    const lookup = new Cmd("/routing rip keys find where").set("chain", chain).raw("and !disabled");
+    const count = (
+      await executeMikrotikCommand(`:put [:len [${lookup.build()}]]`, ctx).catch(() => "")
+    ).trim();
+    if (!/^\d+$/.test(count)) return "Error: Cannot verify key-chain.";
+    if (Number(count) > 0) return;
+  }
+  return "Error: Supply an exact key-chain name with an enabled RIP key.";
 }
 
 /** Prevent RouterOS from attaching a link or area to a parent selected by abbreviation. */

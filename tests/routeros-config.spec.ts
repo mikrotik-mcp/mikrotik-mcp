@@ -6686,6 +6686,42 @@ const ospfLink = {
   auth: "sha256",
   "auth-id": 9,
 };
+test.each([
+  ["/routing/rip/interface-template", { instance: "rip" }, "source-addresses", "192.0.2.2"],
+  ["/routing/ospf/interface-template", { area: "core" }, "networks", "192.0.2.0/24"],
+] as const)(
+  "%s reset confirms empty arrays only when another selector remains",
+  async (menu, parent, key, value) => {
+    const row = { ".id": "*A", disabled: true, ...parent, interfaces: ["eth"], [key]: [value] };
+    for (const clear of ["interfaces", key]) {
+      const properties = {
+        disabled: true,
+        ...parent,
+        interfaces: "eth",
+        [key]: value,
+        [clear]: "",
+      };
+      const input = { menu, id: "*A", properties };
+      const saved = { ...row, [clear]: [] };
+      profileRead(menu, row, saved);
+      const preview = JSON.parse(z.string().parse(await run(resetTool, input)));
+      expect(preview.command).toContain(`${clear}=""`);
+      const apply = { ...input, confirm_target: preview.confirm_target };
+      profileRead(menu, row, row);
+      expect(await run(resetTool, apply)).toContain("unconfirmed");
+      profileRead(menu, row, saved);
+      expect(await run(resetTool, apply)).toContain("verified");
+    }
+    profileRead(menu, row, row);
+    expect(
+      await run(resetTool, {
+        menu,
+        id: "*A",
+        properties: { disabled: true, ...parent, interfaces: "", [key]: "" },
+      }),
+    ).toContain("selectors");
+  },
+);
 const routingResets: [string, Record<string, unknown>, string?][] = [
   [
     "/routing/ospf/interface-template",

@@ -20,8 +20,8 @@
       "description": "Comma-separated exact interface names, interface list names or stable IDs. An empty string selects no interfaces."
     },
     "networks": {
-      "description": "Network prefix(es) to enable OSPF on, e.g. \"10.0.0.0/24\"",
-      "type": "string"
+      "type": "string",
+      "description": "Comma-separated IPv4 or IPv6 addresses or prefixes. IPv6 prefixes require zero host bits. Empty text clears networks on copy."
     },
     "cost": {
       "description": "OSPF link cost (1 to 65535)",

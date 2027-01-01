@@ -3789,6 +3789,121 @@ test("RouterOS 6 RIP requires one exact interface or all", async () => {
   }
 });
 
+test("OSPF network copies support empty lists and reject silently expanded prefixes", async () => {
+  const add = (networks: string) =>
+    run("add_ospf_interface_template", { area: "core", copy_from: "*A", networks });
+  for (const value of ["192.0.2", "192.0.2/24", "2001:db8::1/64", "192.0.2.0/24,", " "])
+    await expect(add(value)).rejects.toThrow();
+  expect(command).not.toHaveBeenCalled();
+  for (const networks of ["192.0.2.5/24, 2001:db8::/64", "2001:db8::1", ""]) {
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("1").mockResolvedValueOnce("*F");
+    expect(await add(networks)).toContain("verified");
+    const cmd = command.mock.calls.at(-2)?.[0];
+    expect(cmd).toContain(networks ? networks.replaceAll(" ", "") : 'networks=""');
+    expect(cmd).toContain("copy-from=*A");
+  }
+});
+
+test("RIP creation accepts both credentials only with an exact enabled chain on v7", async () => {
+  const menu = "/routing/rip/interface-template";
+  const args = { instance: "core", key_chain: "lab", password: "fixture", disabled: true };
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+  expect(await run("add_rip_interface_template", args)).toContain("exact key-chain");
+  expect(command.mock.calls[1]?.[0]).toBe(
+    ":put [:len [/routing rip keys find where chain=lab and !disabled]]",
+  );
+  expect(command).toHaveBeenCalledTimes(2);
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("2").mockResolvedValueOnce("*F");
+  const reply = await run("add_rip_interface_template", args);
+  expect(reply).toContain("verified *F");
+  expect(reply).not.toContain("fixture");
+  expect(command.mock.calls[4]?.[0]).toContain("password=fixture key-chain=lab");
+  command.mockResolvedValueOnce("0");
+  expect(
+    await run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      properties: { "key-chain": "la" },
+    }),
+  ).toContain("exact key-chain");
+  expect(command.mock.calls.at(-1)?.[0]).toContain("chain=la and !disabled");
+  command.mockResolvedValueOnce("");
+  await run("read_routeros_table", {
+    menu,
+    ids_only: true,
+    filters: [{ field: "key-chain", value: "la" }],
+  });
+  expect(command.mock.calls.at(-1)?.[0]).toContain('([:tostr $"key-chain"]="la")');
+});
+
+test("RIP copies can explicitly clear sources and redistribution", async () => {
+  for (const [tool, params, field] of [
+    ["add_rip_interface_template", { instance: "core", source_addresses: "" }, "source-addresses"],
+    ["add_rip_instance", { name: "copy", redistribute: "" }, "redistribute"],
+  ] as const) {
+    if (tool === "add_rip_interface_template") command.mockResolvedValueOnce("1");
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("*B");
+    expect(await run(tool, { ...params, copy_from: "*A" })).toContain("verified");
+    expect(command.mock.calls.at(-2)?.[0]).toContain(`${field}="" copy-from=*A`);
+  }
+  command.mockResolvedValueOnce("*F");
+  await run("update_rip_instance", { name: "lab", redistribute: "" });
+  expect(command.mock.calls.at(-2)?.[0]).toContain('redistribute="" numbers=*F');
+});
+
+test("RIP accepts complete IP addresses and reserves interface scopes for static neighbors", async () => {
+  const add = (source_addresses: string) =>
+    run("add_rip_interface_template", { instance: "lab", source_addresses });
+  for (const ip of ["192.0.2", "192.0.2.1/32", "fe80::a%ether2", "192.0.2.1,", " "])
+    await expect(add(ip)).rejects.toThrow();
+  for (const address of ["192.0.2", "fe80::1%", "fe80::2%ether1%ether2"])
+    await expect(run("add_rip_static_neighbor", { address })).rejects.toThrow();
+  for (const [menu, properties] of [
+    ["/routing/rip/interface-template", { "source-addresses": "192.0.2" }],
+    ["/routing/rip/static-neighbor", { address: "192.0.2" }],
+  ] as const)
+    expect(
+      await run("edit_routeros_item", { menu, id: "*A", confirm_target: `${menu} *A`, properties }),
+    ).toMatch(/^Error:/);
+  expect(command).not.toHaveBeenCalled();
+  await add("192.0.2.1, 2001:db8::1");
+  expect(command.mock.calls[1]?.[0]).toContain("192.0.2.1,2001:db8::1");
+  for (const address of ["fe80::a%ether1", "192.0.2.1%ether1"]) {
+    await run("add_rip_static_neighbor", { address });
+    expect(command.mock.calls.at(-1)?.[0]).toContain(address);
+  }
+  version.major = 6;
+  try {
+    expect(await run("add_rip_static_neighbor", { address: "fe80::a%ether1" })).toContain(
+      "unscoped IPv4",
+    );
+  } finally {
+    version.major = 7;
+  }
+});
+
+test("RIP validates route sources before add, update and reset on 7.17.2", async () => {
+  version.minor = 17;
+  version.patch = 2;
+  for (const tool of ["add_rip_instance", "update_rip_instance"]) {
+    await expect(run(tool, { name: "lab", redistribute: "con" })).rejects.toThrow();
+    expect(await run(tool, { name: "lab", redistribute: "connected, slaac" })).toContain("7.17.2");
+  }
+  expect(
+    await run("reset_routeros_properties", {
+      menu: "/routing/rip/instance",
+      id: "*A",
+      properties: { name: "lab", disabled: true, redistribute: "slaac" },
+    }),
+  ).toContain("7.17.2");
+  expect(command).not.toHaveBeenCalled();
+  version.minor = 26;
+  version.patch = 0;
+  await run("add_rip_instance", { name: "lab", redistribute: "static, connected, slaac" });
+  expect(command.mock.calls[0]?.[0]).toContain("static,connected,slaac");
+});
+
 test("RIP template passwords are limited in bytes and never echoed", async () => {
   const menu = "/routing/rip/interface-template";
   const edit = { menu, id: "*A", confirm_target: `${menu} *A`, secret: "fixture" };

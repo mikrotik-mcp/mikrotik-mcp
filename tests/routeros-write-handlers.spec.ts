@@ -309,6 +309,7 @@ beforeEach(() => {
         : "0";
     if (text.startsWith(":local lhs [/user-manager ")) return "*A";
     if (text === ":put [/ip pool find where name=backup]") return "*B";
+    if (text.startsWith(":put [:len [/routing rip keys find where chain=")) return "2";
     if (text.startsWith(":put [:len [/disk find where ")) return "1";
     if (text.includes("/disk set numbers=*2 self-encryption-password=")) return "sent";
     if (text.includes("count-only")) {
@@ -478,7 +479,6 @@ const optionalCases = cases.flatMap(({ tool, menu }) => {
     if (tool.name === "add_rip_interface_template") {
       args.interfaces = "ether1";
       delete args.passive;
-      delete args.key_chain;
     }
     if (tool.name === "add_logging_rule" || tool.name === "update_logging_rule")
       args.regex_negated = false; // 7.17.2 has no inverse message filter.

@@ -973,6 +973,14 @@ On RouterOS 7, pass `interfaces` as a comma-separated sequence of exact interfac
 
 For RIP, `source_addresses="192.0.2.1,192.0.2.2"` works without `interfaces` on RouterOS 7. Use `afi="ip"` for IPv4. On 7.17.2 the tools translate this to `ipv4` for instance writes and equality filters. On RouterOS 6, use `instance="default"` with one interface or `all`.
 
+For OSPF, supply full addresses or prefixes in `networks`, for example `192.0.2.0/24,2001:db8::/64`. Use zero host bits for IPv6 prefixes because CHR masks them. A copy with `networks=""` clears the source networks. When resetting a disabled OSPF or RIP template, keep at least one selector populated and check the preview before clearing another.
+
+Supply complete IPv4 or IPv6 addresses for RIP. A [static neighbor](https://manual.mikrotik.com/docs/cli-reference/routing/rip/static-neighbor/) on RouterOS 7 also accepts a scope such as `fe80::2%ether2`. Leave the scope off template source addresses. RouterOS 6 accepts an unscoped IPv4 neighbor.
+
+On RouterOS 7, select a [key chain](https://manual.mikrotik.com/docs/cli-reference/routing/rip/keys/) by its full name. At least one key must be enabled. When creating a template with both `key_chain` and `password`, RouterOS uses the chain. Plain-text authentication sends the password unencrypted. Rotate a password only on a disabled template without a chain.
+
+When copying, omit `source_addresses` on a template or `redistribute` on an [instance](https://manual.mikrotik.com/docs/cli-reference/routing/rip/instance/) to keep the source list. Send an empty string to clear the list. Use full route source names such as `connected,static`. RouterOS 7.17.2 rejects `slaac`.
+
 ## OSPF and IS-IS neighbors
 
 Supply the complete instance or area name. On CHR 7.25.3 and 7.26rc4, RouterOS matched abbreviated names in [OSPF neighbor](https://manual.mikrotik.com/docs/cli-reference/routing/ospf/neighbor/) and [IS-IS neighbor](https://manual.mikrotik.com/docs/cli-reference/routing/isis/neighbor/) filters. The tools compare the full text. Before creating or copying an OSPF area, range or interface template, check the parent name with `list_ospf_instances` or `list_ospf_areas`.

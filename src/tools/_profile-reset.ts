@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { ToolContext } from "../core/context";
-import { referenceCondition } from "./_row-operation";
+import { referenceCondition, ripKeyChainError } from "./_row-operation";
 import { Cmd, quoted } from "../core/routeros";
 import { executeMikrotikCommand } from "../core/connector";
 import { routerOSDurationNanos } from "../core/routeros-time";
@@ -25,6 +25,12 @@ const salt = randomBytes(32).toString("hex");
 function matches(key: string, value: unknown, want: Values[string]) {
   if (value === undefined)
     return (key === "passive" && want === false) || (key === "comment" && want === "");
+  if (
+    Array.isArray(value) &&
+    want === "" &&
+    ["interfaces", "networks", "source-addresses"].includes(key)
+  )
+    return value.length === 0;
   if (Array.isArray(value) && ["networks", "source-addresses", "transport-addresses"].includes(key))
     return (
       JSON.stringify(value.map((v) => bgpAddressText(String(v)))) ===
@@ -258,6 +264,10 @@ async function routingGuard(
       )
         return "Error: Choose key-chain or a RIP password of at most 16 bytes.";
       if (values["key-chain"] === undefined) find.raw("and !key-chain");
+      else {
+        const error = await ripKeyChainError(ctx, values["key-chain"]);
+        if (error) return error;
+      }
       if (values.mode === undefined) find.raw("and !mode");
     }
   }
@@ -269,21 +279,17 @@ async function routingGuard(
   for (const [k, paths] of [
     ["interfaces", ["/interface", "/interface list"]],
     ["vrf", ["/ip vrf"]],
-    ["key-chain", ["/routing rip keys"]],
   ] as const) {
-    if (values[k] === undefined) continue;
-    const chain = k === "key-chain";
+    if (values[k] === undefined || (template && k === "interfaces" && values[k] === "")) continue;
     for (const entry of k === "interfaces" ? String(values[k]).split(",") : [String(values[k])]) {
       let count = 0;
       for (const path of paths) {
-        const lookup = new Cmd(`${path} find where`).set(chain ? "chain" : "name", entry);
-        if (chain) lookup.raw("and !disabled");
+        const lookup = new Cmd(`${path} find where`).set("name", entry);
         const n = (await executeMikrotikCommand(`:put [:len [${lookup.build()}]]`, ctx)).trim();
         if (!/^\d+$/.test(n)) return `Error: Cannot verify ${k}.`;
         count += Number(n);
       }
-      if (!entry.trim() || (chain ? count < 1 : count !== 1))
-        return `Error: Supply an exact existing ${k} name. A key chain needs an enabled key.`;
+      if (!entry.trim() || count !== 1) return `Error: Supply an exact existing ${k} name.`;
     }
   }
   return "";

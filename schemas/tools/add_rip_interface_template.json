@@ -9,9 +9,8 @@
       "pattern": "^\\*[0-9a-fA-F]+$"
     },
     "source_addresses": {
-      "description": "Comma-separated source addresses. RouterOS 7 allows this selector without interfaces.",
       "type": "string",
-      "minLength": 1
+      "description": "Comma-separated IPv4 or IPv6 addresses without prefixes or interface suffixes. RouterOS 7 allows these without interfaces. Empty text clears the list on copy."
     },
     "use_bfd": {
       "type": "boolean"
@@ -52,8 +51,9 @@
       "type": "boolean"
     },
     "key_chain": {
-      "description": "Key-chain name for authentication",
-      "type": "string"
+      "description": "Exact name of a chain with an enabled RIP key. On RouterOS 7 the chain takes precedence when password is also supplied.",
+      "type": "string",
+      "minLength": 1
     },
     "comment": {
       "type": "string"

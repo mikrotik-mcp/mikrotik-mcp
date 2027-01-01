@@ -1151,7 +1151,10 @@ export const inventoryTools: ToolModule = [
             (a.menu === "/ip/proxy/connections" && field === "state") ||
             (a.menu === "/ip/socks/connections" && field === "type") ||
             (a.menu.startsWith("/routing/rip/") &&
-              (field === "instance" || field === "interface" || field === "mode")) ||
+              (field === "instance" ||
+                field === "interface" ||
+                field === "mode" ||
+                field === "key-chain")) ||
             (a.menu.startsWith("/routing/ospf/") &&
               (field === "instance" ||
                 field === "area" ||

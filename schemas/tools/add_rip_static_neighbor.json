@@ -10,7 +10,7 @@
     },
     "address": {
       "type": "string",
-      "description": "Neighbor IP address"
+      "description": "A complete IPv4 or IPv6 address with an optional %interface suffix."
     },
     "instance": {
       "description": "RIP instance name",
