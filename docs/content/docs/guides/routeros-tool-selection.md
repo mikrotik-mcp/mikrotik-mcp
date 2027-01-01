@@ -187,6 +187,14 @@ For IPv6, `get_ipv6_route` also accepts a destination prefix. Multiple routes ca
 
 On CHR 6.49.18 and 7.17.2, include the host address and prefix length for an exact match. The tools quote the CIDR and normalize expanded IPv6 addresses before comparing them. These builds lack the address `vrf` filter and the IPv6 `auto_link_local` and `from_pool_policy` options. RouterOS 6 also lacks `slave` and IPv6 `deprecated`.
 
+For `reset_routeros_properties`, repeat the exact interface and `disabled` state. Use [IPv4 address](https://manual.mikrotik.com/docs/cli-reference/ip/address/) with a CIDR or a plain address plus a contiguous `netmask`. Prefixes shorter than /32 use the calculated network. On a /32 link, `network` can be the peer address. CHR 7.17.2, 7.25.3 and 7.26rc4 accepted `broadcast` but returned an empty value. The tool checks the saved host and prefix separately.
+
+For an [IPv6 address](https://manual.mikrotik.com/docs/cli-reference/ipv6/address/), supply the address or `from-pool`. A prefix length other than 64 defaults to `advertise=false` on add and reset. Only a manual link-local address supports `auto-link-local=false`. CHR 7.17.2 lacks this option and `from-pool-policy`. A delegated prefix can change the address. Check pool allocation and the effective address after activation, especially if the saved address still starts with `::`.
+
+For [ARP](https://manual.mikrotik.com/docs/cli-reference/ip/arp/) and [IPv6 neighbors](https://manual.mikrotik.com/docs/cli-reference/ipv6/neighbor/), repeat the host address too. An omitted ARP MAC became all zeroes after reset. Supply the MAC unless you explicitly want a published proxy entry. A static IPv6 neighbor retained its MAC on 7.25.3 and 7.26rc4. Neither 6.49.18 nor 7.17.2 exposed this neighbor reset.
+
+For a custom [VRF](https://manual.mikrotik.com/docs/cli-reference/ip/vrf/), include `name`, the complete `interfaces` list and `disabled`. A name prefix can select an unintended port. Use exact interface or list names. The reset preview pins their IDs and excludes the built-in main VRF. Review routing order and the management path before confirming.
+
 Use `exact_address` for a single address with its prefix, or `exact_dst` and
 `exact_gateway` for route equality. The existing `address_filter`, `dst_filter` and
 `gateway_filter` inputs match patterns. Choose one form per field.
@@ -1211,6 +1219,8 @@ On RouterOS 6, pool definitions with IDs show the stable ID followed by named va
 On CHR 6.49.18 and 7.17.2, use `include_used=true` to count IPv4 allocations. These builds lack the `used`, `available` and `total` filters. For IPv6, use `exact_prefix` to match the configured prefix. These builds lack `actual_prefix`, `from_pool` and `inactive`. When checking references on these builds, the tools resolve each pool ID to its current name on the router.
 
 Use `print_mode` on `list_ip_pools`, `list_ipv6_pools` and their two allocation lists for `brief`, `detail`, `terse` or `value-list`. Pool definitions support `show_ids` except in `value-list`. Allocation tables omit IDs in all four layouts. Their terse view uses the first 100 matching IDs internally and caps output at 16 KiB.
+
+Resetting an IPv4 pool with just `ranges` generated a new name and cleared the comment and overflow pool on CHR 7.17.2, 7.25.3 and 7.26rc4. Repeat `name`, `comment` and `next-pool` to preserve them. Check dependent DHCP and PPP services first.
 
 For [IPv4 pools](https://manual.mikrotik.com/docs/cli-reference/ip/pool/), use `exact_name`, `exact_ranges`, `next_pool`, `used`, `available` or `total`. Use `include_used=true` with the default layout or detail with IDs. When chaining pools, supply the complete name or stable ID. A pool named `none` makes clearing ambiguous. Rename that pool before clearing the chain.
 

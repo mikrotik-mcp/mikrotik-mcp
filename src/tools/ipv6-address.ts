@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { ipv6AddressFilters, printAddresses } from "./_terse";
 import { addSelectors, addInterfaceAddress } from "./_create-rule";
-import { getInterfaceAddress, removeInterfaceAddress } from "./_row-operation";
+import { ipv6AssignmentError, getInterfaceAddress, removeInterfaceAddress } from "./_row-operation";
 import { WRITE, READ, DESTRUCTIVE, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import { isRouterOS6Or7172, routerOSVersion } from "../core/routeros-v6";
@@ -17,7 +17,7 @@ export const ipv6AddressTools: ToolModule = [
     description:
       "Assigns an IPv6 address to an interface (`/ipv6 address add`) — use this to give an interface a static or pool-derived IPv6 address and optionally advertise the prefix via Router Advertisements (ND). " +
       "For IPv4 address assignment use add_ip_address. For IPv6 routing entries (next-hop/gateway records) use add_ipv6_route. " +
-      "Use the complete interface name. A bare address inherits the source prefix on copy. Non-/64 copies default to advertise=false. Returns the new `.id` and, for direct creation, its details.\n\n" +
+      "Use the complete interface name. A bare address inherits the source prefix on copy. Non-/64 addresses default to advertise=false. Returns the new `.id` and, for direct creation, its details.\n\n" +
       "Before creating, this checks the existing `/ipv6 address` list and REFUSES to add an" +
       " address that duplicates or overlaps an already-assigned prefix, returning the" +
       " conflicting entries so you can pick a non-overlapping address. To intentionally add" +
@@ -75,8 +75,8 @@ export const ipv6AddressTools: ToolModule = [
           return "Error: Could not read the source prefix. Supply a complete CIDR address.";
       }
       const prefix = Number(address?.split("/")[1] ?? 64);
-      if (a.advertise && prefix !== 64) return "Error: Advertising requires a /64 prefix.";
-      if (a.eui_64 && prefix > 64) return "Error: EUI-64 requires a prefix length of 64 or less.";
+      const error = ipv6AssignmentError(address, a.advertise, a.eui_64, a.auto_link_local);
+      if (error) return error;
       ctx.info(`Adding IPv6 address on ${a.interface}`);
       const network = address && (address.includes("/") ? address : `${address}/64`);
       if (network && !a.allow_overlap && (!a.from_pool || a.from_pool === "none")) {
@@ -93,7 +93,7 @@ export const ipv6AddressTools: ToolModule = [
         .opt("address", address)
         .set("interface", a.interface)
         // A non-/64 copy otherwise inherits advertise=yes from its source and is rejected.
-        .bool("advertise", a.advertise ?? (a.copy_from && prefix !== 64 ? false : undefined))
+        .bool("advertise", a.advertise ?? (prefix !== 64 ? false : undefined))
         .bool("eui-64", a.eui_64)
         .opt("from-pool", a.from_pool)
         .bool("auto-link-local", a.auto_link_local)

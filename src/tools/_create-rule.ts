@@ -29,7 +29,7 @@ export async function addInterfaceAddress(
   path: "/ip address" | "/ipv6 address",
   cmd: Cmd,
   ctx: ToolContext,
-  input: { interface: string; copy_from?: string; disabled?: boolean },
+  input: { interface: string; copy_from?: string; disabled?: boolean; network?: string },
   cidr?: string,
 ) {
   const error = await interfaceNameError(ctx, input.interface);
@@ -37,6 +37,8 @@ export async function addInterfaceAddress(
   const match = (read: Cmd) => {
     read.raw("and").raw(interfaceCondition(input.interface));
     if (cidr) read.raw("and").raw(`address=${addressLiteral(cidr)}`);
+    if (path === "/ip address" && input.network !== undefined)
+      read.raw("and").set("network", input.network);
     if (input.disabled !== undefined) read.raw("and").switch("disabled", input.disabled);
   };
   if (input.copy_from)

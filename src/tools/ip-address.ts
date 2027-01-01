@@ -1,10 +1,11 @@
 /** IP addresses — `/ip address`. */
 import { ipv4Netmask, unsetProperties } from "../core/schema";
-import ipaddr from "ipaddr.js";
 import { z } from "zod";
 import { addressFilters, printAddresses } from "./_terse";
 import { addSelectors, addInterfaceAddress } from "./_create-rule";
 import {
+  ipv4NetworkError,
+  effectiveCidr,
   getInterfaceAddress,
   addressLiteral,
   removeInterfaceAddress,
@@ -18,12 +19,6 @@ import type { ToolModule } from "../core/registry";
 import { printWithRowIds } from "../core/routeros-v6";
 import { looksLikeError, Cmd, readBackUnavailable } from "../core/routeros";
 import { findAddressConflicts, copyAddressCidr } from "../utils/ip-overlap";
-
-function effectiveCidr(address: string, mask?: string) {
-  if (!mask) return z.ipv4().or(z.cidrv4()).safeParse(address).success ? address : undefined;
-  if (!z.ipv4().safeParse(address).success) return undefined;
-  return `${address}/${ipaddr.IPv4.parse(mask).prefixLengthFromSubnetMask()}`;
-}
 
 export const ipAddressTools: ToolModule = [
   defineTool({
@@ -47,7 +42,10 @@ export const ipAddressTools: ToolModule = [
         .string()
         .describe("IPv4 with a separate netmask, or CIDR such as '192.168.1.1/24'"),
       interface: z.string(),
-      network: z.string().optional(),
+      network: z
+        .ipv4()
+        .optional()
+        .describe("Calculated IPv4 network, or the peer address for a /32 link."),
       broadcast: z
         .ipv4()
         .optional()
@@ -71,6 +69,8 @@ export const ipAddressTools: ToolModule = [
         if (!cidr)
           return "Error: Could not read the source prefix. Supply a complete CIDR address.";
       }
+      const error = ipv4NetworkError(cidr, a.network);
+      if (error) return error;
       if (!a.allow_overlap) {
         const conflicts = await findAddressConflicts("/ip address", cidr, ctx);
         if (conflicts.length > 0) {
@@ -158,7 +158,10 @@ export const ipAddressTools: ToolModule = [
       address_id: z.string().describe("RouterOS .id (e.g. '*1') or current CIDR address"),
       address: z.string().optional().describe("New CIDR address, e.g. '192.168.1.2/24'"),
       interface: z.string().optional().describe("New interface name"),
-      network: z.string().optional(),
+      network: z
+        .ipv4()
+        .optional()
+        .describe("Calculated IPv4 network, or the peer address for a /32 link."),
       comment: z.string().optional(),
       disabled: z.boolean().optional(),
       unset: unsetProperties,
@@ -168,6 +171,8 @@ export const ipAddressTools: ToolModule = [
       const cidr = a.address === undefined ? undefined : effectiveCidr(a.address, a.netmask);
       if (a.address !== undefined && !cidr)
         return "Error: Use a plain IPv4 address with netmask, or supply only a CIDR address.";
+      const networkError = ipv4NetworkError(cidr, a.network);
+      if (networkError) return networkError;
       const id = await resolveAddressId("/ip address", a.address_id, ctx);
       if (!id) return "Error: Address not found or ambiguous. List addresses and use a stable .id.";
       if (a.interface !== undefined) {
@@ -192,6 +197,7 @@ export const ipAddressTools: ToolModule = [
       const read = new Cmd("/ip address print detail show-ids where").set(".id", id);
       if (a.interface !== undefined) read.raw("and").raw(interfaceCondition(a.interface));
       if (cidr?.includes("/")) read.raw("and").raw(`address=${addressLiteral(cidr)}`);
+      if (a.network !== undefined) read.raw("and").set("network", a.network);
       if (a.disabled !== undefined) read.raw("and").switch("disabled", a.disabled);
       const details = await executeMikrotikCommand(
         await printWithRowIds(read.build(), ctx),

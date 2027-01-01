@@ -560,6 +560,12 @@ import {
   snmpAuth,
   snmpEncryption,
 } from "./_config-choices";
+import {
+  addressResets,
+  addressResetError,
+  addressResetMenu,
+  verifyAddressReset,
+} from "./_address-reset";
 import { listEntryError, listResetCheck } from "./_address-list";
 import {
   resolveNextPool,
@@ -654,8 +660,9 @@ const attachmentResets = {
       "Specify disabled. Reset can retain addresses, gateways and the container MAC while replacing the router MAC.",
   },
 };
-const linkResets: Readonly<Record<string, { required: string[]; warning: string }>> = {
+const linkResets: Readonly<Record<string, { required: readonly string[]; warning: string }>> = {
   ...attachmentResets,
+  ...addressResets,
   "/interface/vxlan/vteps": {
     required: ["interface", "remote-ip"],
     warning:
@@ -5272,7 +5279,9 @@ async function applyFields(
       if (
         key === "interfaces" &&
         row &&
-        (menu === "/routing/rip/interface-template" || menu === "/routing/ospf/interface-template")
+        (menu === "/ip/vrf" ||
+          menu === "/routing/rip/interface-template" ||
+          menu === "/routing/ospf/interface-template")
       ) {
         const resolved =
           typeof scalar === "string" && (await resolveRoutingInterfaces(ctx, scalar));
@@ -5290,8 +5299,10 @@ async function applyFields(
       } else if (menu === "/ip/pool" && key === "next-pool") {
         const next = await resolveNextPool(ctx, String(scalar));
         if (!next) return nextPoolError;
-        if (next === row) return "Error: A pool cannot point to itself.";
+        if (next.toUpperCase() === row?.toUpperCase())
+          return "Error: A pool cannot point to itself.";
         cmd.set(key, next);
+        if (reset) changes[key] = next;
       } else if (menu === systemDashboard && key === "uplink-interfaces" && scalar !== "") {
         const uplinks = await resolveInterfaceRefs(ctx, String(scalar));
         if (!uplinks)
@@ -5437,6 +5448,11 @@ async function applyFields(
     (await isRouterOS6(ctx))
   )
     return "Error: RouterOS 6 cannot unset bridge port costs. Supply an explicit cost.";
+  if (menu === "/ip/arp" && !reset && changes.interface !== undefined) {
+    if (typeof changes.interface !== "string") return "Error: Supply the complete interface name.";
+    const error = await interfaceNameError(ctx, changes.interface);
+    if (error) return error;
+  }
   if (menu === "/ipv6/neighbor" || menu === "/ipv6/nd" || menu.startsWith("/ipv6/nd/")) {
     const problem = await checkNdProperties(ctx, menu, changes);
     if (problem) return problem;
@@ -6132,7 +6148,7 @@ async function exists(
   expectedName?: string,
 ) {
   const count = new Cmd(`${path} print count-only where`).set(".id", id).raw(guard);
-  if (path === "/interface list") count.raw("and !builtin");
+  if (path === "/interface list" || path === "/ip vrf") count.raw("and !builtin");
   if (!guard && (path === "/interface list" || path === "/interface list member"))
     count.raw("and !dynamic");
   if (expectedName !== undefined) count.raw("and").set("name", expectedName);
@@ -7662,6 +7678,14 @@ export const routerConfigTools: ToolModule = [
         if (properties["use-doh-server"] && properties["verify-doh-cert"] !== true)
           return "Error: Specify verify-doh-cert=true with a DoH URL during reset.";
       }
+      if (addressResetMenu(menu)) {
+        const policies = configChoices[menu]?.["from-pool-policy"];
+        const policy = properties["from-pool-policy"];
+        if (policies && policy !== undefined && !policies.includes(String(policy)))
+          return `Error: Expected ${policies.join(" or ")} for from-pool-policy.`;
+        const error = await addressResetError(ctx, menu, properties);
+        if (error) return error;
+      }
       const keys = Object.keys(properties);
       let queueInput: Record<string, unknown> | undefined;
       if (queue) {
@@ -7691,6 +7715,7 @@ export const routerConfigTools: ToolModule = [
           overrides,
           [],
           menu === flowMenu ||
+            menu === "/ip/vrf" ||
             menu === "/ip/pool" ||
             menu === "/routing/ospf/instance" ||
             menu === "/routing/rule" ||
@@ -7904,8 +7929,6 @@ export const routerConfigTools: ToolModule = [
         );
         if (issue) return issue;
       }
-      if (menu === "/ip/pool" && !String(properties.ranges ?? "").trim())
-        return "Error: Specify replacement ranges for the pool.";
       if (poolReset) {
         if (
           poolReset.unsupported ||
@@ -8469,6 +8492,8 @@ export const routerConfigTools: ToolModule = [
               fieldsOf(rowSetFields[menu]!).unset.filter((key) => !Object.hasOwn(properties, key)),
             )) ?? "MPLS TE reset verified. Check path selection and reservations separately."
           );
+        if (after && id && addressResetMenu(menu))
+          return verifyAddressReset(ctx, menu, id, properties);
         if (after && id && Object.hasOwn(attachmentResets, menu))
           return (
             (await verifyRowSettings(ctx, path, id, properties)) ??

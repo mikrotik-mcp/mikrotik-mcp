@@ -1,3 +1,4 @@
+import { addressInterval, numeric } from "../core/address-interval";
 import { projectedRows } from "./_projected-rows";
 import type { ToolContext } from "../core/context";
 import { z } from "zod";
@@ -30,6 +31,12 @@ export const rowId = z
 export async function readRowValues(
   ctx: ToolContext,
   path:
+    | "/ip address"
+    | "/ipv6 address"
+    | "/ip arp"
+    | "/ipv6 neighbor"
+    | "/ip pool"
+    | "/ip vrf"
     | "/queue interface"
     | "/queue simple"
     | "/queue tree"
@@ -441,6 +448,43 @@ export function matchLeaseServer(cmd: Cmd, server?: string) {
 
 export type TunnelPath =
   `/interface ${"gre" | "ipip" | "eoip" | "gre6" | "ipipv6" | "eoipv6" | "6to4"}`;
+
+/** Convert an independently validated netmask into the prefix RouterOS stores. */
+export function effectiveCidr(address: string, mask?: string) {
+  if (!mask) return z.ipv4().or(z.cidrv4()).safeParse(address).success ? address : undefined;
+  if (!z.ipv4().safeParse(address).success) return undefined;
+  return `${address}/${ipaddr.IPv4.parse(mask).prefixLengthFromSubnetMask()}`;
+}
+
+/** RouterOS calculates the network for shorter prefixes and accepts a peer on /32 links. */
+export function ipv4NetworkError(cidr: string | undefined, network: unknown) {
+  if (network === undefined) return;
+  if (
+    typeof network !== "string" ||
+    !z.ipv4().safeParse(network).success ||
+    (cidr?.includes("/") &&
+      !cidr.endsWith("/32") &&
+      numeric(network) !== addressInterval(cidr, 4)?.low)
+  )
+    return "Error: Supply the calculated network or a /32 address with a peer network.";
+}
+
+/** Keep address creation and reset consistent with RouterOS link-local and prefix rules. */
+export function ipv6AssignmentError(
+  address: string | undefined,
+  advertise: unknown,
+  eui: unknown,
+  auto: unknown,
+) {
+  const prefix = Number(address?.split("/")[1] ?? 64);
+  if (advertise === true && prefix !== 64) return "Error: Advertising requires a /64 prefix.";
+  if (eui === true && prefix > 64) return "Error: EUI-64 requires a prefix length of 64 or less.";
+  if (
+    auto === false &&
+    (!address || ipaddr.IPv6.parse(address.split("/")[0]).range() !== "linkLocal")
+  )
+    return "Error: auto-link-local=false requires a manual link-local IPv6 address.";
+}
 
 /** Older RouterOS compares the printed CIDR as text, including the host bits. */
 export function canonicalAddress(value: string) {

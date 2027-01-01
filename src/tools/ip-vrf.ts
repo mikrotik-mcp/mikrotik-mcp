@@ -1,3 +1,5 @@
+import { resolveRoutingInterfaces } from "./_interface-refs";
+import type { ToolContext } from "../core/context";
 import { isRouterOS6 } from "../core/routeros-v6";
 /** IP VRF (Virtual Routing and Forwarding) — `/ip vrf`. */
 import { z } from "zod";
@@ -7,6 +9,27 @@ import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/
 import type { ToolModule } from "../core/registry";
 import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
 import { unsetProperties } from "../core/schema";
+
+/** Resolve exact membership before RouterOS can expand a prefix to a different interface. */
+async function vrfMembers(ctx: ToolContext, menu: string, value: string) {
+  if (!value.trim()) return;
+  if (menu === "/ip vrf") return (await resolveRoutingInterfaces(ctx, value))?.ids;
+  // RouterOS 6 has no :serialize. Check each legacy name or ID without expanding partial names.
+  const entries = value.split(",").map((s) => s.trim());
+  for (const name of entries) {
+    const selector = new Cmd("where")
+      .set(/^\*[\da-f]+$/i.test(name) ? ".id" : "name", name)
+      .build();
+    const count = await executeMikrotikCommand(
+      `:put ([:len [/interface find ${selector}]] + [:len [/interface list find ${selector}]])`,
+      ctx,
+    );
+    if (count.trim() !== "1") return;
+  }
+  return entries.join(",");
+}
+
+const memberError = "Error: Supply exact interface or list names or stable IDs.";
 
 export const ipVrfTools: ToolModule = [
   defineTool({
@@ -27,10 +50,12 @@ export const ipVrfTools: ToolModule = [
     },
     async handler(a, ctx) {
       const [menu, key] = await vrfMenu(ctx);
+      const members = await vrfMembers(ctx, menu, a.interfaces);
+      if (!members) return memberError;
       ctx.info(`Creating IP VRF: name=${a.name}, interfaces=${a.interfaces}`);
       const cmd = new Cmd(`${menu} add`)
         .set(key, a.name)
-        .set("interfaces", a.interfaces)
+        .set("interfaces", members)
         .opt("comment", a.comment)
         .bool("disabled", a.copy_from ? a.disabled : a.disabled || undefined);
       if (a.place_before || a.copy_from) return addVerifiedRow(menu, cmd, ctx, a);
@@ -79,11 +104,14 @@ export const ipVrfTools: ToolModule = [
     },
     async handler(a, ctx) {
       const [menu, key] = await vrfMenu(ctx);
+      const members =
+        a.interfaces === undefined ? undefined : await vrfMembers(ctx, menu, a.interfaces);
+      if (a.interfaces !== undefined && !members) return memberError;
       ctx.info(`Updating IP VRF: name=${a.name}`);
       const base = `${menu} set [find ${key}=${quoted(a.name)}]`;
       const cmd = new Cmd(base)
         .opt(key, a.new_name)
-        .opt("interfaces", a.interfaces)
+        .opt("interfaces", members)
         .opt("comment", a.comment)
         .bool("disabled", a.disabled)
         .unset(a.unset)

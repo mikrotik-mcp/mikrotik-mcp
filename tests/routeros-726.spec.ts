@@ -3077,6 +3077,7 @@ test.each([
   await expect(run(name, { ...input, copy_from: "0" })).rejects.toThrow();
   await expect(run(name, { ...input, place_before: "*B;quit" })).rejects.toThrow();
   expect(command).not.toHaveBeenCalled();
+  const members = name === "create_ip_vrf" || name === "add_mpls_interface";
   const parent =
     name === "add_ospf_interface_template"
       ? ["/routing ospf area print count-only where name=lab"]
@@ -3086,22 +3087,20 @@ test.each([
             ':put ([:len [/interface find where name="ether2"]] + [:len [/interface list find where name="ether2"]])',
           ]
         : [];
-  if (name === "add_mpls_interface") command.mockResolvedValueOnce('{"*2":"ether2"}');
+  if (members) command.mockResolvedValueOnce('{"*2":"ether2"}');
   parent.forEach(() => {
     command.mockResolvedValueOnce("1");
   });
   command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
   expect(await run(name, input)).toContain("missing");
   expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
-    ...(name === "add_mpls_interface"
-      ? [expect.stringContaining("/interface list print as-value")]
-      : []),
+    ...(members ? [expect.stringContaining("/interface list print as-value")] : []),
     ...parent,
     `${path} print count-only where .id=*A`,
     `${path} print count-only where .id=*B`,
   ]);
   command.mockReset();
-  if (name === "add_mpls_interface") command.mockResolvedValueOnce('{"*2":"ether2"}');
+  if (members) command.mockResolvedValueOnce('{"*2":"ether2"}');
   parent.forEach(() => {
     command.mockResolvedValueOnce("1");
   });
@@ -3121,7 +3120,7 @@ test.each([
     command.mockResolvedValueOnce("found\nv=bridge1\nv=ether2\nv=false");
   command.mockResolvedValueOnce("*A\n*F\n*B");
   expect(await run(name, input)).toContain("was applied");
-  const write = command.mock.calls[2 + parent.length + Number(name === "add_mpls_interface")]?.[0];
+  const write = command.mock.calls[2 + parent.length + Number(members)]?.[0];
   expect(write).toContain(`:put [${path} add `);
   expect(write).toContain("disabled=no");
   expect(write).toContain("copy-from=*A place-before=*B]");
@@ -5461,12 +5460,43 @@ test.each([
   },
 );
 
+test("IPv4 add and update reject ignored network overrides and check a /32 peer", async () => {
+  const data = { address: "192.0.2.9/24", network: "198.51.100.1" };
+  expect(await run("add_ip_address", { ...data, interface: "lab" })).toContain("calculated");
+  expect(await run("update_ip_address", { ...data, address_id: "*A" })).toContain("calculated");
+  expect(command).not.toHaveBeenCalled();
+  command
+    .mockResolvedValueOnce("*A")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("*A address=192.0.2.9/32 network=198.51.100.1");
+  expect(
+    await run("update_ip_address", { ...data, address: "192.0.2.9/32", address_id: "*A" }),
+  ).toContain("successfully");
+  expect(command.mock.lastCall?.[0]).toContain("and network=198.51.100.1");
+});
+
+test("New non-/64 IPv6 assignments disable advertisements by default", async () => {
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*1")
+    .mockResolvedValueOnce("*1 address=2001:db8::10/96");
+  expect(
+    await run("add_ipv6_address", {
+      interface: "lab",
+      address: "2001:db8::10/96",
+      allow_overlap: true,
+    }),
+  ).toContain("2001:db8::10/96");
+  expect(command.mock.calls[1]?.[0]).toContain("advertise=no");
+});
+
 test("IPv6 checks the native /64 default, validates explicit settings and accepts pool-only assignments", async () => {
   const add = (opts: Record<string, unknown>) =>
     run("add_ipv6_address", { interface: "lab", ...opts });
   expect(await add({})).toContain("pool");
   expect(await add({ address: "2001:db8::1/72", advertise: true })).toContain("/64");
   expect(await add({ address: "2001:db8::1/80", eui_64: true })).toContain("EUI-64");
+  expect(await add({ address: "2001:db8::1/64", auto_link_local: false })).toContain("link-local");
   await expect(
     run("add_dot1x_client", { interface: "lab", eap_methods: "eap-tls" }),
   ).rejects.toThrow();

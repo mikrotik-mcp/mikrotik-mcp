@@ -340,7 +340,10 @@ describe("Bridge L2 Filter, NAT, and MDB tools", () => {
 
 describe("IP VRF, IPv4 DHCP Relay, Back to Home, E-mail, User AAA, MACVLAN & Detect Internet", () => {
   test("IP VRF CRUD", async () => {
-    command.mockResolvedValueOnce("").mockResolvedValueOnce('name="vrf-mgmt"');
+    command
+      .mockResolvedValueOnce('{"*5":"ether5"}')
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce('name="vrf-mgmt"');
     expect(
       await getTool(ipVrfTools, "create_ip_vrf").handler(
         { name: "vrf-mgmt", interfaces: "ether5", disabled: false } as never,

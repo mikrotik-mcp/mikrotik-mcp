@@ -32302,7 +32302,10 @@
             "type": "string"
           },
           "network": {
-            "type": "string"
+            "description": "Calculated IPv4 network, or the peer address for a /32 link.",
+            "type": "string",
+            "format": "ipv4",
+            "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
           },
           "broadcast": {
             "description": "Legacy field. CHR 7.25.3 accepts it but reports no broadcast value.",
@@ -32492,7 +32495,10 @@
             "type": "string"
           },
           "network": {
-            "type": "string"
+            "description": "Calculated IPv4 network, or the peer address for a /32 link.",
+            "type": "string",
+            "format": "ipv4",
+            "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
           },
           "comment": {
             "type": "string"
@@ -38921,7 +38927,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Assigns an IPv6 address to an interface (`/ipv6 address add`) — use this to give an interface a static or pool-derived IPv6 address and optionally advertise the prefix via Router Advertisements (ND). For IPv4 address assignment use add_ip_address. For IPv6 routing entries (next-hop/gateway records) use add_ipv6_route. Use the complete interface name. A bare address inherits the source prefix on copy. Non-/64 copies default to advertise=false. Returns the new `.id` and, for direct creation, its details.\n\nBefore creating, this checks the existing `/ipv6 address` list and REFUSES to add an address that duplicates or overlaps an already-assigned prefix, returning the conflicting entries so you can pick a non-overlapping address. To intentionally add an overlapping/secondary address set `allow_overlap: true`.\n\nNotes:\n    address: IPv6 with prefix length, e.g. '2001:db8::1/64'. When from_pool\n        is set the host part may be omitted and is taken from the pool.\n    eui_64: derive the host part from the interface MAC (modified EUI-64).\n    advertise: include this prefix in Router Advertisements (ND).",
+      "description": "Assigns an IPv6 address to an interface (`/ipv6 address add`) — use this to give an interface a static or pool-derived IPv6 address and optionally advertise the prefix via Router Advertisements (ND). For IPv4 address assignment use add_ip_address. For IPv6 routing entries (next-hop/gateway records) use add_ipv6_route. Use the complete interface name. A bare address inherits the source prefix on copy. Non-/64 addresses default to advertise=false. Returns the new `.id` and, for direct creation, its details.\n\nBefore creating, this checks the existing `/ipv6 address` list and REFUSES to add an address that duplicates or overlaps an already-assigned prefix, returning the conflicting entries so you can pick a non-overlapping address. To intentionally add an overlapping/secondary address set `allow_overlap: true`.\n\nNotes:\n    address: IPv6 with prefix length, e.g. '2001:db8::1/64'. When from_pool\n        is set the host part may be omitted and is taken from the pool.\n    eui_64: derive the host part from the interface MAC (modified EUI-64).\n    advertise: include this prefix in Router Advertisements (ND).",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

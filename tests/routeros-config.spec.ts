@@ -8472,6 +8472,120 @@ test("reset needs an exact live command, matching arguments and a unique readabl
   expect(await run(resetTool, poolReset)).toMatch(/^Error:/);
   expect(command.mock.calls.some(([s]) => s.startsWith("/ip pool reset"))).toBe(false);
 });
+test("Address resets refuse missing identities, conflicting masks and empty mappings before writing", async () => {
+  const base = { interface: "lab", disabled: true };
+  for (const [menu, properties, part] of [
+    ["/ip/address", { ...base, address: "192.0.2.9/24", netmask: "255.255.255.128" }, "CIDR"],
+    ["/ip/address", { ...base, address: "192.0.2.9/24", network: "198.51.100.0" }, "calculated"],
+    ["/ip/address", { ...base, address: "192.0.2.9", netmask: "255.0.255.0" }, "contiguous"],
+    [
+      "/ipv6/address",
+      { ...base, address: "2001:db8::1/64", "auto-link-local": false },
+      "link-local",
+    ],
+    ["/ipv6/address", { ...base, address: "2001:db8::1/96", advertise: true }, "/64"],
+    ["/ip/arp", { ...base, address: "192.0.2.15" }, "mac-address"],
+    ["/ipv6/neighbor", { ...base, address: "192.0.2.7" }, "family"],
+    ["/ip/vrf", { name: "main", interfaces: "all", disabled: true }, "custom VRF"],
+    ["/ip/pool", { ranges: "192.0.2.33-192.0.2.11" }, "ascending"],
+  ] as const) {
+    expect(await run(resetTool, { menu, id: "*A", properties })).toContain(part);
+  }
+  expect(command).not.toHaveBeenCalled();
+});
+test("IPv4 reset verifies the saved host prefix even when broadcast isn't readable", async () => {
+  const properties = {
+    address: "192.0.2.17",
+    netmask: "255.255.255.128",
+    broadcast: "192.0.2.127",
+    interface: "lan",
+    disabled: true,
+  };
+  const input = { menu: "/ip/address", id: "*A", properties };
+  let saved = "192.0.2.17/24";
+  command.mockImplementation(async (text) => {
+    if (text.includes("/console inspect"))
+      return [
+        "self reset cmd",
+        ...["numbers", ...Object.keys(properties)].map((k) => `child ${k} arg`),
+      ].join("\n");
+    if (text.startsWith(":local ids")) return `found\nv=${saved}\nv=true`;
+    if (text.includes("reset numbers")) return "";
+    if (text.includes("print detail")) return "*A address=192.0.2.17/24";
+    return "1";
+  });
+  const plan = JSON.parse(z.string().parse(await run(resetTool, input)));
+  const apply = { ...input, confirm_target: plan.confirm_target };
+  expect(await run(resetTool, apply)).toContain("unconfirmed (address)");
+  saved = "192.0.2.17/25";
+  expect(await run(resetTool, apply)).toContain("does not expose broadcast");
+});
+test("IPv6 reset checks the configured suffix independently of a delegated prefix", async () => {
+  const properties = {
+    interface: "lan",
+    address: "::5/64",
+    "from-pool": "prefixes",
+    "from-pool-policy": "recommended",
+    disabled: false,
+  };
+  const input = { menu: "/ipv6/address", id: "*A", properties };
+  let host = "6";
+  command.mockImplementation(async (text) => {
+    if (text.includes("/console inspect"))
+      return [
+        "self reset cmd",
+        ...["numbers", ...Object.keys(properties)].map((k) => `child ${k} arg`),
+      ].join("\n");
+    if (text.startsWith(":local ids"))
+      return `found\nv=2001:db8:1::${host}/64\nv=prefixes\nv=\nv=false`;
+    if (text.includes("reset numbers")) return "";
+    if (text.includes("print detail")) return "*A address=::5/64";
+    return "1";
+  });
+  const plan = JSON.parse(z.string().parse(await run(resetTool, input)));
+  const apply = { ...input, confirm_target: plan.confirm_target };
+  expect(await run(resetTool, apply)).toContain("unconfirmed (address)");
+  host = "5";
+  expect(await run(resetTool, apply)).toContain("prefix allocation");
+});
+test("VRF resets pin interface IDs and exclude the built-in VRF", async () => {
+  const input = {
+    menu: "/ip/vrf",
+    id: "*A",
+    properties: { name: "lab", interfaces: "ether2,ether1", disabled: true },
+  };
+  const inspect =
+    "self reset cmd\nchild numbers arg\nchild name arg\nchild interfaces arg\nchild disabled arg";
+  const members = '{"*1":"ether1","*2":"ether2"}';
+  command.mockResolvedValueOnce(members).mockResolvedValueOnce(inspect).mockResolvedValueOnce("0");
+  expect(await run(resetTool, input)).toContain("Cannot verify");
+  expect(command.mock.lastCall?.[0]).toContain("where .id=*A and !builtin");
+  command
+    .mockResolvedValueOnce(members)
+    .mockResolvedValueOnce(inspect)
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*A name=lab");
+  const plan = JSON.parse(z.string().parse(await run(resetTool, input)));
+  expect(plan.command).toContain("interfaces=*2,*1");
+});
+test("VRF and ARP writes reject abbreviated interface names", async () => {
+  const menu = "/ip/arp",
+    properties = { interface: "ethe", address: "192.0.2.4", published: true };
+  for (const [tool, request] of [
+    ["create_ip_vrf", { name: "lab", interfaces: "ethe" }],
+    ["update_ip_vrf", { name: "lab", interfaces: "ethe" }],
+    ["add_routeros_item", { menu, confirm_menu: menu, properties }],
+    ["edit_routeros_item", { menu, id: "*A", confirm_target: "/ip/arp *A", properties }],
+  ] as const) {
+    command.mockImplementation(async (text) =>
+      text.includes("/interface list print as-value") ? '{"*1":"ether1"}' : "0",
+    );
+    expect(await run(tool, request)).toMatch(/exact|existing/);
+  }
+  expect(command.mock.calls.some(([s]) => /\b(add|set)\b/.test(s.replaceAll(":set", "")))).toBe(
+    false,
+  );
+});
 test("pool reset pins the exact overflow target in the reviewed command", async () => {
   const args = { ...poolReset, properties: { ...poolReset.properties, "next-pool": "Backup" } };
   command.mockResolvedValueOnce("");
@@ -8502,8 +8616,10 @@ test("reset binds reviewed state, command and device before one write and readba
   readPool()
     .mockResolvedValueOnce("")
     .mockResolvedValueOnce("1")
-    .mockResolvedValueOnce("*A name=pool0");
+    .mockResolvedValueOnce("*A name=pool0")
+    .mockResolvedValueOnce("found\nv=192.0.2.5-192.0.2.10");
   expect(await run(resetTool, args)).toContain("Reset accepted");
+  expect(command.mock.lastCall?.[0]).toContain("and !next-pool");
   expect(
     command.mock.calls.filter(([s]) => s.startsWith("/ip pool reset")).map(([s]) => s),
   ).toEqual([plan.command]);

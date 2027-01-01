@@ -338,6 +338,7 @@ describe("Worst-case: RouterOS error strings surface as explicit failures", () =
         name === "create_bonding_interface" ||
         name === "create_vrrp_interface";
       const mpls = name === "add_mpls_interface" || name === "add_mpls_ldp_interface";
+      if (name === "create_ip_vrf") command.mockResolvedValueOnce('{"*2":"ether2"}');
       if (mpls) command.mockResolvedValueOnce('{"*1":"ether1"}');
       const bond = name === "create_bonding_interface";
       if (checkMember) command.mockResolvedValueOnce(bond ? "*1" : "1");
@@ -360,7 +361,9 @@ describe("Worst-case: RouterOS error strings surface as explicit failures", () =
       )
         expect(out).not.toContain("already have");
       else expect(out).toContain("already have");
-      expect(command).toHaveBeenCalledTimes(checkInstance ? 3 : checkMember || mpls ? 2 : 1); // No follow-up print on failure
+      expect(command).toHaveBeenCalledTimes(
+        checkInstance ? 3 : checkMember || mpls || name === "create_ip_vrf" ? 2 : 1,
+      ); // No follow-up print on failure
     }
   });
 

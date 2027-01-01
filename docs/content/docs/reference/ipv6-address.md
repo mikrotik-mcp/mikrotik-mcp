@@ -14,7 +14,7 @@ description: "Interface IPv6 addressing (`/ipv6 address`)."
 
 **Add IPv6 Address to Interface** · Risk: **write**
 
-Assigns an IPv6 address to an interface (`/ipv6 address add`) — use this to give an interface a static or pool-derived IPv6 address and optionally advertise the prefix via Router Advertisements (ND). For IPv4 address assignment use add_ip_address. For IPv6 routing entries (next-hop/gateway records) use add_ipv6_route. Use the complete interface name. A bare address inherits the source prefix on copy. Non-/64 copies default to advertise=false. Returns the new `.id` and, for direct creation, its details.
+Assigns an IPv6 address to an interface (`/ipv6 address add`) — use this to give an interface a static or pool-derived IPv6 address and optionally advertise the prefix via Router Advertisements (ND). For IPv4 address assignment use add_ip_address. For IPv6 routing entries (next-hop/gateway records) use add_ipv6_route. Use the complete interface name. A bare address inherits the source prefix on copy. Non-/64 addresses default to advertise=false. Returns the new `.id` and, for direct creation, its details.
 
 Before creating, this checks the existing `/ipv6 address` list and REFUSES to add an address that duplicates or overlaps an already-assigned prefix, returning the conflicting entries so you can pick a non-overlapping address. To intentionally add an overlapping/secondary address set `allow_overlap: true`.
 
