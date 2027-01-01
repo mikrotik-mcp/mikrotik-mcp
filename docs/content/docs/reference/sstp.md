@@ -8,6 +8,7 @@ description: "SSTP (TLS) server + clients (`/interface sstp-*`)."
 - [Get SSTP Server Configuration](#get_sstp_server)
 - [Set SSTP Server Configuration](#set_sstp_server)
 - [Create SSTP Client Interface](#create_sstp_client)
+- [Update SSTP Client Port or Ciphers](#update_sstp_client)
 - [List SSTP Client Interfaces](#list_sstp_clients)
 - [Get SSTP Client Interface Detail](#get_sstp_client)
 - [Remove SSTP Client Interface](#remove_sstp_client)
@@ -79,6 +80,18 @@ Create an outbound SSTP client tunnel interface (`/interface sstp-client add`) s
 | `http_proxy`                             | No       | `{"type":"string"}`                                                                                                                                                                                       |
 | `comment`                                | No       | `{"type":"string"}`                                                                                                                                                                                       |
 | `disabled`                               | No       | `{"default":false,"type":"boolean"}`                                                                                                                                                                      |
+
+## update_sstp_client
+
+**Update SSTP Client Port or Ciphers** · Risk: **write-idempotent**
+
+Update only the port or ciphers of one existing SSTP client by exact name. May reconnect the tunnel. Verify alternate access first. Preserves credentials and omitted settings.
+
+| Parameter | Required | Definition                                                                                                                  |
+| --------- | -------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `name`    | Yes      | `{"type":"string","minLength":1}`                                                                                           |
+| `port`    | No       | `{"type":"integer","minimum":1,"maximum":65535}`                                                                            |
+| `ciphers` | No       | `{"type":"string","enum":["aes256-sha","aes256-gcm-sha384","aes256-sha,aes256-gcm-sha384","aes256-gcm-sha384,aes256-sha"]}` |
 
 ## list_sstp_clients
 

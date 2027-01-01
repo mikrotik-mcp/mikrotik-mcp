@@ -17,6 +17,16 @@ import {
   quoted,
 } from "../core/routeros";
 import { redactSecrets } from "../utils";
+import { projectedRows } from "./_projected-rows";
+
+const clientCiphers = z
+  .enum([
+    "aes256-sha",
+    "aes256-gcm-sha384",
+    "aes256-sha,aes256-gcm-sha384",
+    "aes256-gcm-sha384,aes256-sha",
+  ])
+  .optional();
 
 const Pfs = z
   .union([z.boolean(), SstpPfs])
@@ -124,14 +134,7 @@ export const sstpTools: ToolModule = [
       add_sni: z.boolean().optional(),
       verify_server_address_from_certificate: z.boolean().optional(),
       proxy_port: portNumber().optional(),
-      ciphers: z
-        .enum([
-          "aes256-sha",
-          "aes256-gcm-sha384",
-          "aes256-sha,aes256-gcm-sha384",
-          "aes256-gcm-sha384,aes256-sha",
-        ])
-        .optional(),
+      ciphers: clientCiphers,
 
       name: interfaceName("Name for the new SSTP client interface"),
       connect_to: z
@@ -217,6 +220,51 @@ export const sstpTools: ToolModule = [
     },
   }),
 
+  defineTool({
+    name: "update_sstp_client",
+    title: "Update SSTP Client Port or Ciphers",
+    annotations: WRITE_IDEMPOTENT,
+    description:
+      "Update only the port or ciphers of one existing SSTP client by exact name. May reconnect the tunnel. Verify alternate access first. Preserves credentials and omitted settings.",
+    inputSchema: {
+      name: z.string().min(1),
+      port: portNumber().optional(),
+      ciphers: clientCiphers,
+    },
+    async handler(a, ctx) {
+      if (a.port === undefined && a.ciphers === undefined) return "Error: Provide port or ciphers.";
+      const read = (key: "name" | ".id", value: string) =>
+        projectedRows(
+          new Cmd("/interface sstp-client print"),
+          [".id", "name", "port", "ciphers"],
+          ctx,
+          new Cmd("where").set(key, value),
+        );
+      const rows = await read("name", a.name);
+      const id = rows?.[0]?.[".id"];
+      if (rows?.length !== 1 || rows[0].name !== a.name || !id || !/^\*[0-9a-f]+$/i.test(id))
+        return "Error: Cannot identify one SSTP client by name.";
+      const cmd = new Cmd("/interface sstp-client set")
+        .set("numbers", id)
+        .opt("port", a.port)
+        .opt("ciphers", a.ciphers);
+      const reply = await executeMikrotikCommand(cmd.build(), ctx);
+      if (looksLikeError(reply)) return "Error: RouterOS rejected the SSTP client update.";
+      const after = await read(".id", id);
+      const sorted = (v?: string) => v?.split(/[;,]/).sort().join(",");
+      if (
+        after?.length !== 1 ||
+        after[0][".id"] !== id ||
+        after[0].name !== a.name ||
+        !after[0].port ||
+        !after[0].ciphers ||
+        after[0].port !== String(a.port ?? rows[0].port) ||
+        sorted(after[0].ciphers) !== sorted(a.ciphers ?? rows[0].ciphers)
+      )
+        return "Error: SSTP update unconfirmed. Inspect get_sstp_client before retrying.";
+      return JSON.stringify(after[0]);
+    },
+  }),
   defineTool({
     name: "list_sstp_clients",
     title: "List SSTP Client Interfaces",

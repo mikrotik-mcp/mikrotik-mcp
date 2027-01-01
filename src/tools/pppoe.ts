@@ -5,9 +5,18 @@ import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { z } from "zod";
 import { resolveSingleRowId } from "./_row-operation";
 import { executeMikrotikCommand } from "../core/connector";
-import { DESTRUCTIVE, READ, WRITE, WRITE_IDEMPOTENT, defineTool } from "../core/registry";
+import { getSafeModeManager } from "../ssh/safe-mode";
+import { resolveDeviceName } from "../core/runtime";
+import {
+  DANGEROUS,
+  DESTRUCTIVE,
+  READ,
+  WRITE,
+  WRITE_IDEMPOTENT,
+  defineTool,
+} from "../core/registry";
 import type { ToolModule } from "../core/registry";
-import { Cmd, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
+import { Cmd, parseItemId, isEmpty, looksLikeError, quoted, whereClause } from "../core/routeros";
 import { pppoeMtu, pppMrru, pppKeepalive, padoDelay, pppSessions } from "./_interface-options";
 import { interfaceName, routeDistance, unsetProperties } from "../core/schema";
 
@@ -160,6 +169,54 @@ export const pppoeTools: ToolModule = [
     },
   }),
 
+  defineTool({
+    name: "reconnect_pppoe_client",
+    title: "Reconnect an Enabled PPPoE Client",
+    annotations: DANGEROUS,
+    description:
+      "Interrupt one enabled PPPoE client for 500 ms in a router-local job, then check administrative and running state. May disconnect management. Requires alternate access and exact name confirmation. Unsupported during Safe Mode.",
+    inputSchema: {
+      name: z.string().min(1),
+      confirm_target: z
+        .string()
+        .min(1)
+        .describe("Repeat the exact name to confirm interruption and alternate access."),
+    },
+    async handler({ name, confirm_target }, ctx) {
+      if (!name.trim() || name !== confirm_target)
+        return "Error: Confirm the exact PPPoE client name.";
+      const safe = getSafeModeManager(resolveDeviceName(ctx.device));
+      if (safe.isActive || safe.requiresRecovery)
+        return "Error: Resolve Safe Mode before reconnecting.";
+      const find = new Cmd("/interface pppoe-client find where")
+        .set("name", name)
+        .raw("and disabled=no")
+        .build();
+      const id = parseItemId(await executeMikrotikCommand(`:put [${find}]`, ctx));
+      if (!id?.startsWith("*"))
+        return "Error: Expected one enabled PPPoE client. No reconnect scheduled.";
+      const target = new Cmd("/interface pppoe-client find where")
+        .set(".id", id)
+        .raw("and")
+        .set("name", name)
+        .build();
+      // :execute survives SSH loss but cannot capture the caller's local variables.
+      const job = `:put [:execute { :if ([:len [${target} and disabled=no]]=1) do={ /interface pppoe-client disable ${id}; :delay 500ms; /interface pppoe-client enable ${id} } }]`;
+      const raw = await executeMikrotikCommand(job, ctx).catch(() => "");
+      const unknown =
+        "Error: Reconnect unconfirmed. Inspect monitor_pppoe_client through alternate access before retrying.";
+      if (!parseItemId(raw)?.startsWith("*")) return unknown;
+      const check = `:delay 1s; :local ids [${target}]; :if ([:len $ids]=1) do={ :local target [:pick $ids 0]; :for i from=1 to=8 do={ :if (![/interface pppoe-client get $target running]) do={ :delay 500ms } }; :put [/interface pppoe-client get $target disabled]; :put [/interface pppoe-client get $target running] }`;
+      const state = await executeMikrotikCommand(check, ctx, { maxMs: 7000 }).catch(() => "");
+      const values = /^(true|false)\s+(true|false)$/.exec(state.trim());
+      if (!values) return unknown;
+      if (values[1] === "true")
+        return "Error: PPPoE client is still disabled. Check through alternate access immediately.";
+      return values[2] === "true"
+        ? "PPPoE client enabled and running after the reconnect request."
+        : "PPPoE client enabled. Session not running after five seconds. Check monitor_pppoe_client.";
+    },
+  }),
   defineTool({
     name: "update_pppoe_client",
     title: "Update PPPoE Client Interface",

@@ -263,6 +263,7 @@ const cases = moduleCatalog.flatMap((module) => {
     if (tool.name === "add_ipv6_dhcp_client") args.pool_name = "isp-pd";
     if (tool.name === "create_ipv6_pool")
       Object.assign(args, { prefix: "2001:db8::/48", prefix_length: 64 });
+    if (tool.name === "update_sstp_client") Object.assign(args, { name: "fixture", port: 8443 });
     if (tool.name === "update_dns_forwarder")
       Object.assign(args, { name: "secondary", dns_servers: ["192.0.2.2"] });
     if (tool.name === "add_dns_forwarder")
@@ -297,6 +298,19 @@ beforeEach(() => {
   primeCapabilities(ctx.device, { ...unknownCapabilities(), version: parseVersion("7.17.2") });
   command.mockReset();
   command.mockImplementation(async (text) => {
+    if (text.includes("/interface sstp-client print as-value proplist=name,port,ciphers")) {
+      const write = command.mock.calls.find(([cmd]) =>
+        cmd.startsWith("/interface sstp-client set"),
+      )?.[0];
+      return JSON.stringify([
+        {
+          ".id": "*A",
+          name: "fixture",
+          port: write?.includes("port=8443") ? 8443 : 443,
+          ciphers: write?.includes("ciphers=") ? "aes256-gcm-sha384" : "aes256-sha",
+        },
+      ]);
+    }
     if (text.includes("/ip dns forwarders print as-value where name=secondary"))
       return '[{".id":"*B","name":"secondary","dns-servers":"192.0.2.2","verify-doh-cert":true}]';
     if (text.includes("/ip dns forwarders print as-value"))
@@ -422,6 +436,10 @@ test.each(cases)(
 );
 
 const optionalCases = cases.flatMap(({ tool, menu }) => {
+  if (tool.name === "update_sstp_client")
+    return [
+      { tool, menu, name: tool.name, args: { name: "fixture", ciphers: "aes256-gcm-sha384" } },
+    ];
   if (tool.name === "update_dns_forwarder")
     return [{ tool, menu, name: tool.name, args: { name: "secondary", verify_doh_cert: true } }];
   if (tool.name === "add_dns_forwarder")

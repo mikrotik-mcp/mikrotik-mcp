@@ -8,6 +8,7 @@ description: "PPPoE client WAN uplinks and PPPoE server instances (`/interface p
 - [Create PPPoE Client Interface](#create_pppoe_client)
 - [List PPPoE Client Interfaces](#list_pppoe_clients)
 - [Monitor PPPoE Client Status](#monitor_pppoe_client)
+- [Reconnect an Enabled PPPoE Client](#reconnect_pppoe_client)
 - [Update PPPoE Client Interface](#update_pppoe_client)
 - [Remove PPPoE Client Interface](#remove_pppoe_client)
 - [Create PPPoE Server Instance](#create_pppoe_server)
@@ -71,6 +72,18 @@ Reads live PPPoE client session status (`/interface pppoe-client monitor ... onc
 | `proplist`              | No       | Distinct public columns from describe_routeros_fields. Use operation=monitor-traffic for traffic rates or monitor for status. `{"minItems":1,"maxItems":66,"type":"array","items":{"type":"string","pattern":"^[a-z0-9.-]{1,64}$"}}` |
 | `as_value`              | No       | Return one JSON snapshot even with duration. Multiple interfaces return an array. Omit for a text sample series. Native units can differ across versions. `{"type":"boolean"}`                                                       |
 | `name`                  | Yes      | PPPoE client interface name `{"type":"string"}`                                                                                                                                                                                      |
+
+## reconnect_pppoe_client
+
+**Reconnect an Enabled PPPoE Client** · Risk: **dangerous**
+
+Interrupt one enabled PPPoE client for 500 ms in a router-local job, then check administrative and running state. May disconnect management. Requires alternate access and exact name confirmation. Unsupported during Safe Mode.
+
+| Parameter        | Required | Definition                                                                                                                                                                        |
+| ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`           | Yes      | `{"type":"string","minLength":1}`                                                                                                                                                 |
+| `confirm_target` | Yes      | Repeat the exact name to confirm interruption and alternate access. `{"type":"string","minLength":1}`                                                                             |
+| `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}` |
 
 ## update_pppoe_client
 
