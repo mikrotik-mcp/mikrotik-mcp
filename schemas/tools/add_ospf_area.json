@@ -15,10 +15,12 @@
     "name": {
       "type": "string",
       "minLength": 1,
-      "description": "Unique area name"
+      "description": "Area name. Prefer a unique name within this router."
     },
     "area_id": {
       "type": "string",
+      "format": "ipv4",
+      "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$",
       "description": "Area id in IPv4 notation, e.g. \"0.0.0.0\" for backbone"
     },
     "instance": {

@@ -48578,10 +48578,12 @@
           "name": {
             "type": "string",
             "minLength": 1,
-            "description": "Unique area name"
+            "description": "Area name. Prefer a unique name within this router."
           },
           "area_id": {
             "type": "string",
+            "format": "ipv4",
+            "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$",
             "description": "Area id in IPv4 notation, e.g. \"0.0.0.0\" for backbone"
           },
           "instance": {
@@ -48628,7 +48630,13 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "OSPF area name to remove"
+            "minLength": 1,
+            "description": "Current OSPF area name."
+          },
+          "row_id": {
+            "description": "Matching stable .id from list_ospf_areas. Required for repeated names.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
           }
         },
         "required": ["name"]
@@ -48658,7 +48666,7 @@
         "destructiveHint": false,
         "openWorldHint": false
       },
-      "description": "Add an OSPF area summarisation range (`/routing ospf area range add`) to a named area — the ABR will aggregate matching intra-area prefixes into a single Type-3 LSA advertised to other areas. `advertise=false` suppresses the summary entirely (null-routes the aggregate). `cost` overrides the auto-computed metric. Area must already exist (add_ospf_area). `prefix` is the aggregate prefix, e.g. '10.10.0.0/16'. Use list_ospf_area_ranges to verify after creation. Returns a success confirmation.",
+      "description": "Add an OSPF area summarisation range (`/routing ospf area range add`) to a named area — the ABR will aggregate matching intra-area prefixes into a single Type-3 LSA advertised to other areas. `advertise=false` suppresses advertisement of the range. `cost` overrides the auto-computed metric. RouterOS 6 accepts IPv4 only and cost up to 16777214. Area must already exist (add_ospf_area). `prefix` is the aggregate prefix, e.g. '10.10.0.0/16'. Use list_ospf_area_ranges to verify after creation. Returns a success confirmation.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -48670,11 +48678,37 @@
           },
           "area": {
             "type": "string",
+            "minLength": 1,
             "description": "OSPF area name"
           },
           "prefix": {
-            "type": "string",
-            "description": "Aggregate prefix, e.g. \"10.10.0.0/16\""
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "ipv4",
+                "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])$"
+              },
+              {
+                "type": "string",
+                "format": "cidrv4",
+                "pattern": "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9][0-9]|[0-9])\\/([0-9]|[1-2][0-9]|3[0-2])$"
+              },
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "ipv6",
+                    "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$"
+                  },
+                  {
+                    "type": "string",
+                    "format": "cidrv6",
+                    "pattern": "^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))\\/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
+                  }
+                ]
+              }
+            ],
+            "description": "Use a complete IPv4 or IPv6 host or prefix with zero IPv6 host bits."
           },
           "advertise": {
             "description": "Advertise the summary (false suppresses it)",

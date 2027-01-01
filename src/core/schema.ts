@@ -791,7 +791,9 @@ const routingSelection = z
       .join(","),
   );
 // CHR preserves host bits in IPv4 prefixes but silently masks them in IPv6.
-const ospfNetwork = z.union([z.ipv4(), z.cidrv4(), network6]);
+export const ospfNetwork = z
+  .union([z.ipv4(), z.cidrv4(), network6])
+  .describe("Use a complete IPv4 or IPv6 host or prefix with zero IPv6 host bits.");
 export const ospfNetworks = routingSelection
   .refine(
     (list) => list === "" || list.split(",").every((entry) => ospfNetwork.safeParse(entry).success),

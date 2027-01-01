@@ -76,6 +76,7 @@ import {
 } from "./_firewall-reset";
 import { hostVlan, switchMatches, switchDropVerified } from "./_switch-update";
 import { capsUnused, profileReset, sharedCapsProfile } from "./_profile-reset";
+import { legacyOspfRangeError, ospfField, verifyOspfRow, ospfResetWarnings } from "./routing-ospf";
 import { ripSeconds, ripTimerFields, verifyRipRow, ripResetWarning } from "./routing-rip";
 import { bgpTcpKey, bgpReferenceError, evpnError } from "./routing-bgp";
 import { isPonChange, ponInputs, writePon } from "./_pon";
@@ -401,6 +402,8 @@ import {
   keyId,
   ripTemplatePassword,
   ripSources,
+  ospfNetwork,
+  wholeUnitTimer,
   ospfNetworks,
   scopedPeerAddress,
   ripRedistribute,
@@ -1017,6 +1020,7 @@ function isisNumbers(menu: string, match: RegExp) {
       .map((k) => [k, isisNumber]),
   );
 }
+const pollSeconds = wholeUnitTimer("s");
 const ospfTimer = z
   .preprocess((v) => (typeof v === "number" ? String(v) : v), ospfLinkTimer)
   .describe(ospfLinkTimer.description!);
@@ -2777,8 +2781,12 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
       .describe("Use 1..2147483647 concurrent devices, or unlimited (0)."),
   },
   "/user-manager/user": userFields,
-  "/routing/ospf/area": { "default-cost": uint32Field },
-  "/routing/ospf/area/range": { cost: uint32Field },
+  "/routing/ospf/area": {
+    "default-cost": uint32Field,
+    "area-id": z.ipv4().describe("Use a complete IPv4 area ID."),
+    name: z.string().trim().min(1).describe("Use a nonempty OSPF area name."),
+  },
+  "/routing/ospf/area/range": { cost: uint32Field, prefix: ospfNetwork },
   "/mpls/ldp": {
     "hop-limit": byteField,
     "path-vector-limit": byteField,
@@ -2849,7 +2857,15 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
     interfaces: routingInterfaces,
     networks: ospfNetworks,
   },
-  "/routing/ospf/static-neighbor": { "instance-id": byteField },
+  "/routing/ospf/static-neighbor": {
+    "instance-id": byteField,
+    address: scopedPeerAddress.describe(
+      "Use a complete IP address, with %interface required on 7.17.2.",
+    ),
+    "poll-interval": z
+      .preprocess((v) => (typeof v === "number" ? String(v) : v), pollSeconds)
+      .describe(pollSeconds.description!),
+  },
   [isisInstance]: {
     ...isisNumbers(isisInstance, /^(?:areas-max$|l[12]\.lsp-)/),
     afi: isisFamilies,
@@ -4597,8 +4613,28 @@ async function applyFields(
     const error = await bgpReferenceError(ctx, changes);
     if (error) return error;
   }
-  if (menu === "/routing/rip/static-neighbor" && typeof changes.address === "string") {
+  const legacyOspf = Object.hasOwn(ospfResetWarnings, menu) && (await isRouterOS6(ctx));
+  if (legacyOspf) {
+    if (menu === "/routing/ospf/static-neighbor")
+      return "Error: RouterOS 6 has no OSPF static-neighbor menu.";
+    if (unset.length)
+      return "Error: RouterOS 6 lacks unset on this OSPF menu. Specify explicit settings.";
+    if (menu === "/routing/ospf/area/range") {
+      const error = legacyOspfRangeError(changes.prefix, changes.cost);
+      if (error) return error;
+    }
+  }
+  if (
+    (menu === "/routing/rip/static-neighbor" || menu === "/routing/ospf/static-neighbor") &&
+    typeof changes.address === "string"
+  ) {
     const scope = changes.address.split("%")[1];
+    if (
+      menu === "/routing/ospf/static-neighbor" &&
+      !scope &&
+      isRouterOS7172(await routerOSVersion(ctx.device))
+    )
+      return "Error: RouterOS 7.17.2 requires address%interface for an OSPF static neighbor.";
     if (scope) {
       const error = await interfaceNameError(ctx, scope);
       if (error) return error;
@@ -4918,7 +4954,8 @@ async function applyFields(
     if (spec.bare?.split(" ").includes(key)) {
       if (typeof value !== "boolean" && value !== "yes" && value !== "no")
         return `Error: Expected a boolean for ${key}.`;
-      cmd.switch(key, value === true || value === "yes");
+      if (legacyOspf) ospfField(cmd, key, value, true);
+      else cmd.switch(key, value === true || value === "yes");
     } else if (switches.includes(key)) {
       if (typeof value !== "boolean") return `Error: Expected a boolean for ${key}.`;
       cmd.bool(key, value);
@@ -5072,6 +5109,15 @@ async function applyFields(
           return `Error: Supply an exact, unambiguous ${key} or its stable ID. A row can shadow a reserved name.`;
         cmd.set(key, ref);
         if (reset) changes[key] = ref;
+        continue;
+      }
+      if (legacyOspf) {
+        ospfField(cmd, key, scalar, true);
+        continue;
+      }
+      if (menu === "/routing/ospf/static-neighbor" && key === "poll-interval") {
+        changes[key] = Number(routerOSDurationNanos(String(scalar).trim())! / 1000000000n);
+        cmd.set(key, changes[key]);
         continue;
       }
       if (menu === isisTemplate && key === "interfaces") continue;
@@ -6838,6 +6884,8 @@ export const routerConfigTools: ToolModule = [
       }
       if (properties && (mappingDirection(menu) || isMplsRule(menu)) && (await isRouterOS6(ctx)))
         return "Error: RouterOS 6 has no reset for this MPLS table. Use individual edits.";
+      if (properties && Object.hasOwn(ospfResetWarnings, menu) && (await isRouterOS6(ctx)))
+        return "Error: RouterOS 6 has no reset on this OSPF menu.";
       if (properties && isTeMenu(menu) && (await isRouterOS6(ctx)))
         return "Error: RouterOS 6 has no MPLS TE reset. Use edit_routeros_item.";
       if ((menu === chipRule && properties?.["new-dst-ports"] === "") !== !!parsed.confirm_drop)
@@ -6967,6 +7015,7 @@ export const routerConfigTools: ToolModule = [
       const warning =
         definition?.warning ??
         poolReset?.warning ??
+        ospfResetWarnings[menu] ??
         (menu === "/routing/rip/instance" ? ripResetWarning : undefined) ??
         (filterLists.includes(menu) ? filterListWarning : undefined) ??
         ndReset?.warning ??
@@ -8338,6 +8387,17 @@ export const routerConfigTools: ToolModule = [
             (await verifyRipRow(ctx, path, id, properties, dedicatedUnset[menu]?.split(" "))) ??
             "RIP reset verified. Check routing policy before enabling."
           );
+        if (after && id && Object.hasOwn(ospfResetWarnings, menu))
+          return (
+            (await verifyOspfRow(
+              ctx,
+              path,
+              id,
+              properties,
+              fieldsOf(rowSetFields[menu]!).unset,
+              true,
+            )) ?? "OSPF reset verified. Check routing policy before enabling."
+          );
         if (after && id && verifiedIpRows.has(menu))
           return (
             (await verifyRowSettings(ctx, path, id, properties)) ??
@@ -9430,6 +9490,11 @@ export const routerConfigTools: ToolModule = [
           (await verifyBridgeSettings(ctx, menu, id, changes, unset)) ??
           "Edit accepted. Bridge port settings verified."
         );
+      if (Object.hasOwn(ospfResetWarnings, menu))
+        return (
+          (await verifyOspfRow(ctx, path, id, changes, unset)) ??
+          "Edit accepted. OSPF settings verified."
+        );
       if (menu === "/routing/rip/static-neighbor")
         return (
           (await verifyRipRow(ctx, path, id, changes)) ??
@@ -9971,7 +10036,9 @@ export const routerConfigTools: ToolModule = [
                       verifiedIpRows.has(menu) ||
                       Object.hasOwn(dudeResetFields, menu)
                     ? (id) => verifyRowSettings(ctx, path, id, changes)
-                    : (verifyScripts ?? verifyOverrides ?? verifyTarget),
+                    : menu === "/routing/ospf/static-neighbor"
+                      ? (id) => verifyOspfRow(ctx, path, id, changes)
+                      : (verifyScripts ?? verifyOverrides ?? verifyTarget),
       );
       if (menu === "/dude/service") return (await result) + dudeServiceNote(menu);
       if (menu === "/routing/bgp/vpls" && changes["local-pref"] !== undefined) {
@@ -11339,6 +11406,7 @@ export const routerConfigTools: ToolModule = [
                   warning:
                     definition?.warning ??
                     poolReset?.warning ??
+                    ospfResetWarnings[a.menu] ??
                     (a.menu === "/routing/rip/instance" ? ripResetWarning : undefined) ??
                     (filterLists.includes(a.menu) ? filterListWarning : undefined) ??
                     ndReset?.warning ??

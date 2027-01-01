@@ -486,6 +486,7 @@ export async function resolveSingleRowId(
     | "/interface mesh"
     | "/interface bridge port"
     | "/routing bgp connection"
+    | "/routing ospf area"
     | "/routing rip instance"
     | "/ppp active"
     | "/interface pppoe-server server"

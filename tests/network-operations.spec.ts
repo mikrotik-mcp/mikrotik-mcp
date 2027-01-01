@@ -1488,9 +1488,12 @@ test.each([
   command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
   if (template)
     command.mockResolvedValueOnce('[{".id":"*F","area":"core","interfaces":["ether2"]}]');
-  expect(await run(`add_ospf_${name}`, args)).toContain(
-    template ? "Created and verified *F" : "*F added successfully",
-  );
+  else command.mockResolvedValueOnce("1");
+  expect(await run(`add_ospf_${name}`, args)).toContain("Created and verified *F");
+  if (!template)
+    expect(command.mock.lastCall![0]).toContain(
+      "and area=core and prefix=203.0.113.0/24 and advertise=yes and cost=4294967295",
+    );
   expect(command.mock.calls[1][0]).toBe("/routing ospf area print count-only where name=core");
   expect(command.mock.calls[template ? 4 : 3][0]).toBe(
     `/routing ospf ${path} print count-only where .id=*F`,

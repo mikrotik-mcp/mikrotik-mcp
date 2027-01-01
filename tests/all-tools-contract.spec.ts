@@ -413,6 +413,8 @@ function fixture(name: string) {
     input.name = "lab";
     delete input.numbers;
   }
+  if (name === "add_ospf_area") input.area_id = "0.0.0.1";
+  if (name === "add_ospf_area_range") input.prefix = "192.0.2.0/24";
   if (name === "add_bfd_configuration") input.interfaces = "ether1";
   if (name === "add_pimsm_interface_template") input.instance = "lab";
   if (name === "add_pimsm_rp") Object.assign(input, { instance: "lab", address: "192.0.2.1" });

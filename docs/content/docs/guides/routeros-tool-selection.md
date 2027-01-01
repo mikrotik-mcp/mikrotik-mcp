@@ -1067,6 +1067,25 @@ address family, VRF, disabled state and timers. It cleared `in-filter-chain`,
 and `routing-table`. Repeat the policies you need to keep in the reset request,
 or use `update_rip_instance` with `unset` to clear individual overrides.
 
+## OSPF areas, ranges and static neighbors
+
+Check `list_ospf_areas` before removing an [area](https://manual.mikrotik.com/docs/cli-reference/routing/ospf/area/).
+RouterOS 7.25.3 and 7.26rc4 allow repeated area names. Pass the current `name`
+and the matching `.id` as `row_id` to remove one of them. Use dotted IPv4 notation
+for `area_id`. On RouterOS 6, the tools translate `no_summaries` to the inverse
+of `inject-summary-lsas` and map `nssa_translator` to `translator-role`.
+
+For an [area range](https://manual.mikrotik.com/docs/cli-reference/routing/ospf/area/range/),
+use a host or network prefix. IPv6 prefixes require zero host bits. RouterOS 6
+accepts IPv4 hosts and aligned IPv4 networks, with range costs from 0 to 16777214.
+Use `list_ospf_area_ranges` for the stable ID.
+
+For a [static neighbor](https://manual.mikrotik.com/docs/cli-reference/routing/ospf/static-neighbor/),
+use `address` with a complete address and an exact interface suffix such as
+`fe80::a%ether2`. The suffix is required on 7.17.2 and optional on 7.25.3 and
+7.26rc4. Use 0 to 4294967295 whole seconds for `poll-interval`. For example,
+`1m30s` is stored as 90 seconds. RouterOS truncates fractional seconds.
+
 ## OSPF and IS-IS neighbors
 
 Supply the complete instance or area name. On CHR 7.25.3 and 7.26rc4, RouterOS matched abbreviated names in [OSPF neighbor](https://manual.mikrotik.com/docs/cli-reference/routing/ospf/neighbor/) and [IS-IS neighbor](https://manual.mikrotik.com/docs/cli-reference/routing/isis/neighbor/) filters. The tools compare the full text. Before creating or copying an OSPF area, range or interface template, check the parent name with `list_ospf_instances` or `list_ospf_areas`.
@@ -2818,6 +2837,14 @@ Use `get_mpls_forwarding_table` with `include_bindings=true` to find stable IDs.
 - In [MPLS mangle](https://manual.mikrotik.com/docs/cli-reference/mpls/mangle/), `chain` accepts `forward,output` and `exp` matches a list such as `0,4,6`. Use a single value from 0 to 7 for `set-exp`.
 
 ## Reset OSPF, RIP or LDP entries
+
+Check omitted settings before confirming a reset on RouterOS 7.
+
+- **OSPF area** — Repeat `default-cost`, `no-summaries` and `nssa-translator` to preserve them. On 7.17.2, an empty reset also returns `area-id` to `0.0.0.0` and `type` to `default`. An NSSA uses `candidate` when its translator override is cleared on that version.
+- **OSPF area range** — Repeat `advertise=false` to keep a summary suppressed. Omission enables advertisement and an omitted cost returns to automatic.
+- **OSPF static neighbor** — Omission restores `instance-id=0` and `poll-interval=2m`.
+
+RouterOS 6.49.18 lacks reset on these menus. Edit individual area and range fields instead.
 
 For [LDP interfaces](https://manual.mikrotik.com/docs/cli-reference/mpls/ldp/interface/), use whole seconds from 0 to 4294967295 on RouterOS 7. RouterOS 6 starts at 1 second and accepts only one IPv4 address in `transport_addresses`. RouterOS 7 accepts comma-separated IPv4 and IPv6 addresses. Use `hello_interval` and `hold_time` on creation and `hello-interval` and `hold-time` in the generic edit and reset tools. A fractional value can be silently truncated on the router.
 

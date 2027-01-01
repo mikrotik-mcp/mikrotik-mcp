@@ -5,7 +5,13 @@
   "properties": {
     "name": {
       "type": "string",
-      "description": "OSPF area name to remove"
+      "minLength": 1,
+      "description": "Current OSPF area name."
+    },
+    "row_id": {
+      "description": "Matching stable .id from list_ospf_areas. Required for repeated names.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
     }
   },
   "required": ["name"]

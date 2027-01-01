@@ -521,6 +521,11 @@ test("every supported table edit binds exactly one present row and one selected 
               : menu === "/ip/socksify"
                 ? `${check} and !dynamic and ${expected}`
                 : staged ||
+                    [
+                      "/routing/ospf/area",
+                      "/routing/ospf/area/range",
+                      "/routing/ospf/static-neighbor",
+                    ].includes(menu) ||
                     dudeCases.some(([path]) => path === menu) ||
                     checkedIpRows.includes(menu) ||
                     ipsecRows.includes(menu) ||
@@ -1227,6 +1232,7 @@ test("all creation menus discover their own fields and check the returned stable
     command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
     if (
       menu === provider ||
+      menu === "/routing/ospf/static-neighbor" ||
       menu.startsWith("/routing/filter/community") ||
       dudeCases.some(([path]) => path === menu) ||
       checkedIpRows.includes(menu) ||
@@ -1298,6 +1304,7 @@ test("all creation menus discover their own fields and check the returned stable
           ]
         : []),
       ...(menu === provider ||
+      menu === "/routing/ospf/static-neighbor" ||
       dudeCases.some(([path]) => path === menu) ||
       checkedIpRows.includes(menu) ||
       ipsecRows.includes(menu) ||

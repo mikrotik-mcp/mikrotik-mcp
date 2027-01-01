@@ -1,6 +1,7 @@
 /** OSPF — `/routing ospf` (instance, area, area-range, interface-template, neighbor, lsa) — RouterOS v7. */
 import { prepareRename, replacementName } from "./_checked-write";
 import {
+  printWithRowIds,
   isRouterOS6,
   isRouterOS7172,
   routerOSVersion,
@@ -11,12 +12,19 @@ import {
   resolveRoutingInterfaces,
   verifyRoutingTemplate,
 } from "./_interface-refs";
-import { rowId, referenceCondition, routingReferenceError } from "./_row-operation";
+import {
+  rowId,
+  resolveSingleRowId,
+  referenceCondition,
+  routingReferenceError,
+} from "./_row-operation";
 import type { ToolContext } from "../core/context";
 import {
   originateDefault,
   unsetProperties,
   ospfLinkTimer,
+  ospfNetwork,
+  hostOrNetwork,
   ospfNetworks,
   routerUint32,
 } from "../core/schema";
@@ -48,9 +56,112 @@ function emptyOspfTable(result: string) {
   );
 }
 
-async function changeOspfRow(path: string, cmd: Cmd, ctx: ToolContext, removeId?: string) {
+export const ospfResetWarnings: Record<string, string> = {
+  "/routing/ospf/area":
+    "Repeat default-cost, no-summaries and nssa-translator to preserve them. On 7.17.2, omitted area-id and type revert to 0.0.0.0 and default.",
+  "/routing/ospf/area/range":
+    "An omitted advertise flag becomes yes, even on a previously suppressed range. Omitted cost returns to automatic.",
+  "/routing/ospf/static-neighbor":
+    "Omitted instance-id and poll-interval return to 0 and 2m. RouterOS 7.17.2 requires an interface suffix on the address.",
+};
+
+type OspfFields = Record<string, string | boolean | number | undefined>;
+
+/** Use the same CLI spelling for the write and the saved-row check. */
+export function ospfField(
+  cmd: Cmd,
+  key: string,
+  value: string | boolean | number,
+  legacy: boolean,
+) {
+  if (key === "no-summaries") {
+    const suppress = value === true || value === "yes";
+    return legacy ? cmd.bool("inject-summary-lsas", !suppress) : cmd.switch(key, suppress);
+  }
+  if (legacy && key === "nssa-translator")
+    return cmd.set(
+      "translator-role",
+      value === "yes"
+        ? "translate-always"
+        : value === "no"
+          ? "translate-never"
+          : "translate-candidate",
+    );
+  if (legacy && key === "prefix")
+    return cmd.set("range", String(value).includes("/") ? value : `${value}/32`);
+  return typeof value === "boolean" ? cmd.bool(key, value) : cmd.set(key, value);
+}
+
+/** Check the selected OSPF row, including defaults restored by reset or unset. */
+export async function verifyOspfRow(
+  ctx: ToolContext,
+  path: string,
+  id: string,
+  fields: OspfFields,
+  unset: string[] = [],
+  reset = false,
+) {
+  const legacy = await isRouterOS6(ctx);
+  const early = isRouterOS7172(await routerOSVersion(ctx.device));
+  const expected: OspfFields = { ...fields };
+  if (reset) {
+    if (path === "/routing ospf area range") expected.advertise ??= true;
+    if (path === "/routing ospf static-neighbor") {
+      expected["poll-interval"] ??= "2m";
+      expected["instance-id"] ??= 0;
+    }
+    if (path === "/routing ospf area" && early) {
+      expected["area-id"] ??= "0.0.0.0";
+      expected.type ??= "default";
+    }
+  }
+  const check = new Cmd(`${path} print count-only where`).set(".id", id);
+  for (const key of unset) {
+    if (expected[key] !== undefined) continue;
+    check.raw("and");
+    if (key === "nssa-translator" && early)
+      check.raw(
+        '((type=nssa and nssa-translator=candidate) or (type!=nssa and [:tostr $"nssa-translator"]=""))',
+      );
+    else check.raw(`([:tostr $"${key}"]="")`);
+  }
+  for (const [key, value] of Object.entries(expected)) {
+    if (value === undefined || key === "copy-from") continue;
+    check.raw("and");
+    if (key === "comment" && value === "") check.switch(key, false);
+    else ospfField(check, key, value, legacy);
+  }
+  if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "1")
+    return "Error: OSPF settings unconfirmed. Verify the selected row before retrying.";
+}
+
+/** RouterOS 6 has IPv4 ranges and reserves the maximum 24-bit route metric. */
+export function legacyOspfRangeError(prefix: unknown, cost: unknown) {
+  if (prefix !== undefined && !hostOrNetwork(4).safeParse(prefix).success)
+    return "Error: RouterOS 6 requires an IPv4 host or aligned network.";
+  if (Number(cost) > 16777214) return "Error: RouterOS 6 OSPF range cost must be 0..16777214.";
+}
+
+async function addOspfRow(ctx: ToolContext, path: string, fields: OspfFields, copy_from?: string) {
+  const legacy = await isRouterOS6(ctx);
+  const cmd = new Cmd(`${path} add`);
+  for (const [key, value] of Object.entries(fields))
+    if (value !== undefined) ospfField(cmd, key, value, legacy);
+  return addVerifiedRow(path, cmd, ctx, { copy_from }, (id) =>
+    verifyOspfRow(ctx, path, id, fields),
+  );
+}
+
+async function changeOspfRow(
+  path: string,
+  cmd: Cmd,
+  ctx: ToolContext,
+  removeId?: string,
+  areaName?: string,
+) {
   if (removeId) {
     const check = new Cmd(`${path} print count-only where`).set(".id", removeId);
+    if (areaName !== undefined) check.raw("and").set("name", areaName);
     const count = await executeMikrotikCommand(check.build(), ctx);
     if (commandUnsupported(count)) return UNSUPPORTED;
     if (count.trim() !== "1")
@@ -272,7 +383,10 @@ export const routingOspfTools: ToolModule = [
       "Returns full detail for every area including its instance and type.",
     async handler(_a, ctx) {
       ctx.info("Listing OSPF areas");
-      const result = await executeMikrotikCommand("/routing ospf area print detail", ctx);
+      const result = await executeMikrotikCommand(
+        await printWithRowIds("/routing ospf area print detail show-ids", ctx),
+        ctx,
+      );
       if (commandUnsupported(result)) return UNSUPPORTED;
       return isEmpty(result) ? "No OSPF areas found." : `OSPF AREAS:\n\n${result}`;
     },
@@ -294,8 +408,12 @@ export const routingOspfTools: ToolModule = [
       copy_from: addSelectors.copy_from,
       nssa_translator: z.enum(["candidate", "no", "yes"]).optional(),
 
-      name: z.string().trim().min(1).describe("Unique area name"),
-      area_id: z.string().describe('Area id in IPv4 notation, e.g. "0.0.0.0" for backbone'),
+      name: z
+        .string()
+        .trim()
+        .min(1)
+        .describe("Area name. Prefer a unique name within this router."),
+      area_id: z.ipv4().describe('Area id in IPv4 notation, e.g. "0.0.0.0" for backbone'),
       instance: z.string().describe("OSPF instance name this area belongs to"),
       type: z.enum(["default", "stub", "nssa"]).optional(),
       no_summaries: z
@@ -317,21 +435,22 @@ export const routingOspfTools: ToolModule = [
       const error = await routingReferenceError(ctx, "OSPF", { instance: a.instance });
       if (error) return error;
       ctx.info(`Adding OSPF area: ${a.name}`);
-      const cmd = new Cmd("/routing ospf area add")
-        .set("name", a.name)
-        .set("area-id", a.area_id)
-        .set("instance", a.instance)
-        .opt("type", a.type)
-        .opt("nssa-translator", a.nssa_translator)
-        .opt("default-cost", a.default_cost);
-      cmd.switch("no-summaries", a.no_summaries);
-      cmd.opt("comment", a.comment).bool("disabled", a.disabled);
-
-      if (a.copy_from) return addVerifiedRow("/routing ospf area", cmd, ctx, a);
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-      if (commandUnsupported(result)) return UNSUPPORTED;
-      if (looksLikeError(result)) return `Failed to add OSPF area: ${result}`;
-      return `OSPF area '${a.name}' added successfully.`;
+      return addOspfRow(
+        ctx,
+        "/routing ospf area",
+        {
+          name: a.name,
+          "area-id": a.area_id,
+          instance: a.instance,
+          type: a.type,
+          "nssa-translator": a.nssa_translator,
+          "default-cost": a.default_cost,
+          "no-summaries": a.no_summaries,
+          comment: a.comment,
+          disabled: a.disabled,
+        },
+        a.copy_from,
+      );
     },
   }),
 
@@ -344,16 +463,18 @@ export const routingOspfTools: ToolModule = [
       "association with the instance. Use list_ospf_areas to find the area name. " +
       "Remove any area ranges (remove_ospf_area_range) and interface templates (remove_ospf_interface_template) " +
       "that reference this area first to avoid orphaned config or removal errors.",
-    inputSchema: { name: z.string().describe("OSPF area name to remove") },
+    inputSchema: {
+      name: z.string().min(1).describe("Current OSPF area name."),
+      row_id: rowId
+        .optional()
+        .describe("Matching stable .id from list_ospf_areas. Required for repeated names."),
+    },
     async handler(a, ctx) {
-      ctx.info(`Removing OSPF area: ${a.name}`);
-      const result = await executeMikrotikCommand(
-        `/routing ospf area remove [find name=${quoted(a.name)}]`,
-        ctx,
-      );
-      if (commandUnsupported(result)) return UNSUPPORTED;
-      if (looksLikeError(result)) return `Failed to remove OSPF area: ${result}`;
-      return `OSPF area '${a.name}' removed successfully.`;
+      const path = "/routing ospf area";
+      const id = a.row_id ?? (await resolveSingleRowId(path, "name", a.name, undefined, ctx));
+      if (!id)
+        return "Error: Expected one OSPF area. Check the name and row_id in list_ospf_areas or whether OSPF is unsupported.";
+      return changeOspfRow(path, new Cmd(`${path} remove`).set("numbers", id), ctx, id, a.name);
     },
   }),
 
@@ -371,7 +492,7 @@ export const routingOspfTools: ToolModule = [
     async handler(_a, ctx) {
       ctx.info("Listing OSPF area ranges");
       const result = await executeMikrotikCommand(
-        "/routing ospf area range print detail show-ids",
+        await printWithRowIds("/routing ospf area range print detail show-ids", ctx),
         ctx,
       );
       if (commandUnsupported(result)) return UNSUPPORTED;
@@ -386,14 +507,14 @@ export const routingOspfTools: ToolModule = [
     description:
       "Add an OSPF area summarisation range (`/routing ospf area range add`) to a named area — the ABR will " +
       "aggregate matching intra-area prefixes into a single Type-3 LSA advertised to other areas. " +
-      "`advertise=false` suppresses the summary entirely (null-routes the aggregate). " +
-      "`cost` overrides the auto-computed metric. Area must already exist (add_ospf_area). " +
+      "`advertise=false` suppresses advertisement of the range. " +
+      "`cost` overrides the auto-computed metric. RouterOS 6 accepts IPv4 only and cost up to 16777214. Area must already exist (add_ospf_area). " +
       "`prefix` is the aggregate prefix, e.g. '10.10.0.0/16'. " +
       "Use list_ospf_area_ranges to verify after creation. Returns a success confirmation.",
     inputSchema: {
       copy_from: addSelectors.copy_from,
-      area: z.string().describe("OSPF area name"),
-      prefix: z.string().describe('Aggregate prefix, e.g. "10.10.0.0/16"'),
+      area: z.string().min(1).describe("OSPF area name"),
+      prefix: ospfNetwork,
       advertise: z.boolean().optional().describe("Advertise the summary (false suppresses it)"),
       cost: z.int().min(0).max(4294967295).optional(),
       comment: z.string().optional(),
@@ -403,16 +524,23 @@ export const routingOspfTools: ToolModule = [
       const error = await routingReferenceError(ctx, "OSPF", { area: a.area });
       if (error) return error;
       ctx.info(`Adding OSPF area range ${a.prefix} to ${a.area}`);
-      const cmd = new Cmd("/routing ospf area range add")
-        .set("area", a.area)
-        .set((await isRouterOS6(ctx)) ? "range" : "prefix", a.prefix)
-        .bool("advertise", a.advertise ?? (a.copy_from ? undefined : true))
-        .opt("cost", a.cost)
-        .opt("comment", a.comment);
-      if (a.disabled !== undefined) cmd.bool("disabled", a.disabled);
-
-      if (a.copy_from) return addVerifiedRow("/routing ospf area range", cmd, ctx, a);
-      return changeOspfRow("/routing ospf area range", cmd, ctx);
+      if (await isRouterOS6(ctx)) {
+        const issue = legacyOspfRangeError(a.prefix, a.cost);
+        if (issue) return issue;
+      }
+      return addOspfRow(
+        ctx,
+        "/routing ospf area range",
+        {
+          area: a.area,
+          prefix: a.prefix,
+          advertise: a.advertise ?? (a.copy_from ? undefined : true),
+          cost: a.cost,
+          comment: a.comment,
+          disabled: a.disabled,
+        },
+        a.copy_from,
+      );
     },
   }),
 

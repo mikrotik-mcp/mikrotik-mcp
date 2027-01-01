@@ -4061,6 +4061,7 @@ test("generic add validates selectors and verifies the inserted position in each
                       menu === "/interface/list" ||
                       menu === "/interface/list/member" ||
                       menu === "/ipv6/nd/proxy" ||
+                      menu === "/routing/ospf/static-neighbor" ||
                       menu.startsWith("/routing/filter/community") ||
                       menu.startsWith("/interface/macsec") ||
                       menu === "/ip/socks/access" ||
@@ -6032,6 +6033,125 @@ test("bridge membership validates individual VLAN IDs and both range ends", asyn
     await expect(run("add_bridge_vlan", { bridge: "br", vlan_ids })).rejects.toThrow();
   expect(command).not.toHaveBeenCalled();
 });
+test("OSPF area removal binds one stable ID to its current name", async () => {
+  const name = "branch",
+    row_id = "*B";
+  command.mockResolvedValueOnce("*A;*B").mockResolvedValueOnce("0");
+  expect(await run("remove_ospf_area", { name })).toContain("row_id");
+  expect(await run("remove_ospf_area", { name, row_id })).toContain("missing");
+  expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
+    ":put [/routing ospf area find where name=branch]",
+    "/routing ospf area print count-only where .id=*B and name=branch",
+  ]);
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+  expect(await run("remove_ospf_area", { name, row_id })).toContain("*B removed");
+  expect(command.mock.calls.at(-2)?.[0]).toBe("/routing ospf area remove numbers=*B");
+});
+
+test("OSPF checks addresses, range alignment and poll precision before sending changes", async () => {
+  await expect(
+    run("add_ospf_area", { name: "lab", instance: "test", area_id: "0.1" }),
+  ).rejects.toThrow();
+  await expect(
+    run("add_ospf_area_range", { area: "test", prefix: "2001:db8::1/64" }),
+  ).rejects.toThrow();
+  const menu = "/routing/ospf/static-neighbor",
+    id = "*A";
+  for (const properties of [
+    { address: "192.0.2" },
+    { "poll-interval": "1500ms" },
+    { "poll-interval": 4294967296 },
+  ]) {
+    expect(await run("reset_routeros_properties", { menu, id, properties })).toContain("Error:");
+    expect(
+      await run("edit_routeros_item", { menu, id, properties, confirm_target: `${menu} *A` }),
+    ).toContain("Error:");
+  }
+  version.minor = 17;
+  version.patch = 2;
+  expect(
+    await run("add_routeros_item", {
+      menu,
+      confirm_menu: menu,
+      properties: { area: "test", address: "192.0.2.1" },
+    }),
+  ).toContain("address%interface");
+  expect(command).not.toHaveBeenCalled();
+});
+
+test("OSPF static neighbor edits compare whole seconds on the same row", async () => {
+  const menu = "/routing/ospf/static-neighbor";
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+  expect(
+    await run("edit_routeros_item", {
+      menu,
+      id: "*A",
+      confirm_target: `${menu} *A`,
+      properties: { "poll-interval": "90000ms" },
+    }),
+  ).toContain("unconfirmed");
+  expect(command.mock.calls.map(([cmd]) => cmd).slice(-2)).toEqual([
+    "/routing ospf static-neighbor set numbers=*A poll-interval=90",
+    "/routing ospf static-neighbor print count-only where .id=*A and poll-interval=90",
+  ]);
+});
+
+test("OSPF previews disclose defaults that can change routing policy", async () => {
+  command.mockImplementation(async (line) =>
+    line.includes("inspect")
+      ? "self reset cmd\nchild numbers arg"
+      : line.includes("print detail")
+        ? "*A X disabled=yes"
+        : "1",
+  );
+  for (const [menu, warning] of [
+    ["/routing/ospf/area", "0.0.0.0"],
+    ["/routing/ospf/area/range", "advertise flag"],
+    ["/routing/ospf/static-neighbor", "2m"],
+  ]) {
+    expect(await run("reset_routeros_properties", { menu, id: "*A", properties: {} })).toContain(
+      warning,
+    );
+  }
+});
+
+test("RouterOS 6 OSPF translates NSSA and summary flags for both write and readback", async () => {
+  version.major = 6;
+  try {
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("*C")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("1");
+    expect(
+      await run("add_ospf_area", {
+        name: "lab",
+        type: "nssa",
+        area_id: "0.0.0.1",
+        instance: "default",
+        no_summaries: true,
+        nssa_translator: "yes",
+      }),
+    ).toContain("verified *C");
+    for (const i of [1, 3]) {
+      expect(command.mock.calls[i][0]).toContain("translator-role=translate-always");
+      expect(command.mock.calls[i][0]).toContain("inject-summary-lsas=no");
+    }
+    expect(
+      await run("add_ospf_area_range", { area: "lab", prefix: "192.0.2.0/24", cost: 16777215 }),
+    ).toContain("16777214");
+    expect(
+      await run("reset_routeros_properties", {
+        menu: "/routing/ospf/area",
+        id: "*A",
+        properties: {},
+      }),
+    ).toContain("no reset");
+  } finally {
+    version.major = 7;
+  }
+});
+
 test("RIP removal requires one matching instance and confirms its disappearance", async () => {
   const name = "lab",
     instance_id = "*B";
