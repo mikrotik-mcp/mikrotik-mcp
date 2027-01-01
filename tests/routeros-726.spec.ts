@@ -3984,6 +3984,8 @@ test.each([
   ["/user", "group"],
   ["/user/active", "group"],
   ["/user/active", "via"],
+  ["/ip/proxy/connections", "state"],
+  ["/ip/socks/connections", "type"],
 ])("exact %s filters compare the entire %s", async (menu, field) => {
   command.mockResolvedValueOnce("");
   await run("read_routeros_table", {
@@ -3994,13 +3996,17 @@ test.each([
   expect(command.mock.lastCall?.[0]).toContain(`([:tostr $"${field}"]!="fu")`);
 });
 
-test("v6 active session listing reads group and radius on the same ID", async () => {
+test.each([
+  { menu: "/user/active", fields: ["name", "group", "radius"] },
+  { menu: "/ip/proxy/connections", fields: ["client", "server"] },
+  { menu: "/ip/socks/connections", fields: ["type"] },
+])("v6 $menu listing reads omitted fields on the same ID", async ({ menu, fields }) => {
   version.major = 6;
   try {
     command.mockResolvedValueOnce("0");
-    await run("read_routeros_table", { menu: "/user/active", fields: ["name", "group", "radius"] });
+    await run("read_routeros_table", { menu, fields });
     const cmd = command.mock.lastCall?.[0];
-    expect(cmd).toContain("/user active get number=$ref");
+    expect(cmd).toContain(`/${menu.slice(1).replaceAll("/", " ")} get number=$ref`);
     expect(cmd).toContain("Row ID changed");
   } finally {
     version.major = 7;

@@ -291,7 +291,8 @@ export async function startSiteActivityCollector(
         if (!enabled.enabled) continue;
         try {
           const connections = await executeMikrotikCommand(
-            ":put [:serialize to=json value=[/ip proxy connections print as-value] options=json.no-string-conversion]",
+            // The server row reverses the endpoints of the same request.
+            ":put [:serialize to=json value=[/ip proxy connections print as-value proplist=src-address,dst-address,rx-bytes where client] options=json.no-string-conversion]",
             createContext(undefined, device),
             { maxMs: 10_000 },
           );

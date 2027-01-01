@@ -1088,6 +1088,8 @@ export const inventoryTools: ToolModule = [
           typeof value === "string" &&
           (((a.menu === "/user" || a.menu === "/user-manager/user") && field === "group") ||
             (a.menu === "/user/active" && (field === "group" || field === "via")) ||
+            (a.menu === "/ip/proxy/connections" && field === "state") ||
+            (a.menu === "/ip/socks/connections" && field === "type") ||
             (a.menu === "/user-manager/user-profile" &&
               (field === "user" || field === "profile")) ||
             (a.menu === "/user-manager/profile-limitation" &&
@@ -1395,8 +1397,13 @@ export const inventoryTools: ToolModule = [
       const legacy = await isRouterOS6(ctx);
       if (legacy && nativeOrder)
         return "Error: Native table ordering requires RouterOS 7. Use page ordering on RouterOS 6.";
-      // v6 print as-value omits route flags and the active session group and RADIUS status.
-      const readById = a.get_all || route || a.menu === "/user/active";
+      // v6 print as-value drops route flags, login details, HTTP direction and SOCKS type.
+      const readById =
+        a.get_all ||
+        route ||
+        a.menu === "/user/active" ||
+        a.menu === "/ip/proxy/connections" ||
+        a.menu === "/ip/socks/connections";
       const request =
         (ipCalea && !a.get_all) || (legacy && readById)
           ? new Cmd(

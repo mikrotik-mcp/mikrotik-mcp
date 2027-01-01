@@ -154,6 +154,11 @@ it("samples missing VPN flows, caches LAN identities and stops polling after exp
     [client, destination, Date.now(), 0, "edge", "vpn-sample"],
     [client, destination, Date.now(), 22, "edge", "proxy"],
   ]);
+  expect(vi.mocked(executeMikrotikCommand).mock.calls.map(([cmd]) => cmd)).toContainEqual(
+    expect.stringContaining(
+      "/ip proxy connections print as-value proplist=src-address,dst-address,rx-bytes where client]",
+    ),
+  );
   flow.stats.mockReturnValue({ exporterHealth: [{ exporter: "192.0.2.1", stale: false }] });
   await vi.advanceTimersByTimeAsync(5000);
   expect(store.sampleDestination).toHaveBeenCalledTimes(3);

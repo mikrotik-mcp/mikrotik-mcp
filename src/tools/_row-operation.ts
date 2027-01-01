@@ -84,6 +84,8 @@ export function referenceCondition(
     | "6to4-interface"
     | "group"
     | "via"
+    | "state"
+    | "type"
     | "user"
     | "profile"
     | "limitation",

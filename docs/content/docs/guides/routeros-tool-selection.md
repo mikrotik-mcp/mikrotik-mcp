@@ -812,6 +812,8 @@ Omit that input when the rule still targets one MAC or when disabling a rule.
 
 ## Web proxy and rule order
 
+For [HTTP connections](https://manual.mikrotik.com/docs/cli-reference/ip/proxy/connections/), use `read_routeros_table` with `menu="/ip/proxy/connections"` and `where="client"` to identify the requesting host. The server row reverses the addresses. For [SOCKS connections](https://manual.mikrotik.com/docs/cli-reference/ip/socks/connections/), select `/ip/socks/connections` and include the port in endpoint filters. Use the complete HTTP `state` or SOCKS `type` for equality and inequality, such as `tx-body` or `out`.
+
 Use `monitor_web_proxy` for one sample. Select counters with `proplist`, for example `["status", "requests", "hits"]`. Set `as_value` to true for JSON. For cached objects, `read_routeros_table` can select `last-modified` and `last-accessed` alongside the time fields. The tool reads a single selected field through a filtered print because CHR 7.26rc4 returned null for a native cache get on an existing row. The projection omits URLs.
 
 In `update_web_proxy`, use a comma-separated list for multiple ports. Cache sizes are in KiB. RouterOS interprets `1.5M` as 1500 KiB. A maximum cache size of zero disables caching and 4294967295 means unlimited. Use whole seconds for `max_fresh_time`. Clear the administrator with an empty string.
