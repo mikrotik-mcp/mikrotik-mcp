@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { rowId } from "./_row-operation";
-import { isRouterOS6, legacyPrint, specialLoginPrint } from "../core/routeros-v6";
+import { isRouterOS6, legacyPrint, specialLoginPrint, printWithRowIds } from "../core/routeros-v6";
 import { redactSecrets } from "../utils/redact-secrets";
 import { executeMikrotikCommand } from "../core/connector";
 import {
@@ -363,12 +363,20 @@ export const specialtyHardwareTools: ToolModule = [
     title: "List HWMP+ Mesh Interfaces, Ports & FDB",
     annotations: READ,
     description:
-      "Lists HWMP+ mesh interfaces (`/interface mesh print detail`), mesh ports, and forwarding database.",
+      "List HWMP+ mesh interfaces and ports with stable row IDs, plus the forwarding database.",
     async handler(_a, ctx) {
       ctx.info("Listing /interface mesh");
-      const mesh = await executeMikrotikCommand("/interface mesh print detail", ctx);
-      const ports = await executeMikrotikCommand("/interface mesh port print detail", ctx);
+      const mesh = await executeMikrotikCommand(
+        await printWithRowIds("/interface mesh print detail show-ids", ctx),
+        ctx,
+      );
+      const ports = await executeMikrotikCommand(
+        await printWithRowIds("/interface mesh port print detail show-ids", ctx),
+        ctx,
+      );
       const fdb = await executeMikrotikCommand("/interface mesh fdb print", ctx);
+      if ([mesh, ports, fdb].some((value) => looksLikeError(value)))
+        return "Error: Could not read all HWMP+ mesh tables. Check the installed packages and permissions.";
       return [
         `MESH INTERFACES:\n\n${isEmpty(mesh) ? "(none)" : mesh}`,
         `MESH PORTS:\n\n${isEmpty(ports) ? "(none)" : ports}`,

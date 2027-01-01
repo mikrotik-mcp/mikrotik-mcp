@@ -87,7 +87,7 @@ Lists 60 GHz wireless interfaces (`/interface w60g print detail`), stations, and
 
 **List HWMP+ Mesh Interfaces, Ports & FDB** · Risk: **read**
 
-Lists HWMP+ mesh interfaces (`/interface mesh print detail`), mesh ports, and forwarding database.
+List HWMP+ mesh interfaces and ports with stable row IDs, plus the forwarding database.
 
 No tool-specific parameters.
 

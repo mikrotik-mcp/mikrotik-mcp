@@ -358,6 +358,99 @@ test("Bonding resolves every member, rejects aliases and checks primary membersh
   expect(command.mock.calls.every(([cmd]) => cmd.startsWith(":put [/interface "))).toBe(true);
 });
 
+test("Mesh reset checks the original name on 7.17.2 and verifies native delay and TTL units", async () => {
+  version.minor = 17;
+  version.patch = 2;
+  const tool = "reset_routeros_properties",
+    menu = "/interface/mesh",
+    id = "*A";
+  const input = {
+    menu,
+    id,
+    properties: {
+      name: "stage",
+      disabled: true,
+      "hwmp-rann-propagation-delay": ".17",
+      "hwmp-prep-lifetime": "98s",
+    },
+  };
+  expect(await run(tool, { menu, id, properties: {} })).toContain("Specify disabled");
+  expect(
+    await run(tool, { menu, id, properties: { disabled: true, "hwmp-rann-interval": "23s" } }),
+  ).toContain("cannot exceed");
+  let delay = 17;
+  command.mockImplementation(async (cmd) => {
+    if (cmd.includes("inspect"))
+      return "self reset cmd\nchild numbers arg\nchild name arg\nchild disabled arg\nchild hwmp-rann-propagation-delay arg\nchild hwmp-prep-lifetime arg";
+    if (cmd.includes("count-only")) return "1";
+    if (cmd.includes("print detail")) return "*A name=stage";
+    if (cmd.startsWith(":local ids")) return `found\nv=stage\nv=true\nv=${delay}\nv=00:01:38`;
+    return "";
+  });
+  const plan = JSON.parse(z.string().parse(await run(tool, input)));
+  expect(plan.command).toContain("/interface mesh reset numbers=*A disabled=yes");
+  expect(plan.command).not.toContain("name=");
+  expect(command.mock.calls.some(([line]) => line.includes("and name=stage"))).toBe(true);
+  const approved = { ...input, confirm_target: plan.confirm_target };
+  expect(await run(tool, approved)).toContain("Mesh reset verified");
+  delay = 50;
+  expect(await run(tool, approved)).toContain("unconfirmed (hwmp-rann-propagation-delay)");
+});
+
+test("Mesh ports require both exact attachments and an explicit enabled state during reset", async () => {
+  const menu = "/interface/mesh/port",
+    id = "*A",
+    tool = "reset_routeros_properties";
+  command.mockImplementation(async (cmd) => {
+    if (cmd.startsWith(":put [/interface mesh find where name=stage")) return "*5";
+    if (cmd.startsWith(":put [/interface find where name=ether2")) return "*2";
+    if (cmd.startsWith(":local ids")) return "found\nv=true";
+    if (cmd.includes("count-only")) return "1";
+    return "";
+  });
+  const properties = { mesh: "stage", interface: "ether2", disabled: true };
+  const create = (fields: Record<string, unknown>) =>
+    run("add_routeros_item", { menu, confirm_menu: menu, properties: fields });
+  expect(await create({ disabled: true })).toContain("Supply interface");
+  expect(await create({ "copy-from": "*A", disabled: true })).toContain("different interface");
+  for (const missing of Object.keys(properties)) {
+    expect(
+      await run(tool, {
+        menu,
+        id,
+        properties: Object.fromEntries(Object.entries(properties).filter(([k]) => k !== missing)),
+      }),
+    ).toContain("Supply mesh");
+  }
+  expect(
+    await run("edit_routeros_item", {
+      menu,
+      id,
+      confirm_target: `${menu} ${id}`,
+      properties: { mesh: "sta" },
+    }),
+  ).toContain("exact");
+  expect(command.mock.calls.every(([line]) => !line.includes(" set "))).toBe(true);
+  expect(
+    await run("edit_routeros_item", { menu, id, confirm_target: `${menu} ${id}`, properties }),
+  ).toContain("verified");
+  expect(
+    command.mock.calls.some(([line]) => line.includes("mesh=*5 interface=*2 disabled=yes")),
+  ).toBe(true);
+});
+
+test("Mesh inventory includes stable IDs and flags a failed table read", async () => {
+  command
+    .mockResolvedValueOnce("*5 stage")
+    .mockResolvedValueOnce("*A ether2")
+    .mockResolvedValueOnce("");
+  expect(await run("list_mesh_interfaces", {})).toContain("*A ether2");
+  expect(command.mock.calls[0]?.[0]).toBe("/interface mesh print detail show-ids");
+  expect(command.mock.calls[1]?.[0]).toBe("/interface mesh port print detail show-ids");
+  command.mockResolvedValueOnce("bad command name mesh");
+  expect(await run("list_mesh_interfaces", {})).toContain("Error:");
+});
+
 test("Bond reset binds member order and the original name even on 7.17.2", async () => {
   version.minor = 17;
   version.patch = 2;
@@ -1072,6 +1165,12 @@ test("queue resets require an explicit identity and placement, and use the same 
 test.each([
   ["/interface/mesh", "hwmp-rann-propagation-delay", "0.13", "0.139"],
   ["/interface/mesh", "hwmp-default-hoplimit", "255", "0"],
+  ["/interface/mesh", "arp-timeout", "0s", "1257ms"],
+  ["/interface/mesh", "hwmp-prep-lifetime", "1h", "3601s"],
+  ["/interface/mesh", "hwmp-preq-waiting-time", "30s", "0s"],
+  ["/interface/mesh", "hwmp-rann-interval", "1800s", "1801s"],
+  ["/interface/mesh", "hwmp-rann-lifetime", "1h", "1257ms"],
+  ["/interface/mesh/port", "hello-interval", "60s", "61s"],
   ["/interface/mesh", "hwmp-preq-retries", "10", "11"],
   ["/interface/mesh", "mtu", "1500", "1501"],
   ["/interface/mesh/port", "path-cost", "1.5k", "4294967296"],
@@ -1114,6 +1213,21 @@ test.each([
       });
     expect(await edit(invalid)).toContain(`Error: ${key}`);
     expect(command).not.toHaveBeenCalled();
+    if (menu.startsWith("/interface/mesh")) {
+      const saved: Record<string, string> = {
+        "hwmp-rann-propagation-delay": "13",
+        "path-cost": "1500",
+        "arp-timeout": "auto",
+        "hwmp-preq-waiting-time": "00:00:30",
+        "hwmp-prep-lifetime": "01:00:00",
+        "hwmp-rann-lifetime": "01:00:00",
+        "hwmp-rann-interval": "00:30:00",
+        "hello-interval": "00:01:00",
+      };
+      command.mockImplementation(async (line) =>
+        line.startsWith(":local ids") ? `found\nv=${saved[key] ?? valid}` : "1",
+      );
+    }
     expect(await edit(valid)).toContain("Edit accepted");
     expect(
       command.mock.calls.some(([line]) => line.includes(`${key}=`) && line.includes(valid)),
@@ -1407,13 +1521,6 @@ test("DHCP masks and custom identifiers are checked at creation, including zero"
   version.minor = 17;
   version.patch = 2;
   expect(await run("add_ipv6_dhcp_client", { ...client, custom_iapd_id: 0 })).toContain("7.17.2");
-  expect(
-    await run("reset_routeros_properties", {
-      menu: "/interface/mesh",
-      id: "*3",
-      properties: { name: "stage", disabled: true, mtu: 1400 },
-    }),
-  ).toContain("edit_routeros_item");
   const menu = "/console/settings";
   expect(
     await run("configure_routeros_settings", {
@@ -3415,6 +3522,7 @@ test.each([
 );
 test("generic add validates selectors and verifies the inserted position in each supported menu", async () => {
   const examples: Record<string, Record<string, string | number | boolean>> = {
+    "/interface/mesh/port": { disabled: true, "copy-from": "*A", interface: "ether3" },
     "/routing/bgp/evpn": { name: "ev2", instance: "lab", disabled: true },
     "/interface/vxlan/vteps": { interface: "vx57", "remote-ip": "192.0.2.7" },
     "/disk/btrfs/transfer": { type: "send", file: "disk1/new.send" },
@@ -3517,19 +3625,21 @@ test("generic add validates selectors and verifies the inserted position in each
         "/ip/firewall/layer7-protocol",
       ].includes(menu);
       const checks =
-        menu === "/interface/vxlan/vteps"
-          ? ["ipv4"]
-          : menu === "/system/keymat-provider" || menu === "/routing/bgp/evpn"
-            ? ["1"]
-            : menu === "/iot/lora/servers" || menu === "/interface/macsec"
-              ? ["1", "0"]
-              : menu === "/interface/l2tp-ether"
-                ? ["0", "0"]
-                : uniqueCheck
-                  ? ["0"]
-                  : menu === "/ip/hotspot/profile"
-                    ? ["true"]
-                    : [];
+        menu === "/interface/mesh/port"
+          ? ["*3"]
+          : menu === "/interface/vxlan/vteps"
+            ? ["ipv4"]
+            : menu === "/system/keymat-provider" || menu === "/routing/bgp/evpn"
+              ? ["1"]
+              : menu === "/iot/lora/servers" || menu === "/interface/macsec"
+                ? ["1", "0"]
+                : menu === "/interface/l2tp-ether"
+                  ? ["0", "0"]
+                  : uniqueCheck
+                    ? ["0"]
+                    : menu === "/ip/hotspot/profile"
+                      ? ["true"]
+                      : [];
       for (const check of checks) command.mockResolvedValueOnce(check);
       command.mockResolvedValueOnce("0");
       expect(await create("*A")).toContain("missing");
@@ -3545,41 +3655,43 @@ test("generic add validates selectors and verifies the inserted position in each
         .mockResolvedValueOnce("*F")
         .mockResolvedValueOnce("1")
         .mockResolvedValueOnce(
-          menu === "/ip/dns/forwarders"
-            ? "found\nv=new-entry"
-            : ["/cmr/alert", "/ip/hotspot/user/profile", "/iot/mqtt/subscriptions"].includes(menu)
-              ? "true"
-              : menu === "/disk/btrfs/transfer"
-                ? "done"
-                : menu === "/interface/lte" ||
-                    menu === "/interface/vxlan/vteps" ||
-                    menu === "/interface/list" ||
-                    menu === "/interface/list/member" ||
-                    menu === "/ipv6/nd/proxy" ||
-                    menu.startsWith("/interface/macsec") ||
-                    menu === "/ip/socks/access" ||
-                    menu === "/ip/reverse-proxy" ||
-                    menu === "/ip/socksify" ||
-                    menu === "/system/keymat-provider" ||
-                    menu.startsWith("/openflow") ||
-                    /^\/dude\/(device|device-type|probe|notification|service)$/.test(menu) ||
-                    menu === "/ip/nat-pmp/interfaces" ||
-                    menu === "/ip/upnp/interfaces" ||
-                    menu.startsWith("/ip/kid-control") ||
-                    menu === "/ip/media" ||
-                    menu === "/ip/hotspot" ||
-                    menu === "/ip/hotspot/ip-binding" ||
-                    menu.startsWith("/ip/hotspot/walled-garden") ||
-                    menu.startsWith("/ip/proxy/") ||
-                    menu === "/ip/firewall/layer7-protocol" ||
-                    menu === "/ip/ipsec/mode-config" ||
-                    menu === "/ip/ipsec/policy/group" ||
-                    menu === "/zerotier" ||
-                    menu === "/iot/lora/servers" ||
-                    menu === "/iot/modbus/security-rules" ||
-                    menu === "/certificate/scep-server/ra"
-                  ? "1"
-                  : "*F\n*A",
+          menu === "/interface/mesh/port"
+            ? "found\nv=true"
+            : menu === "/ip/dns/forwarders" || menu === "/interface/mesh"
+              ? "found\nv=new-entry"
+              : ["/cmr/alert", "/ip/hotspot/user/profile", "/iot/mqtt/subscriptions"].includes(menu)
+                ? "true"
+                : menu === "/disk/btrfs/transfer"
+                  ? "done"
+                  : menu === "/interface/lte" ||
+                      menu === "/interface/vxlan/vteps" ||
+                      menu === "/interface/list" ||
+                      menu === "/interface/list/member" ||
+                      menu === "/ipv6/nd/proxy" ||
+                      menu.startsWith("/interface/macsec") ||
+                      menu === "/ip/socks/access" ||
+                      menu === "/ip/reverse-proxy" ||
+                      menu === "/ip/socksify" ||
+                      menu === "/system/keymat-provider" ||
+                      menu.startsWith("/openflow") ||
+                      /^\/dude\/(device|device-type|probe|notification|service)$/.test(menu) ||
+                      menu === "/ip/nat-pmp/interfaces" ||
+                      menu === "/ip/upnp/interfaces" ||
+                      menu.startsWith("/ip/kid-control") ||
+                      menu === "/ip/media" ||
+                      menu === "/ip/hotspot" ||
+                      menu === "/ip/hotspot/ip-binding" ||
+                      menu.startsWith("/ip/hotspot/walled-garden") ||
+                      menu.startsWith("/ip/proxy/") ||
+                      menu === "/ip/firewall/layer7-protocol" ||
+                      menu === "/ip/ipsec/mode-config" ||
+                      menu === "/ip/ipsec/policy/group" ||
+                      menu === "/zerotier" ||
+                      menu === "/iot/lora/servers" ||
+                      menu === "/iot/modbus/security-rules" ||
+                      menu === "/certificate/scep-server/ra"
+                    ? "1"
+                    : "*F\n*A",
         );
       if (
         (menu.startsWith("/ip/proxy/") ||

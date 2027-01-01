@@ -36,6 +36,8 @@ export async function readRowValues(
     | "/ip dns forwarders"
     | "/interface bonding"
     | "/interface vxlan"
+    | "/interface mesh"
+    | "/interface mesh port"
     | "/interface bridge"
     | "/interface bridge port",
   find: Cmd,
@@ -208,6 +210,7 @@ export function namedReferenceCondition(
     | "address"
     | "interface"
     | "bridge"
+    | "mesh"
     | "mlag-peer-port"
     | "group-authority"
     | "group-master"
@@ -462,6 +465,7 @@ export async function resolveSingleRowId(
     | "/queue simple"
     | "/queue interface"
     | "/interface bonding"
+    | "/interface mesh"
     | "/interface bridge port"
     | "/routing bgp connection"
     | "/routing rip instance"

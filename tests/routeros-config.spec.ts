@@ -99,6 +99,11 @@ const dudeCases: typeof hotspotCases = [
 const dashboardMenu = "/system/dashboard/settings";
 const wifiHistoryMenu = "/interface/wifi/dashboard/settings";
 function sample(menu: string, spec: FieldList) {
+  if (menu === "/interface/mesh/port" && spec === rowAddFields[menu])
+    return {
+      properties: { interface: "ether2", mesh: "stage", disabled: true },
+      expected: "interface=*2 mesh=*5 disabled=yes",
+    };
   if (menu === "/ipv6/nd/settings")
     return {
       properties: { "router-advertisement-ignored-options": "dns" },
@@ -442,7 +447,11 @@ test("every supported table edit binds exactly one present row and one selected 
     command
       .mockResolvedValueOnce(snapshot)
       .mockResolvedValueOnce("")
-      .mockResolvedValueOnce(port || menu === "/ip/dns/forwarders" ? "found\nv=false" : snapshot);
+      .mockResolvedValueOnce(
+        port || menu.startsWith("/interface/mesh") || menu === "/ip/dns/forwarders"
+          ? "found\nv=false"
+          : snapshot,
+      );
     expect(
       await run("edit_routeros_item", { menu, confirm_target: `${menu} *A`, id: "*A", properties }),
     ).toContain("accepted");
@@ -456,6 +465,7 @@ test("every supported table edit binds exactly one present row and one selected 
       menu === "/interface/list"
         ? `${check} and !builtin and !dynamic`
         : port ||
+            menu === "/interface/mesh/port" ||
             menu === "/interface/list/member" ||
             mappingRows.includes(menu) ||
             menu === "/ip/kid-control/device" ||
@@ -470,23 +480,25 @@ test("every supported table edit binds exactly one present row and one selected 
       menu === "/zerotier/peer/hint"
         ? `:local hints [${path} get number=*A value-name=addresses]; :if ([:len $hints]>0) do={ ${path} set numbers=*A ${expected} addresses=$hints } else={ ${path} set numbers=*A ${expected} }; :if ($hints!=[${path} get number=*A value-name=addresses]) do={ :put "failure: ZeroTier addresses changed" }`
         : `${path} set numbers=*A ${expected}`,
-      menu === "/ip/dns/forwarders"
-        ? expect.stringContaining("/ip dns forwarders find where .id=*A")
-        : port
-          ? expect.stringMatching(
-              /^:local ids \[\/interface bridge port find where \.id=\*A and !dynamic\].*"auto-isolate"/,
-            )
-          : menu === "/ip/socksify"
-            ? `${check} and !dynamic and ${expected}`
-            : staged ||
-                dudeCases.some(([path]) => path === menu) ||
-                checkedIpRows.includes(menu) ||
-                ipsecRows.includes(menu) ||
-                menu.startsWith("/openflow") ||
-                menu === "/zerotier/peer/hint" ||
-                menu.startsWith("/interface/macsec")
-              ? `${check} and ${menu.startsWith("/ipv6/nd/") ? expected.replace(/^(.*)=no$/, "!$1") : expected.replaceAll(" ", " and ")}`
-              : check,
+      menu.startsWith("/interface/mesh")
+        ? expect.stringContaining(`${path} find where .id=*A and !dynamic`)
+        : menu === "/ip/dns/forwarders"
+          ? expect.stringContaining("/ip dns forwarders find where .id=*A")
+          : port
+            ? expect.stringMatching(
+                /^:local ids \[\/interface bridge port find where \.id=\*A and !dynamic\].*"auto-isolate"/,
+              )
+            : menu === "/ip/socksify"
+              ? `${check} and !dynamic and ${expected}`
+              : staged ||
+                  dudeCases.some(([path]) => path === menu) ||
+                  checkedIpRows.includes(menu) ||
+                  ipsecRows.includes(menu) ||
+                  menu.startsWith("/openflow") ||
+                  menu === "/zerotier/peer/hint" ||
+                  menu.startsWith("/interface/macsec")
+                ? `${check} and ${menu.startsWith("/ipv6/nd/") ? expected.replace(/^(.*)=no$/, "!$1") : expected.replaceAll(" ", " and ")}`
+                : check,
     ]);
   }
 });
@@ -1176,6 +1188,8 @@ test("all creation menus discover their own fields and check the returned stable
     if (transfer || mappingRows.includes(menu)) command.mockResolvedValueOnce("0");
     if (menu === provider || menu === "/ip/kid-control/device") command.mockResolvedValueOnce("1");
     if (menu === "/interface/macsec") command.mockResolvedValueOnce("1").mockResolvedValueOnce("0");
+    if (menu === "/interface/mesh/port")
+      command.mockResolvedValueOnce("*2").mockResolvedValueOnce("*5");
     command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
     if (
       menu === provider ||
@@ -1187,7 +1201,9 @@ test("all creation menus discover their own fields and check the returned stable
       menu.startsWith("/interface/macsec")
     )
       command.mockResolvedValueOnce("1");
-    if (menu === "/ip/dns/forwarders") command.mockResolvedValueOnce("found\nv=false");
+    if (menu === "/ip/dns/forwarders" || menu === "/interface/mesh")
+      command.mockResolvedValueOnce("found\nv=false");
+    if (menu === "/interface/mesh/port") command.mockResolvedValueOnce("found\nv=true");
     if (transfer) command.mockResolvedValueOnce("done");
     expect(await run("add_routeros_item", { menu, confirm_menu: menu, properties })).toContain(
       "verified *F",
@@ -1221,6 +1237,12 @@ test("all creation menus discover their own fields and check the returned stable
         ? ["/ip kid-control print count-only where name=lab"]
         : []),
       ...(mappingRows.includes(menu) ? [`${path} print count-only where interface=ether2`] : []),
+      ...(menu === "/interface/mesh/port"
+        ? [
+            ":put [/interface find where name=ether2]",
+            ":put [/interface mesh find where name=stage]",
+          ]
+        : []),
       ...(subvolume ? [`:put [:len [${find}]]`] : []),
       `:put [${path} add ${expected}]`,
       ...(subvolume ? [`:put [${find}]`] : []),
@@ -1239,6 +1261,9 @@ test("all creation menus discover their own fields and check the returned stable
         : []),
       ...(menu.startsWith("/interface/macsec")
         ? [`${path} print count-only where .id=*F and ${expected.replace(" ", " and ")}`]
+        : []),
+      ...(menu.startsWith("/interface/mesh")
+        ? [expect.stringContaining(`${path} find where .id=*F and !dynamic`)]
         : []),
       ...(menu === "/ip/dns/forwarders"
         ? [expect.stringContaining("/ip dns forwarders find where .id=*F")]
