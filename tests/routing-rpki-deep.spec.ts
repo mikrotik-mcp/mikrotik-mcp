@@ -27,7 +27,10 @@ test("listing distinguishes unsupported, empty, and filtered sessions", async ()
 
 test("adding a session includes timing, VRF, and disabled state and reports device failure", async () => {
   command
+    .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("*A")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("failure: invalid cache");
   const args = {
@@ -42,7 +45,7 @@ test("adding a session includes timing, VRF, and disabled state and reports devi
     disabled: true,
   };
   expect(await call("add_rpki_session", args)).toContain("verified *A");
-  expect(command.mock.calls[0][0]).toContain(
+  expect(command.mock.calls[1][0]).toContain(
     "refresh-interval=600 expire-interval=7200 retry-interval=30 vrf=main comment=validator disabled=yes",
   );
   expect(await call("add_rpki_session", args)).toContain("rejected creation");
@@ -56,12 +59,15 @@ test("update omits router call for no changes and reads details only after succe
     "Failed to update",
   );
   expect(command).toHaveBeenCalledTimes(1);
-  command.mockResolvedValueOnce("").mockResolvedValueOnce("0 group=core disabled=no");
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0 group=core disabled=no");
   expect(
     await call("update_rpki_session", { session_id: "*A", comment: "", disabled: false }),
   ).toContain("disabled=no");
   expect(command.mock.calls[1][0]).toContain('comment="" disabled=no');
-  expect(command.mock.calls[2][0]).toBe("/routing rpki print detail where .id=*A");
+  expect(command.mock.calls[3][0]).toBe("/routing rpki print detail where .id=*A");
 });
 
 test("runtime filters resolve internal group IDs without returning configuration fields", async () => {
@@ -122,7 +128,10 @@ test.each([
 });
 
 test("RPKI accepts IPv6 and interval limits and requires a returned row", async () => {
-  command.mockResolvedValueOnce("").mockResolvedValueOnce("address=2001:db8::1");
+  command
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("address=2001:db8::1");
   const input = {
     session_id: "*1",
     address: "2001:db8::1",
@@ -145,7 +154,9 @@ test("toggle and removal report unsupported or failed commands before success", 
   command
     .mockResolvedValueOnce("failure: denied")
     .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1")
     .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("0")
     .mockResolvedValueOnce("bad command name");
   expect(await call("set_rpki_session_enabled", { session_id: "*A", enabled: false })).toContain(
     "Failed to update",
@@ -157,4 +168,39 @@ test("toggle and removal report unsupported or failed commands before success", 
   expect(command.mock.calls[1][0]).toBe("/routing rpki set numbers=*A disabled=no");
   expect(await call("remove_rpki_session", { session_id: "*A" })).toContain("removed successfully");
   expect(await call("remove_rpki_session", { session_id: "*A" })).toContain("not available");
+});
+
+test("RPKI rejects partial VRF names and conflicting or unsupported clears", async () => {
+  const update = (patch: Record<string, unknown>) =>
+    call("update_rpki_session", { session_id: "*A", ...patch });
+  for (const key of ["port", "address", "group", "disabled"])
+    expect(() => update({ unset: [key] })).toThrow();
+  expect(await update({ refresh_interval: "1h", unset: ["refresh-interval"] })).toContain(
+    "set and unset",
+  );
+  expect(await update({ unset: ["retry-interval", "retry_interval"] })).toContain("repeat");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await update({ vrf: "ma" })).toContain("exact existing name");
+  expect(command).toHaveBeenCalledOnce();
+});
+
+test("RPKI checks saved seconds, cleared fields, toggles and removal by ID", async () => {
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("0");
+  expect(
+    await call("update_rpki_session", {
+      session_id: "*F",
+      refresh_interval: "10m",
+      unset: ["preference"],
+    }),
+  ).toContain("unconfirmed");
+  expect(command.mock.calls[1][0]).toContain('value-name="refresh-interval" as-string]]="600"');
+  expect(command.mock.calls[1][0]).toContain('value-name="preference" as-string]]=""');
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("0");
+  expect(await call("set_rpki_session_enabled", { session_id: "*F", enabled: true })).toContain(
+    "unconfirmed",
+  );
+  command.mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await call("remove_rpki_session", { session_id: "*F" })).toContain("unconfirmed");
+  expect(command.mock.calls.at(-1)?.[0]).toBe("/routing rpki print count-only where .id=*F");
 });

@@ -57,6 +57,12 @@ const mappingRows = ["/ip/nat-pmp/interfaces", "/ip/upnp/interfaces"];
 const vtepMenu = "/interface/vxlan/vteps";
 const vtepParent =
   ":local ids [/interface vxlan find where name=vx57]; :if ([:len $ids]=1) do={ :put [/interface vxlan get [:pick $ids 0] vteps-ip-version] }";
+const bgpRows = [
+  "/routing/bgp/evpn",
+  "/routing/bgp/instance",
+  "/routing/bgp/vpn",
+  "/routing/bgp/vpls",
+];
 const checkedIpRows = [
   "/routing/gmp",
   "/routing/igmp-proxy/mfc",
@@ -518,36 +524,38 @@ test("every supported table edit binds exactly one present row and one selected 
       menu === "/zerotier/peer/hint"
         ? `:local hints [${path} get number=*A value-name=addresses]; :if ([:len $hints]>0) do={ ${path} set numbers=*A ${expected} addresses=$hints } else={ ${path} set numbers=*A ${expected} }; :if ($hints!=[${path} get number=*A value-name=addresses]) do={ :put "failure: ZeroTier addresses changed" }`
         : `${path} set numbers=*A ${expected}`,
-      menu === "/routing/rip/static-neighbor" ||
-      menu.startsWith("/routing/filter/community") ||
-      menu === "/routing/filter/num-list"
-        ? `${check} and !disabled`
-        : menu.startsWith("/interface/mesh")
-          ? expect.stringContaining(`${path} find where .id=*A and !dynamic`)
-          : menu === "/ip/dns/forwarders" ||
-              menu.startsWith("/mpls/traffic-eng/") ||
-              mplsRules.includes(menu)
-            ? expect.stringContaining(`${path} find where .id=*A`)
-            : port
-              ? expect.stringMatching(
-                  /^:local ids \[\/interface bridge port find where \.id=\*A and !dynamic\].*"auto-isolate"/,
-                )
-              : menu === "/routing/igmp-proxy/mfc" || menu === "/ip/socksify"
-                ? `${check} and !dynamic and ${expected}`
-                : staged ||
-                    [
-                      "/routing/ospf/area",
-                      "/routing/ospf/area/range",
-                      "/routing/ospf/static-neighbor",
-                    ].includes(menu) ||
-                    dudeCases.some(([path]) => path === menu) ||
-                    checkedIpRows.includes(menu) ||
-                    ipsecRows.includes(menu) ||
-                    menu.startsWith("/openflow") ||
-                    menu === "/zerotier/peer/hint" ||
-                    menu.startsWith("/interface/macsec")
-                  ? `${check} and ${menu.startsWith("/ipv6/nd/") ? expected.replace(/^(.*)=no$/, "!$1") : expected.replaceAll(" ", " and ")}`
-                  : check,
+      bgpRows.includes(menu)
+        ? expect.stringContaining('get number=$".id" value-name=')
+        : menu === "/routing/rip/static-neighbor" ||
+            menu.startsWith("/routing/filter/community") ||
+            menu === "/routing/filter/num-list"
+          ? `${check} and !disabled`
+          : menu.startsWith("/interface/mesh")
+            ? expect.stringContaining(`${path} find where .id=*A and !dynamic`)
+            : menu === "/ip/dns/forwarders" ||
+                menu.startsWith("/mpls/traffic-eng/") ||
+                mplsRules.includes(menu)
+              ? expect.stringContaining(`${path} find where .id=*A`)
+              : port
+                ? expect.stringMatching(
+                    /^:local ids \[\/interface bridge port find where \.id=\*A and !dynamic\].*"auto-isolate"/,
+                  )
+                : menu === "/routing/igmp-proxy/mfc" || menu === "/ip/socksify"
+                  ? `${check} and !dynamic and ${expected}`
+                  : staged ||
+                      [
+                        "/routing/ospf/area",
+                        "/routing/ospf/area/range",
+                        "/routing/ospf/static-neighbor",
+                      ].includes(menu) ||
+                      dudeCases.some(([path]) => path === menu) ||
+                      checkedIpRows.includes(menu) ||
+                      ipsecRows.includes(menu) ||
+                      menu.startsWith("/openflow") ||
+                      menu === "/zerotier/peer/hint" ||
+                      menu.startsWith("/interface/macsec")
+                    ? `${check} and ${menu.startsWith("/ipv6/nd/") ? expected.replace(/^(.*)=no$/, "!$1") : expected.replaceAll(" ", " and ")}`
+                    : check,
     ]);
   }
 });
@@ -624,6 +632,7 @@ test("dedicated tables expose only the approved unset keys and keep the original
     }
     command.mockResolvedValueOnce("accepted\r\n");
     const verifyPolicy = [
+      "/routing/rpki",
       "/routing/id",
       "/routing/table",
       "/routing/rule",
@@ -1164,7 +1173,11 @@ test("EVPN validates exact instances and list syntax before creating bundles", a
       "export.route-targets": "65011:3",
     },
   ]) {
-    command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+    command
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("1");
     expect(await add({ instance: "lab", ...properties })).toContain("verified *F");
   }
 });
@@ -1253,6 +1266,7 @@ test("all creation menus discover their own fields and check the returned stable
     if (menu === "/routing/igmp-proxy/mfc") command.mockResolvedValueOnce("1");
     command.mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
     if (
+      bgpRows.includes(menu) ||
       menu === provider ||
       menu === "/routing/ospf/static-neighbor" ||
       menu.startsWith("/routing/filter/community") ||
@@ -1322,6 +1336,7 @@ test("all creation menus discover their own fields and check the returned stable
       `:put [${path} add ${expected}]`,
       ...(subvolume ? [`:put [${find}]`] : []),
       `${path} print count-only where .id=*F`,
+      ...(bgpRows.includes(menu) ? [expect.stringContaining('get number=$".id" value-name=')] : []),
       ...(menu === "/ip/socksify"
         ? [`${path} print count-only where .id=*F and !dynamic and disabled=yes and name=lab`]
         : []),

@@ -1,7 +1,8 @@
 /** BGP — `/routing bgp` (connections, templates, sessions, advertisements) — RouterOS v7. */
 import { projectedRows } from "./_projected-rows";
 import { bgpOutputFile, bgpFileError, checkBgpOutput } from "./_bgp-output";
-import { resolveSingleRowId, clearRowCredentials } from "./_row-operation";
+import { verifyBgpRow } from "./_bgp-row";
+import { rowId, resolveSingleRowId, clearRowCredentials } from "./_row-operation";
 import { prepareRename, replacementName } from "./_checked-write";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import {
@@ -10,6 +11,7 @@ import {
   isRouterOS7172,
   missingBgp7172,
   bgpFamilyField,
+  printWithRowIds,
 } from "../core/routeros-v6";
 import {
   DANGEROUS,
@@ -49,7 +51,6 @@ import {
   looksLikeError,
   isEmpty,
   commandUnsupported,
-  quoteValue,
   Cmd,
   quoted,
 } from "../core/routeros";
@@ -308,9 +309,12 @@ export const routingBgpTools: ToolModule = [
     title: "List BGP Instances",
     annotations: READ,
     description:
-      "Read BGP instances and their best-path selection settings, including RouterOS 7.25+ always-compare-med. Use before changing an instance.",
+      "Read stable row IDs, BGP instances and their best-path selection settings, including RouterOS 7.25+ always-compare-med. Use before changing an instance.",
     async handler(_a, ctx) {
-      const result = await executeMikrotikCommand("/routing bgp instance print detail", ctx);
+      const result = await executeMikrotikCommand(
+        await printWithRowIds("/routing bgp instance print detail show-ids", ctx),
+        ctx,
+      );
       if (commandUnsupported(result)) return UNSUPPORTED;
       return isEmpty(result) ? "No BGP instances found." : `BGP INSTANCES:\n\n${result}`;
     },
@@ -323,31 +327,36 @@ export const routingBgpTools: ToolModule = [
       "Set RouterOS 7.25+ always-compare-med on one named BGP instance. This changes best-path selection and can reroute traffic; inspect list_bgp_instances and obtain operator approval first.",
     inputSchema: {
       name: z.string().min(1).describe("Exact BGP instance name"),
+      row_id: rowId
+        .optional()
+        .describe("Stable ID from list_bgp_instances. Required for repeated names."),
       always_compare_med: z.boolean(),
       confirm_routing_change: z
         .literal(true)
         .describe("Operator approved the best-path behavior change"),
     },
     async handler(a, ctx) {
-      const selector = new Cmd("/routing bgp instance print count-only where")
-        .set("name", a.name)
-        .build();
-      const count = await executeMikrotikCommand(selector, ctx);
-      if (commandUnsupported(count)) return UNSUPPORTED;
-      if (looksLikeError(count)) return `Failed to inspect BGP instance: ${count}`;
-      if (isEmpty(count) || count.trim() === "0") return `BGP instance '${a.name}' not found.`;
-      const cmd = new Cmd(`/routing bgp instance set [find name=${quoteValue(a.name)}]`)
-        .bool("always-compare-med", a.always_compare_med)
-        .build();
-      const result = await executeMikrotikCommand(cmd, ctx);
+      const version = await routerOSVersion(ctx.device);
+      if (version && (version.major < 7 || (version.major === 7 && version.minor < 25)))
+        return "Error: always-compare-med requires RouterOS 7.25 or later.";
+      const path = "/routing bgp instance";
+      const find = new Cmd(`${path} find where`).set("name", a.name);
+      if (a.row_id) find.raw("and").set(".id", a.row_id);
+      const id = (await executeMikrotikCommand(`:put [${find.build()}]`, ctx)).trim();
+      if (commandUnsupported(id)) return UNSUPPORTED;
+      if (!rowId.safeParse(id).success || (a.row_id && a.row_id.toUpperCase() !== id.toUpperCase()))
+        return "Error: BGP instance not found or ambiguous. Refresh list_bgp_instances and supply the matching name and row_id.";
+      const cmd = new Cmd(`${path} set`)
+        .set("numbers", id)
+        .bool("always-compare-med", a.always_compare_med);
+      const result = await executeMikrotikCommand(cmd.build(), ctx);
       if (looksLikeError(result)) return `Failed to update BGP instance: ${result}`;
-      const details = await executeMikrotikCommand(
-        new Cmd("/routing bgp instance print detail where").set("name", a.name).build(),
-        ctx,
+      return (
+        (await verifyBgpRow(ctx, path, id, {
+          name: a.name,
+          "always-compare-med": a.always_compare_med,
+        })) ?? `BGP instance ${id} MED comparison updated and verified.`
       );
-      if (looksLikeError(details) || isEmpty(details))
-        return `BGP instance update was sent, but read-back failed: ${details || "no details returned"}`;
-      return `BGP instance '${a.name}' MED comparison updated:\n\n${details}`;
     },
   }),
   // ── Connections ───────────────────────────────────────────────────────────

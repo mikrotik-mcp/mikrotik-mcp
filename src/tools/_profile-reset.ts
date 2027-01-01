@@ -13,7 +13,8 @@ import {
   routingResetFields,
   managerResetFields,
 } from "../core/routeros-config-fields";
-import { bgpResetError, bgpAddressText, bgpAsText } from "./_bgp-reset";
+import { bgpAsText } from "./_bgp-row";
+import { bgpResetError, bgpAddressText } from "./_bgp-reset";
 import { appendWifiCredentials, mac, singleWifiClient, wifiInterfaceReset } from "./_wifi-options";
 
 type Values = Record<string, string | number | boolean>;

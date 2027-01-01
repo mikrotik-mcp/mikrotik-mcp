@@ -708,6 +708,10 @@ update_script update_wireguard_peer
     expect(command.mock.calls[0][0]).toContain("bridge port find where");
     return;
   }
+  if (name === "update_bgp_instance_med_comparison") {
+    expect(command.mock.calls[0][0]).toContain("/routing bgp instance find where name=");
+    return;
+  }
   if (name === "remove_ipv6_nd") {
     expect(command.mock.calls[0][0]).toContain("/ipv6 nd find where ");
     return;

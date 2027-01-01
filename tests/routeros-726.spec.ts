@@ -4155,6 +4155,12 @@ test("generic add validates selectors and verifies the inserted position in each
                       menu === "/interface/list" ||
                       menu === "/interface/list/member" ||
                       menu === "/ipv6/nd/proxy" ||
+                      [
+                        "/routing/bgp/instance",
+                        "/routing/bgp/vpn",
+                        "/routing/bgp/evpn",
+                        "/routing/bgp/vpls",
+                      ].includes(menu) ||
                       menu === "/routing/gmp" ||
                       menu === "/routing/igmp-proxy/mfc" ||
                       menu === "/routing/ospf/static-neighbor" ||
@@ -4185,7 +4191,8 @@ test("generic add validates selectors and verifies the inserted position in each
                     : "*F\n*A",
         );
       if (
-        (menu.startsWith("/ip/proxy/") ||
+        (menu === "/routing/bgp/evpn" ||
+          menu.startsWith("/ip/proxy/") ||
           menu.startsWith("/routing/filter/community") ||
           menu.startsWith("/mpls/ldp/") ||
           menu === "/ip/socks/access" ||
@@ -5973,6 +5980,29 @@ test("BGP VPN creation validates the mandatory fields, AS widths, export sources
       "import.route-targets": "65011:1,65011L:11,192.0.2.3:12",
     }),
   ).toContain("verified *F");
+});
+
+test("BGP instance reads preserve RouterOS 6 flags and check versioned columns", async () => {
+  const menu = "/routing/bgp/instance";
+  const read = (field: string) => run("read_routeros_table", { menu, fields: [field] });
+  version.minor = 17;
+  version.patch = 2;
+  expect(await read("name")).toContain("lacks");
+  expect(await run("reset_routeros_properties", { menu, id: "*A", properties: {} })).toContain(
+    "unavailable",
+  );
+  version.minor = 24;
+  expect(await read("always-compare-med")).toContain("7.25");
+  version.major = 6;
+  try {
+    expect(await read("vrf")).toContain("lacks vrf");
+    expect(command).not.toHaveBeenCalled();
+    command.mockResolvedValueOnce("1\n2:*A,\n4:true,");
+    expect(await read("disabled")).toContain("true");
+    expect(command.mock.calls[0]?.[0]).toContain("/routing bgp instance get number=$ref");
+  } finally {
+    version.major = 7;
+  }
 });
 
 test("BGP VPN supports import.router-id on older v7 for add, edit and unset", async () => {

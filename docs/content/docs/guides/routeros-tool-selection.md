@@ -1015,9 +1015,19 @@ Use `add_rpki_session` with a group, an IPv4 or IPv6 address and the TCP port of
 
 The same ranges apply to `update_rpki_session` and to the hyphenated fields in `reset_routeros_properties`. RouterOS expects numbers on the wire. The tools convert durations to whole seconds and reject fractional results.
 
+Use the exact VRF name. To clear individual overrides, set `unset` on `update_rpki_session` to an array of interval names, `vrf`, `preference` or `comment`. An empty reset on CHR 7.17.2, 7.25.3 and 7.26rc4 cleared the intervals, VRF and preference while retaining the validator address, group, port, comment and disabled state. The write checks the saved configuration. Check synchronization separately.
+
 Use `list_rpki_sessions` for configuration IDs. Pass the stable ID to `update_rpki_session` as `session_id`. To inspect [live session state](https://manual.mikrotik.com/docs/cli-reference/routing/rpki/session/), set `view` to `state`. Both views support `group_filter`. Disabled entries have no runtime session. If RouterOS reports an internal group ID, MCP looks for a unique group among enabled validators at the same address and port. When the match is ambiguous, omit the filter to see `group_ref`.
 
 Use `query_rpki_prefix` with `group`, `prefix` and `as_value: true` to [list matching ROAs](https://manual.mikrotik.com/docs/cli-reference/routing/rpki/rpki-query/). The `results` string includes covering prefixes unless you request `exact: true`. An empty string means no matches. The tool flags text beyond 8192 characters with `truncated: true`. Supply `origin_as` and omit `exact` to [check the origin](https://manual.mikrotik.com/docs/cli-reference/routing/rpki/rpki-check/). The `result` is `valid`, `invalid` or `unknown`. An unready group returns an error in both modes.
+
+## BGP instance selection and resets
+
+Use `list_bgp_instances` to obtain the stable ID. On CHR 7.25.3 and 7.26rc4, two [BGP instances](https://manual.mikrotik.com/docs/cli-reference/routing/bgp/instance/) can have the same name. To change MED comparison, pass the exact `name`, `row_id`, `always_compare_med` and `confirm_routing_change=true` to `update_bgp_instance_med_comparison`. A unique name works without an ID. Check dependent peers and forwarding before changing path selection.
+
+Use `add_routeros_item` and `edit_routeros_item` for the other instance fields. Supply exact names for `vrf` and `routing-table`. For `router-id` use IPv4 or an exact name from `/routing/id`. CHR 6.49.18 uses an IPv4 router ID and lacks VRF, multipath and MED comparison on this menu. CHR 7.17.2 has no separate instance menu. The tools compare dotted AS numbers in decimal form, including both parts of a confederation. For example, `1.2/1.3` reads back as `65538/65539`.
+
+On CHR 7.25.3 and 7.26rc4 an empty reset retained the instance name, comment and disabled state. It removed AS, router ID, cluster ID, VRF, routing table and path selection overrides. Repeat the values you need to keep. For [VPN](https://manual.mikrotik.com/docs/cli-reference/routing/bgp/vpn/), [EVPN](https://manual.mikrotik.com/docs/cli-reference/routing/bgp/evpn/) and [BGP VPLS](https://manual.mikrotik.com/docs/cli-reference/routing/bgp/vpls/), repeat the name as well. RouterOS can generate a different name and remove omitted route targets. Verify advertisements and the receiving peer separately. CHR does not expose a stored BGP VPLS `local-pref` in the tested builds.
 
 ## BGP connections and templates
 

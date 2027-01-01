@@ -47364,7 +47364,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Read BGP instances and their best-path selection settings, including RouterOS 7.25+ always-compare-med. Use before changing an instance.",
+      "description": "Read stable row IDs, BGP instances and their best-path selection settings, including RouterOS 7.25+ always-compare-med. Use before changing an instance.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -47389,6 +47389,11 @@
             "type": "string",
             "minLength": 1,
             "description": "Exact BGP instance name"
+          },
+          "row_id": {
+            "description": "Stable ID from list_bgp_instances. Required for repeated names.",
+            "type": "string",
+            "pattern": "^\\*[0-9a-fA-F]+$"
           },
           "always_compare_med": {
             "type": "boolean"
@@ -51145,11 +51150,23 @@
             "minLength": 1
           },
           "unset": {
-            "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+            "description": "Clear interval, preference, VRF or comment overrides. Keep the validator endpoint and group.",
+            "minItems": 1,
+            "maxItems": 6,
             "type": "array",
             "items": {
               "type": "string",
-              "pattern": "^[a-z][a-z0-9_-]*$"
+              "enum": [
+                "refresh-interval",
+                "refresh_interval",
+                "expire-interval",
+                "expire_interval",
+                "retry-interval",
+                "retry_interval",
+                "preference",
+                "vrf",
+                "comment"
+              ]
             }
           },
           "session_id": {

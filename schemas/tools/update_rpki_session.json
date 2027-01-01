@@ -8,11 +8,23 @@
       "minLength": 1
     },
     "unset": {
-      "description": "Properties to UNSET (RouterOS `!prop`), so they no longer apply — e.g. ['dst-address'] removes the destination-address match. snake_case or kebab-case. Not for setting a value.",
+      "description": "Clear interval, preference, VRF or comment overrides. Keep the validator endpoint and group.",
+      "minItems": 1,
+      "maxItems": 6,
       "type": "array",
       "items": {
         "type": "string",
-        "pattern": "^[a-z][a-z0-9_-]*$"
+        "enum": [
+          "refresh-interval",
+          "refresh_interval",
+          "expire-interval",
+          "expire_interval",
+          "retry-interval",
+          "retry_interval",
+          "preference",
+          "vrf",
+          "comment"
+        ]
       }
     },
     "session_id": {

@@ -24,7 +24,7 @@ description: "BGP connections, templates, sessions and advertisements (`/routing
 
 **List BGP Instances** · Risk: **read**
 
-Read BGP instances and their best-path selection settings, including RouterOS 7.25+ always-compare-med. Use before changing an instance.
+Read stable row IDs, BGP instances and their best-path selection settings, including RouterOS 7.25+ always-compare-med. Use before changing an instance.
 
 No tool-specific parameters.
 
@@ -34,11 +34,12 @@ No tool-specific parameters.
 
 Set RouterOS 7.25+ always-compare-med on one named BGP instance. This changes best-path selection and can reroute traffic; inspect list_bgp_instances and obtain operator approval first.
 
-| Parameter                | Required | Definition                                                                        |
-| ------------------------ | -------- | --------------------------------------------------------------------------------- |
-| `name`                   | Yes      | Exact BGP instance name `{"type":"string","minLength":1}`                         |
-| `always_compare_med`     | Yes      | `{"type":"boolean"}`                                                              |
-| `confirm_routing_change` | Yes      | Operator approved the best-path behavior change `{"type":"boolean","const":true}` |
+| Parameter                | Required | Definition                                                                                                        |
+| ------------------------ | -------- | ----------------------------------------------------------------------------------------------------------------- |
+| `name`                   | Yes      | Exact BGP instance name `{"type":"string","minLength":1}`                                                         |
+| `row_id`                 | No       | Stable ID from list_bgp_instances. Required for repeated names. `{"type":"string","pattern":"^\\*[0-9a-fA-F]+$"}` |
+| `always_compare_med`     | Yes      | `{"type":"boolean"}`                                                                                              |
+| `confirm_routing_change` | Yes      | Operator approved the best-path behavior change `{"type":"boolean","const":true}`                                 |
 
 ## list_bgp_connections
 

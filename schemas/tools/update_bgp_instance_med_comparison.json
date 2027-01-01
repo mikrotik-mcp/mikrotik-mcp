@@ -8,6 +8,11 @@
       "minLength": 1,
       "description": "Exact BGP instance name"
     },
+    "row_id": {
+      "description": "Stable ID from list_bgp_instances. Required for repeated names.",
+      "type": "string",
+      "pattern": "^\\*[0-9a-fA-F]+$"
+    },
     "always_compare_med": {
       "type": "boolean"
     },

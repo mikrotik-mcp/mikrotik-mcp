@@ -64,17 +64,6 @@ export async function bgpResetError(
   if (typeof values["save-to"] === "string") return bgpFileError(ctx, values["save-to"]);
 }
 
-/** AS-Dot notation is independently normalized on each side of a confederation. */
-export function bgpAsText(value: string) {
-  return value
-    .split("/")
-    .map((part) => {
-      const [hi, lo] = part.split(".");
-      return lo === undefined ? hi : String(Number(hi) * 65536 + Number(lo));
-    })
-    .join("/");
-}
-
 /** Preserve prefix lengths for listeners. A single host and a prefix are distinct RouterOS types. */
 export function bgpAddressText(value: string) {
   const [addr, bits, ...rest] = value.split("/");

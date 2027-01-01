@@ -151,6 +151,7 @@ const unavailable7172: Partial<Record<Menu, readonly string[]>> = {
 };
 
 const unavailable6: Partial<Record<Menu, readonly string[]>> = {
+  "/routing/bgp/instance": ["vrf", "always-compare-med", "multipath", "inactive"],
   "/mpls/interface": ["input"],
   "/mpls/ldp/interface": ["afi"],
   "/mpls/ldp/local-mapping": ["vrf"],
@@ -956,6 +957,8 @@ export const inventoryTools: ToolModule = [
       const route = a.menu === "/ip/route" || a.menu === "/ipv6/route";
       const vteps = a.menu === "/interface/vxlan/vteps";
       const vpn = a.menu === "/routing/bgp/vpn";
+      const bgpInstance = a.menu === "/routing/bgp/instance";
+      const evpn = a.menu === "/routing/bgp/evpn";
       const previous = legacyFields[a.menu];
       const container = containerFields7172[a.menu];
       const link = isLinkMenu(a.menu) ? a.menu : undefined;
@@ -989,6 +992,8 @@ export const inventoryTools: ToolModule = [
         a.menu === "/interface/list/member" ||
         a.menu === "/interface/vpls" ||
         vpn ||
+        bgpInstance ||
+        evpn ||
         container ||
         early ||
         addressTable ||
@@ -1002,6 +1007,17 @@ export const inventoryTools: ToolModule = [
         a.menu === "/interface/bridge"
           ? await routerOSVersion(ctx.device)
           : null;
+      if (((bgpInstance || evpn) && legacyBgpVpn(version)) || (evpn && version?.major === 6))
+        return "Error: This RouterOS release lacks the requested BGP menu.";
+      if (
+        bgpInstance &&
+        version?.major === 7 &&
+        version.minor < 25 &&
+        (a.fields?.includes("always-compare-med") ||
+          a.value_name === "always-compare-med" ||
+          a.filters?.some((f) => f.field === "always-compare-med"))
+      )
+        return "Error: always-compare-med requires RouterOS 7.25 or later.";
       const unavailable = dhcpMenuError(a.menu, version);
       if (unavailable) return unavailable;
       if (version?.major === 6 && a.menu === "/mpls/mangle")
@@ -1114,6 +1130,12 @@ export const inventoryTools: ToolModule = [
       const supported = (field: string) =>
         (!option82 || (field !== "dhcp-agent-circuit-id" && field !== "dhcp-agent-remote-id")) &&
         (!vpn || field !== (legacyVpn ? "instance" : "import.router-id")) &&
+        !(
+          bgpInstance &&
+          field === "always-compare-med" &&
+          version?.major === 7 &&
+          version.minor < 25
+        ) &&
         (!vteps || field !== "port" || legacyVteps(version)) &&
         (!older || !newer?.includes(field)) &&
         !excluded?.includes(field);
@@ -1915,6 +1937,7 @@ export const inventoryTools: ToolModule = [
       // v6 print as-value omits access conditions, flags, OSPF references and session details.
       const readById =
         a.get_all ||
+        bgpInstance ||
         !!link ||
         isTeMenu(a.menu) ||
         a.menu === "/mpls/interface" ||

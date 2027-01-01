@@ -250,3 +250,79 @@ test("advertisement peer substrings are literal and empty v6 headers contain no 
   expect(await run("list_bgp_advertisements", { detail: true })).toContain("as-path=64512");
   expect(command.mock.calls.at(-1)?.[0]).toBe("/routing bgp advertisements print detail");
 });
+
+test("BGP MED changes bind exactly one name and ID and verify explicit false", async () => {
+  const med = (extra: Record<string, unknown> = {}) =>
+    run("update_bgp_instance_med_comparison", {
+      name: "east",
+      always_compare_med: false,
+      confirm_routing_change: true,
+      ...extra,
+    });
+  command.mockResolvedValueOnce("*A;*B").mockResolvedValueOnce("*B");
+  expect(await med()).toContain("ambiguous");
+  expect(await med({ row_id: "*A" })).toContain("not found");
+  expect(command).toHaveBeenCalledTimes(2);
+  expect(command.mock.calls[1]?.[0]).toBe(
+    ":put [/routing bgp instance find where name=east and .id=*A]",
+  );
+  command.mockResolvedValueOnce("*A").mockResolvedValueOnce("").mockResolvedValueOnce("0");
+  expect(await med({ row_id: "*A" })).toContain("unconfirmed");
+  expect(command.mock.calls[3]?.[0]).toBe(
+    "/routing bgp instance set numbers=*A always-compare-med=no",
+  );
+  const proof = command.mock.calls[4]?.[0];
+  expect(proof).toContain(".id=*A");
+  expect(proof).toContain('value-name="name" as-string]]="east"');
+  expect(proof).toContain('value-name="always-compare-med" as-string]]="no"');
+});
+
+test("BGP instance checks exact references and canonical AS and path count", async () => {
+  const menu = "/routing/bgp/instance";
+  const edit = (properties: Record<string, unknown>) =>
+    run("edit_routeros_item", { menu, confirm_target: `${menu} *A`, id: "*A", properties });
+  expect(await edit({ "cluster-id": "bogus" })).toContain("cluster-id");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await edit({ "router-id": "rid" })).toContain("exact existing name for router-id");
+  expect(command.mock.calls[0]?.[0]).toContain('/routing id print count-only where name="rid"');
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await edit({ as: "1.2/1.3", multipath: "2k" })).toContain("verified");
+  expect(command.mock.calls.at(-1)?.[0]).toContain('as-string]]="65538/65539"');
+  expect(command.mock.calls.at(-1)?.[0]).toContain('as-string]]="2000"');
+});
+
+test("EVPN checks ranges without treating the insertion selector as a stored property", async () => {
+  const menu = "/routing/bgp/evpn";
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*F")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*F\n*A");
+  const result = await run("add_routeros_item", {
+    menu,
+    confirm_menu: menu,
+    properties: { instance: "east", vni: "0x100,5-5,10-11", disabled: true, "place-before": "*A" },
+  });
+  expect(result).toContain("was applied");
+  const proof = command.mock.calls[4]?.[0];
+  expect(proof).toContain('value-name="vni" as-string]]="256,5,10-11"');
+  expect(proof).not.toContain("place-before");
+});
+
+test("BGP VPN and VPLS reject ambiguous shortcuts and verify horizon zero as none", async () => {
+  const edit = (scope: string, properties: Record<string, string>) => {
+    const menu = `/routing/bgp/${scope}`;
+    return run("edit_routeros_item", { menu, confirm_target: `${menu} *A`, id: "*A", properties });
+  };
+  expect(await edit("vpn", { "label-allocation-policy": "per-p" })).toContain("per-prefix");
+  expect(await edit("vpls", { "pw-type": "tag" })).toContain("tagged-ethernet");
+  expect(await edit("vpls", { "pw-control-word": "dis" })).toContain("disabled");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1").mockResolvedValueOnce("").mockResolvedValueOnce("1");
+  expect(await edit("vpls", { "bridge-horizon": "0", "bridge-pvid": "010" })).toContain("verified");
+  expect(command.mock.calls[1]?.[0]).toContain("bridge-pvid=10");
+  expect(command.mock.calls[2]?.[0]).toContain('value-name="bridge-horizon" as-string]]="none"');
+});

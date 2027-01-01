@@ -1,11 +1,7 @@
 /** RPKI — `/routing rpki` (BGP origin-validation sessions) — RouterOS v7. */
-import {
-  peerAddress,
-  portNumber,
-  rpkiIntervals,
-  rpkiSeconds,
-  unsetProperties,
-} from "../core/schema";
+import { peerAddress, portNumber, rpkiIntervals, rpkiSeconds } from "../core/schema";
+import { bgpReferenceError } from "./routing-bgp";
+import { verifyBgpRow } from "./_bgp-row";
 import { rowId } from "./_row-operation";
 import { z } from "zod";
 import { addVerifiedRow, addSelectors } from "./_create-rule";
@@ -28,6 +24,18 @@ const validatorFields = {
   disabled: z.boolean().optional(),
 };
 
+const clearable = [
+  "refresh-interval",
+  "expire-interval",
+  "retry-interval",
+  "preference",
+  "vrf",
+  "comment",
+];
+/** Convert dedicated tool inputs to the native keys that identify stored RPKI settings. */
+function validatorValues(input: Record<string, string | number | boolean | undefined>) {
+  return Object.fromEntries(Object.entries(input).map(([k, v]) => [k.replaceAll("_", "-"), v]));
+}
 const validator = z.object({ address: z.string(), port: z.number(), group: z.string() });
 const runtime = z.object({
   config: z.array(validator.partial()),
@@ -128,6 +136,8 @@ export const routingRpkiTools: ToolModule = [
       ...validatorFields,
     },
     async handler(a, ctx) {
+      const error = await bgpReferenceError(ctx, { vrf: a.vrf });
+      if (error) return error;
       const port = a.port ?? (a.copy_from ? undefined : 8282);
       ctx.info(`Adding RPKI session group=${a.group} -> ${a.address}:${port ?? "inherited"}`);
       const cmd = new Cmd("/routing rpki add")
@@ -142,7 +152,9 @@ export const routingRpkiTools: ToolModule = [
         .opt("comment", a.comment)
         .bool("disabled", a.disabled);
 
-      return addVerifiedRow("/routing rpki", cmd, ctx, a);
+      return addVerifiedRow("/routing rpki", cmd, ctx, a, (id) =>
+        verifyBgpRow(ctx, "/routing rpki", id, validatorValues({ ...a, port })),
+      );
     },
   }),
 
@@ -158,7 +170,14 @@ export const routingRpkiTools: ToolModule = [
       "detail.",
     inputSchema: {
       group: z.string().trim().min(1).optional(),
-      unset: unsetProperties,
+      unset: z
+        .array(z.enum(clearable.flatMap((key) => [key, key.replaceAll("-", "_")])))
+        .min(1)
+        .max(clearable.length)
+        .optional()
+        .describe(
+          "Clear interval, preference, VRF or comment overrides. Keep the validator endpoint and group.",
+        ),
       session_id: rowId,
       address: validatorAddress.optional(),
       port: portNumber().optional(),
@@ -180,12 +199,24 @@ export const routingRpkiTools: ToolModule = [
       if (a.comment !== undefined) cmd.set("comment", a.comment);
       if (a.disabled !== undefined) cmd.bool("disabled", a.disabled);
 
-      const built = cmd.unset(a.unset).build();
+      const { session_id, unset = [], ...patch } = a;
+      const fields = validatorValues(patch);
+      const clear = unset.map((k: string) => k.replaceAll("_", "-"));
+      if (
+        new Set(clear).size !== clear.length ||
+        clear.some((k: string) => fields[k] !== undefined)
+      )
+        return "Error: Do not repeat a property or set and unset it together.";
+      const error = await bgpReferenceError(ctx, { vrf: a.vrf });
+      if (error) return error;
+      const built = cmd.unset(clear).build();
       if (built === base) return "No updates specified.";
 
       const result = await executeMikrotikCommand(built, ctx);
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to update RPKI session: ${result}`;
+      const mismatch = await verifyBgpRow(ctx, "/routing rpki", session_id, fields, clear);
+      if (mismatch) return mismatch;
       const details = await executeMikrotikCommand(
         new Cmd("/routing rpki print detail where").set(".id", a.session_id).build(),
         ctx,
@@ -212,6 +243,9 @@ export const routingRpkiTools: ToolModule = [
       );
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to remove RPKI session: ${result}`;
+      const remaining = new Cmd("/routing rpki print count-only where").set(".id", a.session_id);
+      if ((await executeMikrotikCommand(remaining.build(), ctx).catch(() => "")).trim() !== "0")
+        return "Error: Removal unconfirmed. Refresh the RPKI configuration before retrying.";
       return `RPKI session '${a.session_id}' removed successfully.`;
     },
   }),
@@ -238,7 +272,10 @@ export const routingRpkiTools: ToolModule = [
       );
       if (commandUnsupported(result)) return UNSUPPORTED;
       if (looksLikeError(result)) return `Failed to update RPKI session: ${result}`;
-      return `RPKI session '${a.session_id}' ${a.enabled ? "enabled" : "disabled"}.`;
+      return (
+        (await verifyBgpRow(ctx, "/routing rpki", a.session_id, { disabled: !a.enabled })) ??
+        `RPKI session '${a.session_id}' ${a.enabled ? "enabled" : "disabled"}.`
+      );
     },
   }),
   defineTool({

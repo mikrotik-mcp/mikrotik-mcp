@@ -91,6 +91,7 @@ import {
   verifyOspfRow,
   ospfResetWarnings,
 } from "./routing-ospf";
+import { bgpWarnings, verifyBgpRow } from "./_bgp-row";
 import { policyWarnings, policyError, verifyPolicy } from "./_routing-policy";
 import { ripSeconds, ripTimerFields, verifyRipRow, ripResetWarning } from "./routing-rip";
 import { bgpTcpKey, bgpReferenceError, evpnError } from "./routing-bgp";
@@ -2031,7 +2032,11 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
       .describe("Exact BGP instance name. Required for creation from RouterOS 7.20."),
     vrf: z.string().min(1).describe("Exact VRF name."),
   },
-  "/routing/bgp/instance": { multipath: scaledUint32 },
+  "/routing/bgp/instance": {
+    multipath: scaledUint32,
+    "cluster-id": z.ipv4().describe("Use an IPv4 cluster ID."),
+    "router-id": z.string().min(1).describe("Use an IPv4 address or an exact /routing/id name."),
+  },
   "/system/console": { channel: scaledUint32 },
   [wirelessSniffer]: {
     "channel-time": radioChannelTime,
@@ -2876,7 +2881,7 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
     "transport-addresses": ldpTransports,
   },
   "/mpls/settings": { "dynamic-label-range": dynamicLabelRange },
-  "/routing/rpki": { ...rpkiIntervals, address: serviceAddress },
+  "/routing/rpki": { ...rpkiIntervals, address: serviceAddress, group: serviceName },
   "/routing/ospf/interface": ospfLinkFields,
   "/routing/ospf/interface-template": {
     ...ospfLinkFields,
@@ -5130,6 +5135,22 @@ async function applyFields(
         changes[key] = resolved.names;
         continue;
       }
+      if (
+        menu === "/routing/bgp/vpls" &&
+        [
+          "bridge-cost",
+          "bridge-horizon",
+          "bridge-pvid",
+          "site-id",
+          "pw-l2mtu",
+          "local-pref",
+        ].includes(key) &&
+        /^\d+$/.test(String(scalar))
+      ) {
+        changes[key] = Number(scalar);
+        cmd.set(key, Number(scalar));
+        continue;
+      }
       if (key === "code" && dhcpCodeFields[menu]) {
         const code = dhcpCodeNumber(scalar);
         cmd.set(key, code);
@@ -5221,6 +5242,39 @@ async function applyFields(
     } else
       return "Error: Property is unavailable for this menu. Omit properties to inspect accepted fields.";
   }
+  if (menu === "/routing/bgp/instance") {
+    const version = await routerOSVersion(ctx.device);
+    const requested = [...Object.keys(changes), ...unset];
+    if (legacyBgpVpn(version))
+      return "Error: Separate BGP instances require RouterOS 7.20 or later on v7.";
+    if (
+      version &&
+      version.major === 7 &&
+      version.minor < 25 &&
+      requested.includes("always-compare-med")
+    )
+      return "Error: always-compare-med requires RouterOS 7.25 or later.";
+    if (version?.major === 6) {
+      if (
+        requested.some((key) => ["always-compare-med", "multipath", "vrf"].includes(key)) ||
+        String(changes.as).includes("/")
+      )
+        return "Error: RouterOS 6 lacks these BGP instance options.";
+      if (changes["router-id"] !== undefined && !z.ipv4().safeParse(changes["router-id"]).success)
+        return "Error: RouterOS 6 requires an IPv4 router-id.";
+    } else {
+      const issue = await bgpReferenceError(ctx, {
+        "import.router-id": changes["router-id"],
+        "routing-table": changes["routing-table"],
+        vrf: changes.vrf,
+      });
+      if (issue) return issue.replace("import.router-id", "router-id");
+    }
+  }
+  if (menu === "/routing/rpki") {
+    const issue = await bgpReferenceError(ctx, changes);
+    if (issue) return issue;
+  }
   if (menu === "/routing/bgp/vpn") {
     const version = await routerOSVersion(ctx.device);
     const legacy = legacyBgpVpn(version);
@@ -5246,6 +5300,9 @@ async function applyFields(
     if (issue) return issue;
   }
   if (menu === "/routing/bgp/evpn") {
+    const version = await routerOSVersion(ctx.device);
+    if (version?.major === 6 || legacyBgpVpn(version))
+      return "Error: EVPN requires a RouterOS release with BGP instances.";
     const source = row ?? changes["copy-from"];
     if (spec === rowAddFields[menu] && !source && !changes.instance)
       return "Error: Supply the BGP instance.";
@@ -6085,6 +6142,11 @@ async function unsetRow(menu: string, id: string, keys: string[], ctx: ToolConte
     `:do { :if (${check}) do={ ${update}; :if (${check}) do={ :put "accepted" } } }`,
   );
   const raw = await executeMikrotikCommand(cmd.build(), ctx).catch(() => "");
+  if (raw.trim() === "accepted" && menu === "/routing/rpki")
+    return (
+      (await verifyBgpRow(ctx, path, id, {}, keys)) ??
+      "Unset accepted. Validator overrides verified."
+    );
   if (raw.trim() === "accepted" && Object.hasOwn(policyWarnings, menu))
     return (
       (await verifyPolicy(ctx, path, id, {}, keys)) ?? "Unset accepted. Routing overrides verified."
@@ -7093,14 +7155,7 @@ export const routerConfigTools: ToolModule = [
         (menu === "/interface/vpls"
           ? "Repeat vpls-id or cisco-static-id. Reset keeps mtu but defaults pw-l2mtu to 1500 when omitted."
           : undefined) ??
-        (menu === "/routing/bgp/vpls"
-          ? `Reset clears omitted signaling IDs and route targets. Repeat site-id or cisco-id for an enabled row.${
-              preferenceNote
-            }`
-          : undefined) ??
-        (menu === "/routing/bgp/vpn"
-          ? "Reset clears omitted route targets, filters, export.redistribute and legacy import.router-id. Review route exchange before confirming."
-          : undefined) ??
+        (bgpWarnings[menu] ? bgpWarnings[menu] + preferenceNote : undefined) ??
         (menu === "/interface/vxlan"
           ? "Reset can change the underlay to IPv4 and leave IPv6 VTEPs unused. Repeat the required local-address, vteps-ip-version, port, VRF and disabled state."
           : undefined) ??
@@ -7211,6 +7266,15 @@ export const routerConfigTools: ToolModule = [
           : "Error: This settings menu takes no row ID.";
       const path = cli(menu);
       const cmd = new Cmd(`${path} reset`).opt("numbers", id);
+      if (Object.hasOwn(bgpWarnings, menu)) {
+        const version = await routerOSVersion(ctx.device);
+        if (
+          version?.major === 6 ||
+          ((menu === "/routing/bgp/instance" || menu === "/routing/bgp/evpn") &&
+            legacyBgpVpn(version))
+        )
+          return "Error: Reset unavailable on this RouterOS version.";
+      }
       if (
         listReset?.required.some((key) => properties[key] === undefined || properties[key] === "")
       )
@@ -8484,6 +8548,20 @@ export const routerConfigTools: ToolModule = [
             (await verifyRipRow(ctx, path, id, properties, dedicatedUnset[menu]?.split(" "))) ??
             "RIP reset verified. Check routing policy before enabling."
           );
+        if (after && id && Object.hasOwn(bgpWarnings, menu)) {
+          const version = await routerOSVersion(ctx.device);
+          const clearable = dedicatedUnset[menu]?.split(" ") ?? fieldsOf(rowSetFields[menu]!).unset;
+          const cleared = clearable.filter(
+            (k) =>
+              !(k === "import.router-id" && !legacyBgpVpn(version)) &&
+              !(k === "interface-list" && isRouterOS7172(version)) &&
+              !(k === "always-compare-med" && version?.major === 7 && version.minor < 25),
+          );
+          return (
+            (await verifyBgpRow(ctx, path, id, properties, cleared)) ??
+            `Routing reset verified. Check active routes and sessions separately.${preferenceNote}`
+          );
+        }
         if (after && id && Object.hasOwn(policyWarnings, menu))
           return (
             (await verifyPolicy(ctx, path, id, properties)) ??
@@ -9605,6 +9683,17 @@ export const routerConfigTools: ToolModule = [
           (await verifyRipRow(ctx, path, id, changes)) ??
           "Edit accepted. RIP static neighbor verified."
         );
+      if (Object.hasOwn(bgpWarnings, menu)) {
+        const note =
+          menu === "/routing/bgp/vpls" &&
+          (changes["local-pref"] !== undefined || unset?.includes("local-pref"))
+            ? vplsPreferenceNote
+            : "";
+        return (
+          (await verifyBgpRow(ctx, path, id, changes, unset)) ??
+          `Edit accepted. Routing row verified.${note}`
+        );
+      }
       if (verifiedIpRows.has(menu))
         return (
           (await verifyRowSettings(ctx, path, id, changes, unset)) ??
@@ -9666,11 +9755,7 @@ export const routerConfigTools: ToolModule = [
         !(await ntpCommentMatches(id, changes.comment, ctx))
       )
         return "Error: NTP key comment unconfirmed. Other fields may have changed. Check the row before retrying.";
-      return `Edit accepted. Row still present. Read the row to check effective values.${
-        menu === "/routing/bgp/vpls" && changes["local-pref"] !== undefined
-          ? vplsPreferenceNote
-          : ""
-      }`;
+      return "Edit accepted. Row still present. Read the row to check effective values.";
     },
   }),
   defineTool({
@@ -10126,24 +10211,26 @@ export const routerConfigTools: ToolModule = [
           copy_from: typeof source === "string" ? source : undefined,
           place_before: typeof before === "string" ? before : undefined,
         },
-        isMplsRule(menu)
-          ? (id) => verifyMpls(ctx, menu, id, changes)
-          : isTeMenu(menu)
-            ? (id) => verifyTe(ctx, menu, id, changes)
-            : menu === "/interface/mesh" || menu === "/interface/mesh/port"
-              ? (id) => verifyMesh(ctx, menu, id, changes)
-              : menu === "/ip/dns/forwarders"
-                ? (id) => verifyDns(ctx, menu, changes, id)
-                : menu === ipsecMode || menu === ipsecGroup
-                  ? (id) => verifyIpsecRow(ctx, path, id, changes)
-                  : menu === openflow ||
-                      menu === openflowPort ||
-                      verifiedIpRows.has(menu) ||
-                      Object.hasOwn(dudeResetFields, menu)
-                    ? (id) => verifyRowSettings(ctx, path, id, changes)
-                    : menu === "/routing/ospf/static-neighbor"
-                      ? (id) => verifyOspfRow(ctx, path, id, changes)
-                      : (verifyScripts ?? verifyOverrides ?? verifyTarget),
+        Object.hasOwn(bgpWarnings, menu)
+          ? (id) => verifyBgpRow(ctx, path, id, changes)
+          : isMplsRule(menu)
+            ? (id) => verifyMpls(ctx, menu, id, changes)
+            : isTeMenu(menu)
+              ? (id) => verifyTe(ctx, menu, id, changes)
+              : menu === "/interface/mesh" || menu === "/interface/mesh/port"
+                ? (id) => verifyMesh(ctx, menu, id, changes)
+                : menu === "/ip/dns/forwarders"
+                  ? (id) => verifyDns(ctx, menu, changes, id)
+                  : menu === ipsecMode || menu === ipsecGroup
+                    ? (id) => verifyIpsecRow(ctx, path, id, changes)
+                    : menu === openflow ||
+                        menu === openflowPort ||
+                        verifiedIpRows.has(menu) ||
+                        Object.hasOwn(dudeResetFields, menu)
+                      ? (id) => verifyRowSettings(ctx, path, id, changes)
+                      : menu === "/routing/ospf/static-neighbor"
+                        ? (id) => verifyOspfRow(ctx, path, id, changes)
+                        : (verifyScripts ?? verifyOverrides ?? verifyTarget),
       );
       if (menu === "/dude/service") return (await result) + dudeServiceNote(menu);
       if (menu === "/routing/bgp/vpls" && changes["local-pref"] !== undefined) {
@@ -11515,6 +11602,7 @@ export const routerConfigTools: ToolModule = [
                     poolReset?.warning ??
                     multicastReset?.warning ??
                     (a.menu === "/routing/settings" ? routingResetWarning : undefined) ??
+                    bgpWarnings[a.menu] ??
                     policyWarnings[a.menu] ??
                     ospfResetWarnings[a.menu] ??
                     (a.menu === "/routing/rip/instance" ? ripResetWarning : undefined) ??
