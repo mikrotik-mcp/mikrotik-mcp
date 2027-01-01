@@ -16,6 +16,7 @@ import { resolveSingleRowId, rowId } from "./_row-operation";
 import { isRouterOS6, legacyPrint, specialLoginPrint } from "../core/routeros-v6";
 import {
   routerUint32,
+  serialBaud,
   serialLatency,
   ntpKeyReference,
   watchdogAddress,
@@ -531,41 +532,7 @@ export const systemConfigTools: ToolModule = [
         .optional(),
       rts: z.enum(["off", "on"]).optional(),
       dtr: z.enum(["off", "on"]).optional(),
-      baud_rate: z
-        .enum([
-          "auto",
-          "50",
-          "75",
-          "110",
-          "134",
-          "150",
-          "200",
-          "300",
-          "600",
-          "1200",
-          "1800",
-          "2400",
-          "4800",
-          "9600",
-          "19200",
-          "38400",
-          "57600",
-          "115200",
-          "230400",
-          "460800",
-          "500000",
-          "576000",
-          "921600",
-          "1000000",
-          "1152000",
-          "1500000",
-          "2000000",
-          "2500000",
-          "3000000",
-          "3500000",
-          "4000000",
-        ])
-        .optional(),
+      baud_rate: serialBaud.optional(),
       data_bits: z.number().int().min(7).max(8).optional(),
       parity: z.enum(["none", "odd", "even"]).optional(),
       stop_bits: z.number().int().min(1).max(2).optional(),
@@ -599,9 +566,22 @@ export const systemConfigTools: ToolModule = [
 
       const verify = new Cmd("/port print detail where").set(".id", id);
       if (a.new_name) verify.raw("and").set("name", a.new_name);
+      if (unset?.length) verify.raw("and !latency-timer");
+      for (const key of [
+        "baud_rate",
+        "data_bits",
+        "parity",
+        "stop_bits",
+        "latency_timer",
+        "flow_control",
+      ] as const) {
+        if (a[key] !== undefined) verify.raw("and").set(key.replaceAll("_", "-"), a[key]);
+      }
       const details = await executeMikrotikCommand(verify.build(), ctx).catch(() => "");
       if (readBackUnavailable(details))
         return `Error: Update unconfirmed for serial port ${id}. Check list_ports before retrying.`;
+      if (a.rts !== undefined || a.dtr !== undefined)
+        return "Serial port command accepted. RTS and DTR settings are not readable. Verify the signal lines on the device.";
       return `Serial port updated successfully:\n\n${details}`;
     },
   }),

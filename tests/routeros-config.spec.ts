@@ -483,6 +483,8 @@ test("every supported table edit binds exactly one present row and one selected 
       continue;
     }
     if (menu === vtepMenu) command.mockResolvedValueOnce("ipv4");
+    const irq = menu === "/system/resource/irq";
+    if (irq) command.mockResolvedValueOnce("2");
     const port = menu === "/interface/bridge/port";
     const template = menu === "/routing/isis/interface-template";
     const snapshot = template ? '[{".id":"*A","levels":["l1"]}]' : "1";
@@ -490,14 +492,17 @@ test("every supported table edit binds exactly one present row and one selected 
       .mockResolvedValueOnce(snapshot)
       .mockResolvedValueOnce("")
       .mockResolvedValueOnce(
-        port ||
-          menu.startsWith("/mpls/traffic-eng/") ||
-          mplsRules.includes(menu) ||
-          menu.startsWith("/interface/mesh") ||
-          menu === "/system/ntp/client/servers" ||
-          menu === "/ip/dns/forwarders"
-          ? "found\nv=false"
-          : snapshot,
+        irq
+          ? "found\nv=1"
+          : menu === "/system/console" ||
+              port ||
+              menu.startsWith("/mpls/traffic-eng/") ||
+              mplsRules.includes(menu) ||
+              menu.startsWith("/interface/mesh") ||
+              menu === "/system/ntp/client/servers" ||
+              menu === "/ip/dns/forwarders"
+            ? "found\nv=false"
+            : snapshot,
       );
     expect(
       await run("edit_routeros_item", { menu, confirm_target: `${menu} *A`, id: "*A", properties }),
@@ -509,22 +514,25 @@ test("every supported table edit binds exactly one present row and one selected 
       : `${path} print count-only where .id=*A${staged ? " and disabled=yes" : ""}`;
     expect(command.mock.calls.map(([text]) => text)).toEqual([
       ...(menu === vtepMenu ? [vtepParent] : []),
-      menu === "/interface/list"
-        ? `${check} and !builtin and !dynamic`
-        : port ||
-            menu === "/interface/mesh/port" ||
-            menu === "/interface/list/member" ||
-            mappingRows.includes(menu) ||
-            menu === "/ip/kid-control/device" ||
-            menu === "/ip/hotspot/walled-garden" ||
-            menu === "/ip/media" ||
-            menu === "/ip/smb/shares" ||
-            menu === "/routing/igmp-proxy/mfc" ||
-            menu === "/ip/reverse-proxy"
-          ? `${check} and !dynamic`
-          : menu === "/cmr/device"
-            ? `${check} and (!ids or ${expected} )`
-            : check,
+      ...(irq ? [":put [/system resource get cpu-count]"] : []),
+      irq
+        ? `${check} and !read-only`
+        : menu === "/interface/list"
+          ? `${check} and !builtin and !dynamic`
+          : port ||
+              menu === "/interface/mesh/port" ||
+              menu === "/interface/list/member" ||
+              mappingRows.includes(menu) ||
+              menu === "/ip/kid-control/device" ||
+              menu === "/ip/hotspot/walled-garden" ||
+              menu === "/ip/media" ||
+              menu === "/ip/smb/shares" ||
+              menu === "/routing/igmp-proxy/mfc" ||
+              menu === "/ip/reverse-proxy"
+            ? `${check} and !dynamic`
+            : menu === "/cmr/device"
+              ? `${check} and (!ids or ${expected} )`
+              : check,
       menu === "/zerotier/peer/hint"
         ? `:local hints [${path} get number=*A value-name=addresses]; :if ([:len $hints]>0) do={ ${path} set numbers=*A ${expected} addresses=$hints } else={ ${path} set numbers=*A ${expected} }; :if ($hints!=[${path} get number=*A value-name=addresses]) do={ :put "failure: ZeroTier addresses changed" }`
         : `${path} set numbers=*A ${expected}`,
@@ -536,7 +544,9 @@ test("every supported table edit binds exactly one present row and one selected 
           ? `${check} and !disabled`
           : menu.startsWith("/interface/mesh") || menu === "/system/ntp/client/servers"
             ? expect.stringContaining(`${path} find where .id=*A and !dynamic`)
-            : menu === "/ip/dns/forwarders" ||
+            : irq ||
+                menu === "/system/console" ||
+                menu === "/ip/dns/forwarders" ||
                 menu.startsWith("/mpls/traffic-eng/") ||
                 mplsRules.includes(menu)
               ? expect.stringContaining(`${path} find where .id=*A`)
@@ -1282,7 +1292,12 @@ test("all creation menus discover their own fields and check the returned stable
       menu.startsWith("/interface/macsec")
     )
       command.mockResolvedValueOnce("1");
-    if (menu === "/ip/dns/forwarders" || menu === "/interface/mesh" || mplsRules.includes(menu))
+    if (
+      menu === "/system/console" ||
+      menu === "/ip/dns/forwarders" ||
+      menu === "/interface/mesh" ||
+      mplsRules.includes(menu)
+    )
       command.mockResolvedValueOnce("found\nv=false");
     if (menu === "/system/ntp/client/servers") command.mockResolvedValueOnce("found\nv=192.0.2.1");
     if (menu === "/interface/mesh/port") command.mockResolvedValueOnce("found\nv=true");
@@ -1370,7 +1385,8 @@ test("all creation menus discover their own fields and check the returned stable
       ...(menu.startsWith("/interface/mesh") || menu === "/system/ntp/client/servers"
         ? [expect.stringContaining(`${path} find where .id=*F and !dynamic`)]
         : []),
-      ...(menu === "/ip/dns/forwarders" ||
+      ...(menu === "/system/console" ||
+      menu === "/ip/dns/forwarders" ||
       menu.startsWith("/mpls/traffic-eng/") ||
       mplsRules.includes(menu)
         ? [expect.stringContaining(`${path} find where .id=*F`)]
@@ -8629,6 +8645,107 @@ test("reset binds reviewed state, command and device before one write and readba
   expect(
     command.mock.calls.filter(([s]) => s.startsWith("/ip pool reset")).map(([s]) => s),
   ).toEqual([plan.command]);
+});
+test("serial port and console resets cannot silently discard their names or attachments", async () => {
+  const preview = (menu: string, properties: Record<string, unknown>) =>
+    run(resetTool, { menu, id: "*A", properties });
+  expect(await preview("/port", {})).toContain("name");
+  expect(await preview("/port", { name: "" })).toContain("name");
+  expect(await preview("/port", { name: "serial1", "baud-rate": "fast" })).toContain("115200");
+  expect(await preview("/system/console", { port: "serial1", channel: 0 })).toContain("disabled");
+  expect(await preview("/system/logging", { disabled: true })).toContain("topics");
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("1");
+  expect(
+    await preview("/system/console", { port: "serial1", channel: 1, disabled: true }),
+  ).toContain("unavailable");
+  expect(command).toHaveBeenCalledOnce();
+});
+test("console partial edits validate the effective channel and exclude the same legacy ID", async () => {
+  const menu = "/system/console",
+    id = "*a",
+    input = { menu, id, confirm_target: "/system/console *a", properties: { port: "serial1" } };
+  command.mockResolvedValueOnce("found\nv=serial2\nv=1").mockResolvedValueOnce("1");
+  expect(await run("edit_routeros_item", input)).toContain("unavailable");
+  command
+    .mockResolvedValueOnce("found\nv=serial2\nv=0")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("0")
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("found\nv=serial1");
+  expect(await run("edit_routeros_item", input)).toContain("verified");
+  expect(command.mock.calls[4]?.[0]).toContain('port=serial1 and channel=0 and .id!="*A"');
+});
+test("IRQ reset binds the interrupt and driver, ignores counters and verifies the auto sentinel", async () => {
+  const menu = "/system/resource/irq",
+    input = { menu, id: "*1", properties: {} };
+  const read = (driver: string) =>
+    command
+      .mockResolvedValueOnce("self reset cmd\nchild numbers arg\nchild cpu arg")
+      .mockResolvedValueOnce(`found\nv=1\nv=${driver}\nv=1`);
+  read("i8042");
+  const plan = JSON.parse((await run(resetTool, input)) as string);
+  expect(plan.command).toContain("and !read-only");
+  expect(command.mock.calls[1]?.[0]).not.toContain("active-cpu");
+  const confirmed = { ...input, confirm_target: plan.confirm_target };
+  read("other");
+  expect(await run(resetTool, confirmed)).toContain("Preview again");
+  for (const [cpu, result] of [
+    ["1", "unconfirmed"],
+    ["4294967295", "verified"],
+  ]) {
+    read("i8042").mockResolvedValueOnce("").mockResolvedValueOnce(`found\nv=1\nv=i8042\nv=${cpu}`);
+    expect(await run(resetTool, confirmed)).toContain(result);
+  }
+});
+test("IRQ edits refuse missing and out-of-range CPU indexes and reject read-only rows", async () => {
+  const edit = (cpu: number) =>
+    run("edit_routeros_item", {
+      menu: "/system/resource/irq",
+      id: "*1",
+      confirm_target: "/system/resource/irq *1",
+      properties: { cpu },
+    });
+  command
+    .mockResolvedValueOnce("2")
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce("2")
+    .mockResolvedValueOnce("0");
+  expect(await edit(2)).toContain("zero-based");
+  expect(await edit(0)).toContain("zero-based");
+  expect(await edit(1)).toContain("accessible");
+  expect(command.mock.calls.at(-1)?.[0]).toContain("and !read-only");
+  expect(command.mock.calls.every(([c]) => !c.includes(" set "))).toBe(true);
+});
+test("logging reset checks both topic filters and comment on the same custom rule", async () => {
+  const input = {
+    menu: "/system/logging",
+    id: "*2",
+    properties: { topics: "script,info,!debug", disabled: true, regex: "ok", comment: "lab" },
+  };
+  const read = () =>
+    command
+      .mockResolvedValueOnce(
+        "self reset cmd\nchild numbers arg\nchild regex arg\nchild topics arg\nchild disabled arg\nchild comment arg",
+      )
+      .mockResolvedValueOnce("found\nv=info\nv=memory\nv=\nv=\nv=\nv=true");
+  read();
+  const plan = JSON.parse((await run(resetTool, input)) as string);
+  expect(plan.command).toContain("and !default");
+  for (const [comment, result] of [
+    ["", "unconfirmed"],
+    ["lab", "verified"],
+  ]) {
+    read()
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(
+        `found\nv=script;info;!debug\nv=memory\nv=\nv=ok\nv=${comment}\nv=true`,
+      );
+    expect(await run(resetTool, { ...input, confirm_target: plan.confirm_target })).toContain(
+      result,
+    );
+  }
 });
 test("note approval binds the complete banner and reset checks both visibility defaults", async () => {
   const menu = "/system/note",

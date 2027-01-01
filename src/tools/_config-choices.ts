@@ -1,6 +1,7 @@
 import {
   checkGateway,
   packageUpdateChannel,
+  serialBaud,
   logProtocol,
   logTarget,
   logFormat,
@@ -683,6 +684,7 @@ export const configChoices: Readonly<Record<string, Readonly<Record<string, read
       security: ["private"],
     },
     "/port": {
+      "baud-rate": serialBaud.options,
       "data-bits": ["7", "8"],
       "stop-bits": ["1", "2"],
       parity: ["even", "none", "odd"],

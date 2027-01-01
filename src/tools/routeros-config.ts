@@ -241,6 +241,17 @@ import {
   systemSettingsMatch,
   systemTextState,
 } from "./_system-settings";
+import {
+  serialConsole,
+  irqMenu,
+  logRule,
+  deviceResets,
+  deviceRow,
+  deviceRowState,
+  resetDeviceRow,
+  verifyDeviceRow,
+  cpuError,
+} from "./_device-rows";
 import { ntpSource, timeMenu, timeInputError, timeState, verifyTime } from "./_time-settings";
 import { dnsTimers, dnsTtl, resolverError, staticDnsReset, verifyDns } from "./dns";
 import { forwarderError } from "./_dns-forwarders";
@@ -510,6 +521,7 @@ import {
   mappingDirection,
   pppQueueError,
   tlsVersionError,
+  loggingVersionError,
   isRouterOS7172,
   ripAfi,
   ripRedistributionError,
@@ -671,6 +683,7 @@ const attachmentResets = {
 const linkResets: Readonly<Record<string, { required: readonly string[]; warning: string }>> = {
   ...attachmentResets,
   ...addressResets,
+  ...deviceResets,
   "/system/identity": {
     required: [],
     warning:
@@ -5115,6 +5128,24 @@ async function applyFields(
         ? "Error: Include weekdays in time, e.g. 8h-18h,mon,tue."
         : "Error: RouterOS 7.21+ WiFi takes weekdays in days, separately from time.";
   }
+  if (
+    menu === "/port" &&
+    reset &&
+    changes.name !== undefined &&
+    (typeof changes.name !== "string" || !changes.name.trim())
+  )
+    return "Error: Supply a nonempty serial port name.";
+  if (menu === logRule && reset) {
+    if (changes.topics !== undefined && typeof changes.topics !== "string")
+      return "Error: Supply comma-separated logging topics.";
+    if (changes.regex !== undefined && typeof changes.regex !== "string")
+      return "Error: Supply a logging regex string.";
+    const issue = await loggingVersionError(ctx, {
+      topics: changes.topics,
+      regex_negated: changes.regex?.startsWith("!"),
+    });
+    if (issue) return issue;
+  }
   if (timeMenu(menu)) {
     const error = await timeInputError(ctx, menu, changes);
     if (error) return error;
@@ -5706,6 +5737,7 @@ async function applyFields(
     )
       return "Error: This RouterOS version ignores IPsec policy group comments. Omit comment.";
   }
+  if (menu === irqMenu) return cpuError(ctx, changes.cpu);
   if (menu === "/system/package/update" && changes.vrf !== undefined) {
     const version = await routerOSVersion(ctx.device);
     if (version && (version.major < 7 || (version.major === 7 && version.minor < 26)))
@@ -6197,7 +6229,7 @@ async function exists(
   path: string,
   id: string,
   ctx: ToolContext,
-  guard?: "and static=yes" | "and !dynamic" | "and !default",
+  guard?: "and static=yes" | "and !dynamic" | "and !default" | "and !read-only",
   expectedName?: string,
 ) {
   const count = new Cmd(`${path} print count-only where`).set(".id", id).raw(guard);
@@ -6797,7 +6829,7 @@ async function serialLogError(ctx: ToolContext, file: unknown, approved?: boolea
   }
   const target = new Cmd("/file print count-only where").set("name", file);
   const other = new Cmd("/port remote-access print count-only where").set("log-file", file);
-  if (id) other.raw(`and .id!=${quoted(id)}`);
+  if (id) other.raw(`and .id!=${quoted(id.toUpperCase())}`);
   if (
     (await executeMikrotikCommand(target.build(), ctx)).trim() !== "0" ||
     (await executeMikrotikCommand(other.build(), ctx)).trim() !== "0"
@@ -6812,9 +6844,45 @@ function serialPeer(client: ReturnType<typeof ipaddr.parse>, remotePort?: number
 async function serialChannelError(ctx: ToolContext, port: string, index: number) {
   const find = new Cmd("/port find where").set("name", port);
   const channel = new Cmd(":put").raw(`[/port get [${find.build()}] channels]`);
-  const count = Number((await executeMikrotikCommand(channel.build(), ctx)).trim());
-  if (!Number.isSafeInteger(count) || index >= count)
+  const count = Number((await executeMikrotikCommand(channel.build(), ctx).catch(() => "")).trim());
+  if (!Number.isSafeInteger(count) || !Number.isSafeInteger(index) || index < 0 || index >= count)
     return "Error: Serial channel unavailable on this port.";
+}
+/** RouterOS accepts unusable channel numbers, even on a single-channel port. */
+async function consolePairError(
+  ctx: ToolContext,
+  p: NonNullable<z.infer<typeof properties>>,
+  id?: string,
+) {
+  if (p.port === undefined && p.channel === undefined) return;
+  const copy = p["copy-from"];
+  const source = id ?? (typeof copy === "string" ? copy : undefined);
+  let port = p.port,
+    channel = p.channel;
+  if (source && (port === undefined || channel === undefined)) {
+    const current = await readRowValues(
+      ctx,
+      "/system console",
+      new Cmd("/system console find where").set(".id", source),
+      ["port", "channel"],
+    );
+    if (!current) return "Error: Unable to verify the current console channel.";
+    port ??= current[0];
+    channel ??= current[1];
+  }
+  const index = Number(scaledValue(String(channel ?? 0)));
+  if (typeof port !== "string" || !port.trim())
+    return "Error: Supply an exact serial port for the channel.";
+  const error = await serialChannelError(ctx, port, index);
+  if (error || copy) return error;
+  const check = new Cmd("/system console print count-only where")
+    .set("port", port)
+    .raw("and")
+    .set("channel", index);
+  // 6.49.18 and 7.17.2 return lowercase IDs but compare quoted exclusions as uppercase.
+  if (id) check.raw(`and .id!=${quoted(id.toUpperCase())}`);
+  if ((await executeMikrotikCommand(check.build(), ctx).catch(() => "")).trim() !== "0")
+    return "Error: Console port and channel occupied or unavailable.";
 }
 function prepareSerialChanges(changes: NonNullable<z.infer<typeof properties>>) {
   if (changes.disabled === false)
@@ -6889,7 +6957,7 @@ async function writeDisabledService(
   if (changes[key] !== undefined) {
     const duplicate = new Cmd(`${path} print count-only where`)
       .set(key, changes[key])
-      .raw(`and .id!=${quoted(id)}`);
+      .raw(`and .id!=${quoted(id.toUpperCase())}`);
     if ((await executeMikrotikCommand(duplicate.build(), ctx)).trim() !== "0")
       return serial
         ? "Error: Duplicate or inaccessible serial IP port."
@@ -7998,6 +8066,10 @@ export const routerConfigTools: ToolModule = [
       }
       if (linkReset?.required.some((key) => properties[key] === undefined))
         return `Error: ${linkReset.warning}`;
+      if (menu === serialConsole) {
+        const issue = await consolePairError(ctx, properties, id);
+        if (issue) return issue;
+      }
       // Reset drops omitted attachments and enables a disabled port by default.
       if (
         menu === "/interface/bridge/port" &&
@@ -8144,6 +8216,7 @@ export const routerConfigTools: ToolModule = [
       const snapshot = async () => {
         if (menu === "/system/identity" || menu === "/system/note")
           return systemTextState(ctx, menu);
+        if (id && deviceRow(menu)) return JSON.stringify(await deviceRowState(ctx, menu, id));
         if (timeMenu(menu)) return JSON.stringify(await timeState(ctx, menu, id));
         if (menu === databaseMenu) return inactiveManagerPath(ctx);
         if (guarded) return guarded.snapshot();
@@ -8234,6 +8307,8 @@ export const routerConfigTools: ToolModule = [
         menu === routerBootMenu ? await routerBootResetState(ctx, properties, args) : undefined;
       if (typeof boot === "string") return boot;
       const before = boot?.state ?? (await snapshot());
+      if (!before && deviceRow(menu))
+        return `Error: Cannot verify reset eligibility. ${deviceResets[menu].warning}`;
       if (!before && menu === databaseMenu)
         return `Error: Cannot verify the inactive database. ${databaseWarning}`;
       if (!before && cmrRow) return `Error: Check the CMR row ID and current selection. ${warning}`;
@@ -8315,6 +8390,7 @@ export const routerConfigTools: ToolModule = [
       const circuit = id && isis ? isisReset(menu, id, cmd, before, properties) : undefined;
       if (typeof circuit === "string") return circuit;
       const command =
+        (id && deviceRow(menu) ? resetDeviceRow(menu, id, cmd) : undefined) ??
         (id && dhcpAllocationRules[menu] ? allocationCommand(menu, id, cmd) : undefined) ??
         (menu === databaseMenu ? guardManagerDatabase(before, cmd.build()) : undefined) ??
         circuit?.command ??
@@ -8512,6 +8588,14 @@ export const routerConfigTools: ToolModule = [
         if (reply.trim() === "skipped" && dhcpAllocationRules[menu])
           return "Error: Static DHCP row changed. Reset skipped.";
         const after = reply.trim() ? undefined : await snapshot();
+        if (id && deviceRow(menu)) {
+          if (!after)
+            return "Error: Reset skipped or unconfirmed. Verify availability and the same row ID.";
+          return (
+            (await verifyDeviceRow(ctx, menu, id, properties, { before, after })) ??
+            "Reset accepted. Requested row settings verified. Review omitted defaults before use."
+          );
+        }
         if (systemSettingsMenu(menu) && !updates) {
           if (!after || !(await systemSettingsMatch(ctx, menu, properties, true)))
             return "Error: System reset unconfirmed. Verify settings before retrying.";
@@ -9504,6 +9588,10 @@ export const routerConfigTools: ToolModule = [
           ? undefined
           : await applyFields(ctx, menu, cmd, spec, changes, unset, id);
       if (problem) return problem;
+      if (menu === serialConsole) {
+        const issue = await consolePairError(ctx, changes, id);
+        if (issue) return issue;
+      }
       const verifyOverrides = await prepareWifiOverrides(ctx, path, "set", changes, unset);
       if (typeof verifyOverrides === "string") return verifyOverrides;
       const destinationInterface =
@@ -9765,7 +9853,9 @@ export const routerConfigTools: ToolModule = [
             menu === reverseProxy ||
             menu === smbShare
             ? "and !dynamic"
-            : undefined,
+            : menu === irqMenu
+              ? "and !read-only"
+              : undefined,
         ))
       )
         return "Error: Expected a single accessible row.";
@@ -9826,6 +9916,10 @@ export const routerConfigTools: ToolModule = [
       }
       if (missingCircuit(raw)) return circuitError;
       if (looksLikeError(raw)) return "Error: RouterOS rejected the edit.";
+      if (menu === irqMenu || menu === serialConsole)
+        return (
+          (await verifyDeviceRow(ctx, menu, id, changes)) ?? "Edit accepted. Row settings verified."
+        );
       const overrideError = await verifyOverrides?.(id);
       if (overrideError) return overrideError;
       if (menu === "/routing/bgp/template" && (bgpFile || unset?.includes("save-to")))
@@ -10370,6 +10464,10 @@ export const routerConfigTools: ToolModule = [
             ? "Error: OpenFlow interface or switch port-id occupied, or source missing."
             : "Error: Console port and channel occupied or source missing.";
       }
+      if (menu === serialConsole) {
+        const issue = await consolePairError(ctx, changes);
+        if (issue) return issue;
+      }
       const linkError = await applyLinkCredentials(ctx, cmd, changes, args);
       if (linkError) return linkError;
       if (source && menu === "/ip/hotspot/profile" && !mac_auth_password) {
@@ -10429,28 +10527,30 @@ export const routerConfigTools: ToolModule = [
           copy_from: typeof source === "string" ? source : undefined,
           place_before: typeof before === "string" ? before : undefined,
         },
-        menu === ntpSource
-          ? (id) => verifyTime(ctx, menu, changes, id)
-          : Object.hasOwn(bgpWarnings, menu)
-            ? (id) => verifyBgpRow(ctx, path, id, changes)
-            : isMplsRule(menu)
-              ? (id) => verifyMpls(ctx, menu, id, changes)
-              : isTeMenu(menu)
-                ? (id) => verifyTe(ctx, menu, id, changes)
-                : menu === "/interface/mesh" || menu === "/interface/mesh/port"
-                  ? (id) => verifyMesh(ctx, menu, id, changes)
-                  : menu === "/ip/dns/forwarders"
-                    ? (id) => verifyDns(ctx, menu, changes, id)
-                    : menu === ipsecMode || menu === ipsecGroup
-                      ? (id) => verifyIpsecRow(ctx, path, id, changes)
-                      : menu === openflow ||
-                          menu === openflowPort ||
-                          verifiedIpRows.has(menu) ||
-                          Object.hasOwn(dudeResetFields, menu)
-                        ? (id) => verifyRowSettings(ctx, path, id, changes)
-                        : menu === "/routing/ospf/static-neighbor"
-                          ? (id) => verifyOspfRow(ctx, path, id, changes)
-                          : (verifyScripts ?? verifyOverrides ?? verifyTarget),
+        menu === serialConsole
+          ? (id) => verifyDeviceRow(ctx, menu, id, changes)
+          : menu === ntpSource
+            ? (id) => verifyTime(ctx, menu, changes, id)
+            : Object.hasOwn(bgpWarnings, menu)
+              ? (id) => verifyBgpRow(ctx, path, id, changes)
+              : isMplsRule(menu)
+                ? (id) => verifyMpls(ctx, menu, id, changes)
+                : isTeMenu(menu)
+                  ? (id) => verifyTe(ctx, menu, id, changes)
+                  : menu === "/interface/mesh" || menu === "/interface/mesh/port"
+                    ? (id) => verifyMesh(ctx, menu, id, changes)
+                    : menu === "/ip/dns/forwarders"
+                      ? (id) => verifyDns(ctx, menu, changes, id)
+                      : menu === ipsecMode || menu === ipsecGroup
+                        ? (id) => verifyIpsecRow(ctx, path, id, changes)
+                        : menu === openflow ||
+                            menu === openflowPort ||
+                            verifiedIpRows.has(menu) ||
+                            Object.hasOwn(dudeResetFields, menu)
+                          ? (id) => verifyRowSettings(ctx, path, id, changes)
+                          : menu === "/routing/ospf/static-neighbor"
+                            ? (id) => verifyOspfRow(ctx, path, id, changes)
+                            : (verifyScripts ?? verifyOverrides ?? verifyTarget),
       );
       if (menu === "/dude/service") return (await result) + dudeServiceNote(menu);
       if (menu === "/routing/bgp/vpls" && changes["local-pref"] !== undefined) {

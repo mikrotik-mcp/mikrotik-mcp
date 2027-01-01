@@ -40,6 +40,10 @@ export async function vrfNameError(ctx: ToolContext, name: unknown) {
 export async function readRowValues(
   ctx: ToolContext,
   path:
+    | "/port"
+    | "/system console"
+    | "/system resource irq"
+    | "/system logging"
     | "/system ntp client servers"
     | "/ip address"
     | "/ipv6 address"

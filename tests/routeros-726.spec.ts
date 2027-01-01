@@ -1301,6 +1301,11 @@ test.each([
       });
     expect(await edit(invalid)).toContain(`Error: ${key}`);
     expect(command).not.toHaveBeenCalled();
+    if (menu === "/system/resource/irq")
+      command
+        .mockResolvedValueOnce("1")
+        .mockResolvedValueOnce("")
+        .mockResolvedValueOnce("found\nv=4294967295");
     if (menu.startsWith("/interface/mesh") || menu.startsWith("/mpls/traffic-eng/")) {
       const saved: Record<string, string> = {
         "hwmp-rann-propagation-delay": "13",
@@ -4112,21 +4117,23 @@ test("generic add validates selectors and verifies the inserted position in each
         "/ip/firewall/layer7-protocol",
       ].includes(menu);
       const checks =
-        menu === "/interface/mesh/port"
-          ? ["*3"]
-          : menu === "/interface/vxlan/vteps"
-            ? ["ipv4"]
-            : menu === "/system/keymat-provider" || menu === "/routing/bgp/evpn"
-              ? ["1"]
-              : menu === "/iot/lora/servers" || menu === "/interface/macsec"
-                ? ["1", "0"]
-                : menu === "/interface/l2tp-ether"
-                  ? ["0", "0"]
-                  : uniqueCheck
-                    ? ["0"]
-                    : menu === "/ip/hotspot/profile"
-                      ? ["true"]
-                      : [];
+        menu === "/system/console"
+          ? ["0", "found\nv=serial1\nv=0", "3"]
+          : menu === "/interface/mesh/port"
+            ? ["*3"]
+            : menu === "/interface/vxlan/vteps"
+              ? ["ipv4"]
+              : menu === "/system/keymat-provider" || menu === "/routing/bgp/evpn"
+                ? ["1"]
+                : menu === "/iot/lora/servers" || menu === "/interface/macsec"
+                  ? ["1", "0"]
+                  : menu === "/interface/l2tp-ether"
+                    ? ["0", "0"]
+                    : uniqueCheck
+                      ? ["0"]
+                      : menu === "/ip/hotspot/profile"
+                        ? ["true"]
+                        : [];
       for (const check of checks) command.mockResolvedValueOnce(check);
       command.mockResolvedValueOnce("0");
       expect(await create("*A")).toContain("missing");
@@ -4148,57 +4155,59 @@ test("generic add validates selectors and verifies the inserted position in each
             menu === "/mpls/mangle" ||
             (menu.endsWith("-filter") && menu.startsWith("/mpls/"))
             ? "found\nv=true"
-            : menu === "/system/ntp/client/servers"
-              ? "found\nv=192.0.2.156"
-              : menu === "/ip/dns/forwarders" ||
-                  menu === "/interface/mesh" ||
-                  menu.startsWith("/mpls/traffic-eng/")
-                ? "found\nv=new-entry"
-                : ["/cmr/alert", "/ip/hotspot/user/profile", "/iot/mqtt/subscriptions"].includes(
-                      menu,
-                    )
-                  ? "true"
-                  : menu === "/disk/btrfs/transfer"
-                    ? "done"
-                    : menu === "/interface/lte" ||
-                        menu === "/interface/vxlan/vteps" ||
-                        menu === "/interface/list" ||
-                        menu === "/interface/list/member" ||
-                        menu === "/ipv6/nd/proxy" ||
-                        [
-                          "/routing/bgp/instance",
-                          "/routing/bgp/vpn",
-                          "/routing/bgp/evpn",
-                          "/routing/bgp/vpls",
-                        ].includes(menu) ||
-                        menu === "/routing/gmp" ||
-                        menu === "/routing/igmp-proxy/mfc" ||
-                        menu === "/routing/ospf/static-neighbor" ||
-                        menu.startsWith("/routing/filter/community") ||
-                        menu.startsWith("/interface/macsec") ||
-                        menu === "/ip/socks/access" ||
-                        menu === "/ip/reverse-proxy" ||
-                        menu === "/ip/socksify" ||
-                        menu === "/system/keymat-provider" ||
-                        menu.startsWith("/openflow") ||
-                        /^\/dude\/(device|device-type|probe|notification|service)$/.test(menu) ||
-                        menu === "/ip/nat-pmp/interfaces" ||
-                        menu === "/ip/upnp/interfaces" ||
-                        menu.startsWith("/ip/kid-control") ||
-                        menu === "/ip/media" ||
-                        menu === "/ip/hotspot" ||
-                        menu === "/ip/hotspot/ip-binding" ||
-                        menu.startsWith("/ip/hotspot/walled-garden") ||
-                        menu.startsWith("/ip/proxy/") ||
-                        menu === "/ip/firewall/layer7-protocol" ||
-                        menu === "/ip/ipsec/mode-config" ||
-                        menu === "/ip/ipsec/policy/group" ||
-                        menu === "/zerotier" ||
-                        menu === "/iot/lora/servers" ||
-                        menu === "/iot/modbus/security-rules" ||
-                        menu === "/certificate/scep-server/ra"
-                      ? "1"
-                      : "*F\n*A",
+            : menu === "/system/console"
+              ? "found\nv=2\nv=true"
+              : menu === "/system/ntp/client/servers"
+                ? "found\nv=192.0.2.156"
+                : menu === "/ip/dns/forwarders" ||
+                    menu === "/interface/mesh" ||
+                    menu.startsWith("/mpls/traffic-eng/")
+                  ? "found\nv=new-entry"
+                  : ["/cmr/alert", "/ip/hotspot/user/profile", "/iot/mqtt/subscriptions"].includes(
+                        menu,
+                      )
+                    ? "true"
+                    : menu === "/disk/btrfs/transfer"
+                      ? "done"
+                      : menu === "/interface/lte" ||
+                          menu === "/interface/vxlan/vteps" ||
+                          menu === "/interface/list" ||
+                          menu === "/interface/list/member" ||
+                          menu === "/ipv6/nd/proxy" ||
+                          [
+                            "/routing/bgp/instance",
+                            "/routing/bgp/vpn",
+                            "/routing/bgp/evpn",
+                            "/routing/bgp/vpls",
+                          ].includes(menu) ||
+                          menu === "/routing/gmp" ||
+                          menu === "/routing/igmp-proxy/mfc" ||
+                          menu === "/routing/ospf/static-neighbor" ||
+                          menu.startsWith("/routing/filter/community") ||
+                          menu.startsWith("/interface/macsec") ||
+                          menu === "/ip/socks/access" ||
+                          menu === "/ip/reverse-proxy" ||
+                          menu === "/ip/socksify" ||
+                          menu === "/system/keymat-provider" ||
+                          menu.startsWith("/openflow") ||
+                          /^\/dude\/(device|device-type|probe|notification|service)$/.test(menu) ||
+                          menu === "/ip/nat-pmp/interfaces" ||
+                          menu === "/ip/upnp/interfaces" ||
+                          menu.startsWith("/ip/kid-control") ||
+                          menu === "/ip/media" ||
+                          menu === "/ip/hotspot" ||
+                          menu === "/ip/hotspot/ip-binding" ||
+                          menu.startsWith("/ip/hotspot/walled-garden") ||
+                          menu.startsWith("/ip/proxy/") ||
+                          menu === "/ip/firewall/layer7-protocol" ||
+                          menu === "/ip/ipsec/mode-config" ||
+                          menu === "/ip/ipsec/policy/group" ||
+                          menu === "/zerotier" ||
+                          menu === "/iot/lora/servers" ||
+                          menu === "/iot/modbus/security-rules" ||
+                          menu === "/certificate/scep-server/ra"
+                        ? "1"
+                        : "*F\n*A",
         );
       if (
         (menu === "/routing/bgp/evpn" ||
@@ -13905,7 +13914,7 @@ test("port renames resolve one ID, clear latency and read back the same row", as
   expect(command.mock.calls.map(([text]) => text)).toEqual([
     ":put [/port find where name=serial0]",
     "/port set numbers=*A name=lab !latency-timer baud-rate=115200 data-bits=7",
-    "/port print detail where .id=*A and name=lab",
+    "/port print detail where .id=*A and name=lab and !latency-timer and baud-rate=115200 and data-bits=7",
   ]);
   command.mockResolvedValueOnce("*A").mockResolvedValueOnce("").mockResolvedValueOnce("");
   expect(await run("set_port", { numbers: "*a", data_bits: 8 })).toContain("unconfirmed");

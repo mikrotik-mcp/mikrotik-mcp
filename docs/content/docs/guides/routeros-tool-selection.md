@@ -500,6 +500,14 @@ The first three commands accept `duration` from 20ms through 5s, `freeze_frame_i
 }
 ```
 
+### Reset a serial port, console, interrupt or logging rule
+
+- For [serial ports](https://manual.mikrotik.com/docs/cli-reference/port/), locate the stable ID with `list_ports`. Use `set_port` for line settings. Choose a documented baud rate supported by the hardware. On virtual CHR ports, RTS and DTR accepted commands but did not expose the requested settings. Check the physical signals independently. Only FTDI adapters support `latency_timer`.
+- For `/port` reset, use an unused, present port and include the desired `name`. Omitting the name cleared it on CHR 7.17.2. The two newer test builds restored the original name. Review the speed, parity and flow control before reconnecting equipment.
+- For a custom `/system/console` reset, specify `port`, `channel` and `disabled`. A one-channel port uses channel 0. Check the terminal type and keep a separate management connection. A console can store a channel the port does not have. The tools check the available channels and exclude the current console when checking for duplicates.
+- For [IRQ affinity](https://manual.mikrotik.com/docs/cli-reference/system/resource/irq/), choose a writable row. Use `auto` or a zero-based index below `cpu-count`. A reset without `cpu` restores automatic scheduling. The preview binds the IRQ, its users and configured CPU. Live counters and the currently serving CPU can change independently.
+- For a custom [logging rule](https://manual.mikrotik.com/docs/diagnostics-monitoring-and-troubleshooting/log/), supply `topics` and `disabled` on reset. An empty topic list matches every topic. Omitted `action` restores `memory` and omitted `prefix`, `regex` and `comment` clear their filters or text. Specify the full action name. CHR 7.17.2 lacks the comment override. Use a leading `!` for inverse regex matching on RouterOS 7.26 or later.
+
 ### Set a router name and login note
 
 Use `set_system_identity` for the [router name](https://manual.mikrotik.com/docs/cli-reference/system/identity/). The 64-byte limit includes spaces. For example, 32 copies of the Persian letter آ fit and 33 exceed the limit on CHR. A reset without a name restores the device default. Read the resulting name with `get_system_identity`.

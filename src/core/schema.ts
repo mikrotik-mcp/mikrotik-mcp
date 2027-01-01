@@ -263,6 +263,39 @@ export const dhcp6PoolLength = z
   .min(32)
   .max(128)
   .describe("Use 32..128, at least the delegated prefix length.");
+export const serialBaud = z.enum([
+  "auto",
+  "50",
+  "75",
+  "110",
+  "134",
+  "150",
+  "200",
+  "300",
+  "600",
+  "1200",
+  "1800",
+  "2400",
+  "4800",
+  "9600",
+  "19200",
+  "38400",
+  "57600",
+  "115200",
+  "230400",
+  "460800",
+  "500000",
+  "576000",
+  "921600",
+  "1000000",
+  "1152000",
+  "1500000",
+  "2000000",
+  "2500000",
+  "3000000",
+  "3500000",
+  "4000000",
+]);
 export const serialLatency = z.int().min(0).max(255);
 
 export function measurementTime(minMs: number, maxMs: number) {
