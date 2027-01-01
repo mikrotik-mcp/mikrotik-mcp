@@ -74,6 +74,9 @@ export const dhcpRowTables = new Set([
   "/ip/dhcp-server/network",
   "/ip/dhcp-server/lease",
   "/ip/dhcp-server/option",
+  "/ip/dhcp-server/option/sets",
+  "/ipv6/dhcp-server/option",
+  "/ipv6/dhcp-server/option/sets",
   "/ip/dhcp-server/matcher",
   "/ip/dhcp-server/alert",
 ]);
@@ -136,7 +139,14 @@ export function missingAddressFields(
         ...(v6 ? ["queue-type", "parent-queue", "age", "routes"] : []),
       ];
     case "/ip/dhcp-server/option":
-      return v6 ? ["force"] : [];
+      return v6 ? ["force", "comment"] : [];
+    case "/ip/dhcp-client/option":
+    case "/ipv6/dhcp-client/option":
+    case "/ipv6/dhcp-server/option":
+      return v6 ? ["comment"] : [];
+    case "/ip/dhcp-server/option/sets":
+    case "/ipv6/dhcp-server/option/sets":
+      return ["comment"];
     case "/ip/dhcp-server":
       return [
         "add-dns-entries",

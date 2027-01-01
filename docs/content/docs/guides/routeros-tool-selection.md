@@ -2954,6 +2954,14 @@ Omit the field to inherit when copying. To clear a list, pass `""` for a string 
 
 For `add_ipv6_dhcp_option`, supply a name and a code. With `copy_from`, omit the code to inherit it. Omit `value` to keep the original bytes or pass `""` to clear them. Use `list_ipv6_dhcp_options` for a literal name substring. Check existing server references before removing an option.
 
+Before resetting an option, set or [IPv4 matcher](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-server/matcher/), check `reset.required` in `describe_routeros_fields`. Pass the current row ID and replacement properties to `reset_routeros_properties`. Review the preview before repeating the request with its `confirm_target`.
+
+- For options, repeat `name` and `code`. Supply `value` to keep the payload. Omission clears it.
+- For sets, repeat `name` and `options`. Use `options: ""` to clear membership.
+- For matchers, specify `name`, `server`, `code`, `value`, `matching-type` and `disabled`. Repeat any pool and option set you want to keep. RouterOS can enable the rule if you omit `disabled` in the console.
+
+On RouterOS 6 use `edit_routeros_item` for option and set changes. These menus lack both reset and comments. On 7.17.2 only the option sets lack comments. On supported versions, request `fields: ["name", "comment"]` in `read_routeros_table` to check notes without reading option values.
+
 ## Renew a DHCP client or reserve a lease
 
 For [IPv4 renewal](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-client/renew/), call `renew_dhcp_client` with either the exact `interface` or one stable `numbers` ID from `list_dhcp_clients`. Set `release=true` only when the client should give up its address and request a new lease. For IPv6, use `renew_ipv6_dhcp_client` or `release_ipv6_dhcp_client` with `client_id` set to the interface name or stable ID. A release can interrupt management access. Check for `bound` after the request.

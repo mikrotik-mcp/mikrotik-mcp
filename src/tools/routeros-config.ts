@@ -468,6 +468,7 @@ import {
 import { listEntryError, listResetCheck } from "./_address-list";
 import {
   resolveNextPool,
+  matcherCondition,
   matcherReferences,
   matcherReference,
   resolveSingleRowId,
@@ -2773,6 +2774,20 @@ function matchSettings(check: Cmd, fields: Record<string, string | number | bool
     else check.set(field, value);
   }
 }
+/** Incomplete resets can clear option names, empty sets or activate a matcher with code zero. */
+function dhcpDefinitionReset(menu: string) {
+  if (!dhcpCodeFields[menu] && !dhcpAssignment(menu, "options")) return;
+  const matcher = menu === "/ip/dhcp-server/matcher";
+  const required = (requiredOnCreate[menu] ?? "name code").split(" ");
+  if (matcher) required.push("disabled");
+  const warning = matcher
+    ? "Supply the complete matcher and disabled state. Reset can enable the rule and remove its pool or option set."
+    : menu.endsWith("/sets")
+      ? "Supply name and options. An explicit empty list clears all members."
+      : "Supply name and code. Omitted values are cleared. Check assignments before confirming.";
+  return { required, warning };
+}
+
 function dhcpResetError(
   path: keyof typeof dhcpHooks,
   values: NonNullable<z.infer<typeof properties>>,
@@ -2840,16 +2855,27 @@ const dhcpDefaults: Record<string, string | number | boolean> = {
 };
 async function verifyDhcpReset(
   ctx: ToolContext,
-  path: keyof typeof dhcpHooks,
+  path: string,
   id: string,
   values: NonNullable<z.infer<typeof properties>>,
 ) {
+  const menu = path.replaceAll(" ", "/");
+  const service = dhcpPath(menu);
   const check = new Cmd(`${path} print count-only where`).set(".id", id);
   for (const [key, value] of Object.entries(values)) {
-    if (key === dhcpHooks[path]) continue;
-    const assignment = dhcpAssignmentCondition(path.replaceAll(" ", "/"), key, String(value), "=");
+    if (service && key === dhcpHooks[service]) continue;
+    const assignment = dhcpAssignmentCondition(menu, key, String(value), "=");
     if (assignment) {
       check.raw("and").raw(assignment);
+      continue;
+    }
+    if (!service) {
+      if (key === "server" || key === "address-pool" || key === "option-set")
+        check.raw("and").raw(matcherCondition(key, String(value)));
+      else if (key === "force" && value === false) check.raw("and !force");
+      else if (key === "value" || key === "name" || key === "comment")
+        check.raw(`and ([:tostr $"${key}"]=${quoted(String(value))})`);
+      else matchSettings(check, { [key]: value });
       continue;
     }
     if (key === "interface") {
@@ -2867,7 +2893,9 @@ async function verifyDhcpReset(
   }
   if ((await executeMikrotikCommand(check.build(), ctx)).trim() !== "1")
     return "Error: DHCP reset unconfirmed. Verify the saved fields before retrying.";
-  return "Reset accepted. Requested DHCP settings and event binding verified. Review omitted defaults.";
+  return service
+    ? "Reset accepted. Requested DHCP settings and event binding verified. Review omitted defaults."
+    : "Reset accepted. Requested DHCP fields verified. Review omitted defaults.";
 }
 
 /** RouterOS accepts a destination port only on positive matches for these IP protocols. */
@@ -4274,9 +4302,9 @@ async function applyFields(
   reset = false,
 ) {
   const { values, switches, unset: clearable } = fieldsOf(spec);
-  if (dhcpCodeFields[menu]) {
+  if (dhcpCodeFields[menu] || dhcpAssignment(menu, "options")) {
     if (changes.name !== undefined && !String(changes.name).trim())
-      return "Error: Supply a nonempty DHCP option or matcher name.";
+      return "Error: Supply a nonempty DHCP option, set or matcher name.";
     if (menu === "/ip/dhcp-server/matcher" && changes.value !== undefined) {
       const value = String(changes.value);
       // RouterOS accepts malformed hex but saves an empty matcher.
@@ -4587,7 +4615,9 @@ async function applyFields(
         continue;
       }
       if (key === "code" && dhcpCodeFields[menu]) {
-        cmd.set(key, dhcpCodeNumber(scalar));
+        const code = dhcpCodeNumber(scalar);
+        cmd.set(key, code);
+        if (reset) changes[key] = code;
         continue;
       }
       if (menu === "/ip/dhcp-server/matcher" && Object.hasOwn(matcherReferences, key)) {
@@ -4599,6 +4629,7 @@ async function applyFields(
         if (!ref)
           return `Error: Supply an exact, unambiguous ${key} or its stable ID. A row can shadow a reserved name.`;
         cmd.set(key, ref);
+        if (reset) changes[key] = ref;
         continue;
       }
       if (menu === isisTemplate && key === "interfaces") continue;
@@ -6311,6 +6342,7 @@ export const routerConfigTools: ToolModule = [
         wireless_private_key,
       } = parsed;
       const dhcp = dhcpPath(menu);
+      const definition = dhcpDefinitionReset(menu);
       const spec = resetFields[menu]!;
       if ((menu === chipRule && properties?.["new-dst-ports"] === "") !== !!parsed.confirm_drop)
         return "Error: Supply confirm_drop=true only with empty new-dst-ports on a switch rule.";
@@ -6437,6 +6469,7 @@ export const routerConfigTools: ToolModule = [
           ? vplsPreferenceNote
           : "";
       const warning =
+        definition?.warning ??
         (menu === "/interface/vpls"
           ? "Repeat vpls-id or cisco-static-id. Reset keeps mtu but defaults pw-l2mtu to 1500 when omitted."
           : undefined) ??
@@ -6538,6 +6571,7 @@ export const routerConfigTools: ToolModule = [
           menu,
           ...fieldsOf(spec, true),
           id_required: row,
+          required: definition?.required,
           warning,
           credential_inputs: resetCredentials[menu]
             ? Object.values(resetCredentials[menu])
@@ -6549,6 +6583,17 @@ export const routerConfigTools: ToolModule = [
           : "Error: This settings menu takes no row ID.";
       const path = cli(menu);
       const cmd = new Cmd(`${path} reset`).opt("numbers", id);
+      if (definition) {
+        const version = await routerOSVersion(ctx.device);
+        const unavailable = dhcpMenuError(menu, version);
+        if (unavailable) return unavailable;
+        if (version?.major === 6)
+          return "Error: RouterOS 6 has no reset for DHCP options or sets. Use edit_routeros_item.";
+        for (const key of definition.required) {
+          if (properties[key] === undefined)
+            return `Error: Supply ${key} for ${menu} reset. ${definition.warning}`;
+        }
+      }
       const addressList =
         menu === "/ip/firewall/address-list" || menu === "/ipv6/firewall/address-list";
       if (addressList) {
@@ -7540,6 +7585,7 @@ export const routerConfigTools: ToolModule = [
             "MQTT subscription and event binding verified. Review before connecting."
           );
         }
+        if (after && id && definition) return await verifyDhcpReset(ctx, path, id, properties);
         if (after && id && dhcp) {
           if (!verifyHook) return "Error: Cannot verify the DHCP event binding.";
           return (await verifyHook(id)) ?? (await verifyDhcpReset(ctx, dhcp, id, properties));
@@ -9992,6 +10038,7 @@ export const routerConfigTools: ToolModule = [
       const progressPrefix = fixed?.action === "create" || renewal || pushButton ? "request." : "";
       const fixedOutput = !!fixed || installation || (diagnostic && !diagnostic.durationMs);
       const dhcp = a.operation === "reset" ? dhcpPath(a.menu) : undefined;
+      const definition = a.operation === "reset" ? dhcpDefinitionReset(a.menu) : undefined;
       const member =
         a.menu === "/zerotier/controller/member" &&
         (a.operation === "edit" || a.operation === "set");
@@ -10489,7 +10536,9 @@ export const routerConfigTools: ToolModule = [
               ? {
                   tool: "reset_routeros_properties",
                   id_required: !Object.hasOwn(resetSettingsFields, a.menu),
+                  required: definition?.required,
                   warning:
+                    definition?.warning ??
                     (a.menu === databaseMenu ? databaseWarning : undefined) ??
                     cmrResetWarnings[a.menu] ??
                     resetWarnings[a.menu] ??

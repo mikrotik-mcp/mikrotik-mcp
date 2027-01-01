@@ -2244,7 +2244,16 @@ test("generic add, edit and singleton writes enforce the choices shown by discov
               ? { id: "*A", confirm_target: `${menu} *A` }
               : { confirm_menu: menu };
         expect(
-          await run(tool, { menu, ...confirm, properties: { [key]: "invalid-choice" } }),
+          await run(tool, {
+            menu,
+            ...confirm,
+            properties: {
+              [key]: "invalid-choice",
+              ...(operation === "reset" && menu === "/ip/dhcp-server/matcher"
+                ? { name: "lab", server: "all", code: 60, value: "test", disabled: true }
+                : {}),
+            },
+          }),
         ).toContain(`Expected ${choices.join(" or ")}`);
       }
     }

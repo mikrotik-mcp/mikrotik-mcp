@@ -53,7 +53,7 @@ import {
   namedReferenceCondition,
   jobScriptCondition,
   sharedLeaseCondition,
-  matcherReferences,
+  matcherCondition,
 } from "./_row-operation";
 import {
   inventoryItemName,
@@ -1556,10 +1556,7 @@ export const inventoryTools: ToolModule = [
           (operator === "=" || operator === "!=") &&
           (field === "server" || field === "option-set" || field === "address-pool")
         ) {
-          const [path, keyword] = matcherReferences[field];
-          // RouterOS stores server=all and option-set=none as absent references.
-          const target = value === keyword && field !== "address-pool" ? "" : value;
-          return namedReferenceCondition(path, field, target, true, operator);
+          return matcherCondition(field, value, operator);
         }
         if (a.menu === "/ip/dhcp-server/lease" && field === "server" && value === "all") {
           if (operator === "=") return sharedLeaseCondition;

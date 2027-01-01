@@ -440,6 +440,17 @@ export const matcherReferences = {
   "option-set": ["/ip dhcp-server option sets", "none"],
 } as const;
 
+/** RouterOS stores server=all and option-set=none as absent references. */
+export function matcherCondition(
+  field: keyof typeof matcherReferences,
+  value: string,
+  operator: "=" | "!=" = "=",
+) {
+  const [path, keyword] = matcherReferences[field];
+  const target = value === keyword && field !== "address-pool" ? "" : value;
+  return namedReferenceCondition(path, field, target, true, operator);
+}
+
 export async function matcherReference(
   ctx: ToolContext,
   key: keyof typeof matcherReferences,

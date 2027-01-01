@@ -375,11 +375,13 @@ export const ipv6DhcpServerTools: ToolModule = [
     async handler(a, ctx) {
       if (a.code === undefined && !a.copy_from)
         return "Error: Supply a DHCPv6 option code or copy_from.";
+      if (a.comment !== undefined && (await routerOSVersion(ctx.device))?.major === 6)
+        return "Error: RouterOS 6 has no DHCPv6 option comment.";
       const path = "/ipv6 dhcp-server option";
       const code = a.code === undefined ? undefined : dhcpCodeNumber(a.code);
       const cmd = new Cmd(`${path} add`).set("name", a.name).opt("code", code);
       if (a.value !== undefined) cmd.set("value", a.value);
-      cmd.opt("comment", a.comment);
+      if (a.comment !== undefined) cmd.set("comment", a.comment);
       if (a.copy_from) return addVerifiedRow(path, cmd, ctx, a);
       return addWithDetails(path, cmd, "DHCPv6 option", ctx, (check) => {
         check

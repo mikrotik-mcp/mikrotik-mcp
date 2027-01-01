@@ -3916,6 +3916,109 @@ test.each([
   expect(command.mock.calls[0]?.[0]).toContain(`code="${code}"`);
 });
 
+test.each([
+  ["/ip/dhcp-server/option", "name code"],
+  ["/ip/dhcp-client/option", "name code"],
+  ["/ipv6/dhcp-server/option", "name code"],
+  ["/ipv6/dhcp-client/option", "name code"],
+  ["/ipv6/dhcp-relay/option", "name code"],
+  ["/ip/dhcp-server/option/sets", "name options"],
+  ["/ipv6/dhcp-server/option/sets", "name options"],
+  ["/ip/dhcp-server/matcher", "name server code value matching-type disabled"],
+])("DHCP reset discovery and preview enforce the same fields for %s", async (menu, keys) => {
+  const tool = "reset_routeros_properties",
+    required = keys.split(" ");
+  const info = JSON.parse(z.string().parse(await run(tool, { menu })));
+  const fields = JSON.parse(
+    z.string().parse(await run("describe_routeros_fields", { menu, operation: "reset" })),
+  );
+  expect(info.required).toEqual(required);
+  expect(fields.reset).toMatchObject({ required, warning: info.warning });
+  for (const missing of required) {
+    const properties = Object.fromEntries(
+      required.filter((k) => k !== missing).map((k) => [k, k === "disabled" ? true : "sample"]),
+    );
+    expect(await run(tool, { menu, id: "*A", properties })).toContain(`Supply ${missing}`);
+  }
+  expect(command).not.toHaveBeenCalled();
+});
+
+test.each(["1", "0"])(
+  "DHCP reset verifies the normalized code, original value and omitted false flag (%s)",
+  async (count) => {
+    const tool = "reset_routeros_properties";
+    const input = {
+      menu: "/ip/dhcp-server/option",
+      id: "*A",
+      properties: { name: "lab", code: "vendor-specific", value: "0x0F", force: false },
+    };
+    const inspect = [
+      "self reset cmd",
+      ...["numbers", "code", "name", "value", "force"].map((k) => `child ${k} arg`),
+    ].join("\n");
+    const state = "0 name=lab code=10";
+    for (let i = 0; i < 2; i++)
+      command
+        .mockResolvedValueOnce(inspect)
+        .mockResolvedValueOnce("1")
+        .mockResolvedValueOnce(state);
+    const plan = JSON.parse(z.string().parse(await run(tool, input)));
+    expect(plan.command).toContain("code=43");
+    command
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce(state)
+      .mockResolvedValueOnce(count);
+    const result = await run(tool, { ...input, confirm_target: plan.confirm_target });
+    expect(result).toContain(count === "1" ? "DHCP fields verified" : "DHCP reset unconfirmed");
+    const check = command.mock.calls.at(-1)?.[0];
+    expect(check).toContain("where .id=*A");
+    expect(check).toContain("code=43");
+    expect(check).toContain('[:tostr $"value"]="0x0F"');
+    expect(check).toContain("and !force");
+  },
+);
+
+test("older DHCP definitions reject missing comment and reset commands before writing", async () => {
+  const menu = "/ip/dhcp-server/option/sets",
+    id = "*A";
+  version.minor = 17;
+  version.patch = 2;
+  expect(
+    await run("edit_routeros_item", {
+      menu,
+      id,
+      confirm_target: `${menu} ${id}`,
+      properties: { comment: "bad" },
+    }),
+  ).toContain("lacks comment");
+  expect(await run("read_routeros_table", { menu, fields: ["comment"] })).toContain("comment");
+  expect(
+    await run("reset_routeros_properties", {
+      menu,
+      id,
+      properties: { name: "x", options: "", comment: "bad" },
+    }),
+  ).toContain("lacks comment");
+  version.major = 6;
+  try {
+    expect(
+      await run("reset_routeros_properties", { menu, id, properties: { name: "x", options: "" } }),
+    ).toContain("has no reset");
+    expect(await run("add_ipv6_dhcp_option", { name: "x", code: 23, comment: "bad" })).toContain(
+      "no DHCPv6 option comment",
+    );
+    expect(
+      await run("read_routeros_table", {
+        menu: "/ip/dhcp-client/option",
+        filters: [{ field: "comment", value: "bad" }],
+      }),
+    ).toContain("comment");
+  } finally {
+    version.major = 7;
+  }
+  expect(command).not.toHaveBeenCalled();
+});
 test("matcher writes reject empty or malformed hex, abbreviations and shadowed keywords", async () => {
   const menu = "/ip/dhcp-server/matcher";
   const edit = (properties: Record<string, string>) =>
