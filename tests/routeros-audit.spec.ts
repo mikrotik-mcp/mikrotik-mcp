@@ -694,26 +694,120 @@ test.each(["create_queue_type", "update_queue_type"])(
       expect(() => parse(name, { ...input, ...bad })).toThrow();
   },
 );
-test("changes the queue kind in place and verifies the algorithm by stable ID", async () => {
+test("queue algorithm and parameters must match on the selected row", async () => {
   const input = { name: "old", new_name: "new", kind: "sfq", sfq_allot: 1596 };
-  command
-    .mockResolvedValueOnce("*F")
+  for (const [saved, result] of [
+    ["v=sfq\nv=1596", "updated successfully"],
+    ["v=sfq\nv=1514", "unconfirmed"],
+    ["v=pfifo\nv=1596", "unconfirmed"],
+    ["v=sfq", "unconfirmed"],
+  ] as const) {
+    command
+      .mockResolvedValueOnce("*F")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("name=new")
+      .mockResolvedValueOnce(saved);
+    expect(await run("update_queue_type", input)).toContain(result);
+    expect(command.mock.lastCall?.[0]).toContain("/queue type find where .id=*F and name=new");
+    expect(command.mock.lastCall?.[0]).toContain('{"kind";"sfq-allot"}');
+  }
+  expect(issued()).toContain("/queue type set kind=sfq name=new sfq-allot=1596 numbers=*F");
+});
+test("queue type creation pins PCQ sizes to KiB and compares classifier sets", async () => {
+  const input = {
+    name: "client",
+    kind: "pcq",
+    pcq_limit: "50K",
+    pcq_total_limit: "2500KiB",
+    pcq_classifier: "dst-port,src-address,dst-port",
+  };
+  for (const [saved, expected] of [
+    ["50", "created successfully"],
+    ["50000", "unconfirmed"],
+  ] as const) {
+    command
+      .mockResolvedValueOnce("*A")
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce(`v=pcq\nv=${saved}\nv=2500\nv=src-address;dst-port`)
+      .mockResolvedValueOnce("name=client");
+    expect(await run("create_queue_type", input)).toContain(expected);
+    expect(command.mock.calls[0]?.[0]).toContain("pcq-limit=50 pcq-total-limit=2500 ");
+    command.mockClear();
+  }
+});
+test("CAKE preserves ordered overhead presets and checks sparse settings and exact microseconds", async () => {
+  const input = {
+    name: "cake",
+    kind: "cake",
+    cake_overhead_scheme: "ethernet,ether-vlan,ether-vlan",
+    cake_rtt_scheme: "none",
+    cake_rtt: "15.001ms",
+    cake_autorate_ingress: false,
+    cake_memlimit: "0",
+  };
+  for (const [rtt, scheme, result] of [
+    ["015001", "ethernet;ether-vlan;ether-vlan", "updated successfully"],
+    ["015", "ethernet;ether-vlan;ether-vlan", "unconfirmed"],
+    ["015001", "ethernet;ether-vlan", "unconfirmed"],
+  ] as const) {
+    command
+      .mockResolvedValueOnce("*A")
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce("name=cake")
+      .mockResolvedValueOnce(`v=cake\nv=\nv=00:00:00.${rtt}\nv=${scheme}\nv=\nv=`);
+    expect(await run("update_queue_type", input)).toContain(result);
+  }
+});
+test("queue type readers keep stable IDs apart from value-list", async () => {
+  command.mockResolvedValueOnce("*F name=q kind=pcq");
+  expect(
+    await run("list_queue_types", {
+      exact_name: "q",
+      kind_filter: "pcq",
+      default: false,
+      print_mode: "detail",
+      show_ids: true,
+    }),
+  ).toContain("*F");
+  expect(issued()).toBe("/queue type print detail show-ids where kind=pcq name=q !default");
+  expect(await run("list_queue_types", { print_mode: "value-list", show_ids: true })).toContain(
+    "omits IDs",
+  );
+});
+test("queue reset previews disclose placement and send the normalized PCQ limit", async () => {
+  for (const [menu, required] of [
+    ["/queue/type", ["name"]],
+    ["/queue/simple", ["name", "target", "disabled"]],
+    ["/queue/tree", ["name", "parent", "disabled"]],
+  ] as const) {
+    const fields = JSON.parse(
+      (await run("describe_routeros_fields", { menu, operation: "reset" })) as string,
+    );
+    expect(fields.reset.required).toEqual(required);
+  }
+  const input = {
+    menu: "/queue/type",
+    id: "*A",
+    properties: { name: "lab", kind: "pcq", "pcq-limit": "50K" },
+  };
+  const inspect =
+    "self reset cmd\nchild numbers arg\nchild name arg\nchild kind arg\nchild pcq-limit arg";
+  const prepare = () =>
+    command
+      .mockResolvedValueOnce(inspect)
+      .mockResolvedValueOnce("1")
+      .mockResolvedValueOnce("*A name=lab");
+  prepare();
+  const plan = JSON.parse((await run("reset_routeros_properties", input)) as string);
+  expect(plan.command).toContain("kind=pcq pcq-limit=50");
+  prepare()
     .mockResolvedValueOnce("")
-    .mockResolvedValueOnce("name=new")
-    .mockResolvedValueOnce("1");
-  expect(await run("update_queue_type", input)).toContain("updated successfully");
-  expect(command.mock.calls.map(([cmd]) => cmd)).toEqual([
-    ":put [/queue type find where name=old]",
-    "/queue type set kind=sfq name=new sfq-allot=1596 numbers=*F",
-    "/queue type print detail where .id=*F and name=new",
-    "/queue type print count-only where .id=*F and kind=sfq",
-  ]);
-  command
-    .mockResolvedValueOnce("*F")
-    .mockResolvedValueOnce("")
-    .mockResolvedValueOnce("name=new")
-    .mockResolvedValueOnce("0");
-  expect(await run("update_queue_type", input)).toContain("unconfirmed");
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("*A name=lab")
+    .mockResolvedValueOnce("v=pcq\nv=50000");
+  expect(
+    await run("reset_routeros_properties", { ...input, confirm_target: plan.confirm_target }),
+  ).toContain("unconfirmed");
 });
 test.each(["update_queue_type", "update_rip_instance"])(
   "%s never renames missing or ambiguous rows",
@@ -812,6 +906,7 @@ test.each([
   ["add_graphing_resource", {}, "allow-address"],
 ] as const)("%s does not send implicit fields on copy", async (tool, args, key) => {
   command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+  if (tool === "create_queue_type") command.mockResolvedValueOnce("v=sfq");
   expect(await run(tool, { ...args, copy_from: "*A" })).toContain("verified *F");
   expect(issued()).not.toContain(` ${key}=`);
 });

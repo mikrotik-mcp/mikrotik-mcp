@@ -31,6 +31,7 @@ import { redactContainerText } from "../utils/container-redaction";
 
 const inventoryLabels = {
   "/interface": "interfaces",
+  "/queue type": "queue types",
   "/interface list": "interface lists",
   "/interface list member": "interface list members",
   "/interface bridge": "bridges",

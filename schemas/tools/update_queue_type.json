@@ -209,7 +209,7 @@
           "pattern": "^(?:0x[\\da-fA-F]+|\\d+(?:[kK](?:iB)?)?)$"
         }
       ],
-      "description": "PCQ queue size in KiB, e.g. 50 or 50KiB."
+      "description": "PCQ size in KiB. 50, 50K and 50KiB all send 50 KiB."
     },
     "pcq_total_limit": {
       "anyOf": [
@@ -224,7 +224,7 @@
           "pattern": "^(?:0x[\\da-fA-F]+|\\d+(?:[kK](?:iB)?)?)$"
         }
       ],
-      "description": "PCQ queue size in KiB, e.g. 50 or 50KiB."
+      "description": "PCQ size in KiB. 50, 50K and 50KiB all send 50 KiB."
     },
     "cake_rtt_scheme": {
       "type": "string",

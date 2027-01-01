@@ -303,6 +303,7 @@ import { bgpOutputFile, bgpFileError, checkBgpOutput } from "./_bgp-output";
 import {
   pairedFields,
   queueTypeIssue,
+  verifyQueueType,
   normalizeQueueReset,
   queuePairValue,
   queuePair,
@@ -527,6 +528,21 @@ const resetPemHelp =
 const certificatePemHelp =
   "Error: RouterOS 7.26rc4 accepts /certificate set pem without replacing the certificate. Use create_certificate for a new public certificate or import_certificate for a certificate and key.";
 const databaseMenu = "/user-manager/database";
+const queueResets: Readonly<Record<string, { required: string[]; warning: string }>> = {
+  "/queue/type": {
+    required: ["name"],
+    warning:
+      "Supply name and specify kind for algorithm parameters. Reset keeps the current kind when omitted and restores omitted parameters to defaults. All queues sharing the type are affected.",
+  },
+  "/queue/tree": {
+    required: ["name", "parent", "disabled"],
+    warning: "Supply name, parent and disabled. Reset restores omitted limits and burst settings.",
+  },
+  "/queue/simple": {
+    required: ["name", "target", "disabled"],
+    warning: "Supply name, target and disabled. Reset restores omitted limits and burst settings.",
+  },
+};
 const databaseWarning =
   "Switching db-path can replace users, RADIUS and payment settings. Verify a separate .umb backup, stop User Manager and disable payments first. Supply db-path and backup_verified=true to apply. Review the selected database and both services immediately afterwards.";
 const databaseBackup = z
@@ -6430,6 +6446,7 @@ export const routerConfigTools: ToolModule = [
       const poolReset = menu === "/ipv6/pool" ? await ipv6PoolReset(ctx.device) : undefined;
       const ndReset = ndResets[menu];
       const listReset = listResets[menu];
+      const queue = queueResets[menu];
       const spec = resetFields[menu]!;
       if ((menu === chipRule && properties?.["new-dst-ports"] === "") !== !!parsed.confirm_drop)
         return "Error: Supply confirm_drop=true only with empty new-dst-ports on a switch rule.";
@@ -6560,6 +6577,7 @@ export const routerConfigTools: ToolModule = [
         poolReset?.warning ??
         ndReset?.warning ??
         listReset?.warning ??
+        queue?.warning ??
         (menu === "/interface/vpls"
           ? "Repeat vpls-id or cisco-static-id. Reset keeps mtu but defaults pw-l2mtu to 1500 when omitted."
           : undefined) ??
@@ -6662,7 +6680,11 @@ export const routerConfigTools: ToolModule = [
           ...fieldsOf(spec, true),
           id_required: row,
           required:
-            definition?.required ?? poolReset?.required ?? ndReset?.required ?? listReset?.required,
+            definition?.required ??
+            poolReset?.required ??
+            ndReset?.required ??
+            listReset?.required ??
+            queue?.required,
           warning,
           credential_inputs: resetCredentials[menu]
             ? Object.values(resetCredentials[menu])
@@ -6933,7 +6955,7 @@ export const routerConfigTools: ToolModule = [
           properties["vteps-ip-version"] = "ipv6";
       }
       const keys = Object.keys(properties);
-      const queue = menu === "/queue/type" || menu === "/queue/simple" || menu === "/queue/tree";
+      let queueInput: Record<string, unknown> | undefined;
       if (queue) {
         const error = normalizeQueueReset(menu, properties);
         if (error) return error;
@@ -7111,10 +7133,10 @@ export const routerConfigTools: ToolModule = [
         if (!String(properties.name ?? "").trim())
           return "Error: Specify a name. RouterOS otherwise resets the queue name to an empty string.";
         if (menu === "/queue/type") {
-          const input = Object.fromEntries(
+          queueInput = Object.fromEntries(
             Object.entries(properties).map(([k, v]) => [k.replaceAll("-", "_"), v]),
           );
-          const error = await queueTypeIssue(input, properties.kind?.toString(), ctx);
+          const error = await queueTypeIssue(queueInput, properties.kind?.toString(), ctx);
           if (error) return error;
         } else {
           const field = menu === "/queue/simple" ? "target" : "parent";
@@ -7672,6 +7694,11 @@ export const routerConfigTools: ToolModule = [
         if (reply.trim() === "skipped" && dhcpAllocationRules[menu])
           return "Error: Static DHCP row changed. Reset skipped.";
         const after = reply.trim() ? undefined : await snapshot();
+        if (after && id && queueInput)
+          return (
+            (await verifyQueueType(ctx, id, String(properties.name), queueInput)) ??
+            "Queue type reset verified. Review omitted defaults."
+          );
         if (circuit)
           return after && circuit.verified(after)
             ? "IS-IS reset verified. Check adjacencies and route selection."
@@ -10216,6 +10243,7 @@ export const routerConfigTools: ToolModule = [
       const definition = a.operation === "reset" ? dhcpDefinitionReset(a.menu) : undefined;
       const ndReset = a.operation === "reset" ? ndResets[a.menu] : undefined;
       const listReset = a.operation === "reset" ? listResets[a.menu] : undefined;
+      const queue = a.operation === "reset" ? queueResets[a.menu] : undefined;
       const poolReset =
         a.operation === "reset" && a.menu === "/ipv6/pool"
           ? await ipv6PoolReset(ctx.device)
@@ -10721,12 +10749,14 @@ export const routerConfigTools: ToolModule = [
                     definition?.required ??
                     poolReset?.required ??
                     ndReset?.required ??
-                    listReset?.required,
+                    listReset?.required ??
+                    queue?.required,
                   warning:
                     definition?.warning ??
                     poolReset?.warning ??
                     ndReset?.warning ??
                     listReset?.warning ??
+                    queue?.warning ??
                     (a.menu === databaseMenu ? databaseWarning : undefined) ??
                     cmrResetWarnings[a.menu] ??
                     resetWarnings[a.menu] ??

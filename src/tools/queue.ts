@@ -5,6 +5,9 @@
  * rate-limit queues, each with the full create/list/get/update/remove lifecycle
  * (trees and simple queues additionally expose enable/disable).
  */
+import { routerOSDurationNanos } from "../core/routeros-time";
+import { isRouterOS6 } from "../core/routeros-v6";
+import { bridgePrintInput, printInventory, nativeFlag, pushFlag } from "./_terse";
 import { resolveSingleRowId } from "./_row-operation";
 import { addSelectors, addVerifiedRow } from "./_create-rule";
 import { parseItemId } from "./_resolve-rule-id";
@@ -97,7 +100,9 @@ const pcqSize = z
         return count >= 1 && count <= uint32;
       }),
   ])
-  .describe("PCQ queue size in KiB, e.g. 50 or 50KiB.")
+  // 50K stores 50000 KiB before 7.26 and 50 KiB on 7.26rc4.
+  .overwrite((v) => Number(String(v).replace(/[kK](?:iB)?$/, "")))
+  .describe("PCQ size in KiB. 50, 50K and 50KiB all send 50 KiB.")
   .optional();
 
 const microseconds = wholeUnitTimer("us").optional();
@@ -162,7 +167,7 @@ const QueueKind = z.enum([
   "mq-pfifo",
   "none",
 ]);
-function canonicalFlow(value?: string) {
+function canonicalFlow(value: string) {
   if (value === "host") return "hosts";
   if (value === "flow") return "flows";
   if (value === "none") return "flowblind";
@@ -280,6 +285,8 @@ export async function queueTypeIssue(
   ctx: ToolContext,
   source?: string,
 ) {
+  if (kind && ["cake", "codel", "fq-codel"].includes(kind) && (await isRouterOS6(ctx)))
+    return "Error: CAKE and CoDel queue types require RouterOS 7.";
   const parameters = Object.keys(options).filter(
     (k) => Object.hasOwn(queueTypeOptions, k) && options[k] !== undefined,
   );
@@ -309,6 +316,72 @@ export async function queueTypeIssue(
     if (mode !== clear && mode !== "")
       return `Error: Clear ${scheme} with ${JSON.stringify(clear)} to use manual values. No change sent.`;
   }
+}
+
+/** Send only fields belonging to the queue type schema, including explicit clears. */
+function queueParameters(cmd: Cmd, options: Record<string, unknown>) {
+  for (const key of Object.keys(queueTypeOptions)) {
+    const value = options[key];
+    const field = key.replaceAll("_", "-");
+    if (typeof value === "boolean") cmd.bool(field, value);
+    else if (typeof value === "string" || typeof value === "number")
+      cmd.set(field, key === "cake_flowmode" ? canonicalFlow(String(value)) : value);
+  }
+}
+
+// get omits disabled CAKE options and the CoDel clear sentinel. PCQ classifiers are a bit set.
+function queueValueMatches(field: string, expected: string, saved: string) {
+  if (field === "cake_flowmode") return saved === canonicalFlow(expected);
+  if (field === "cake_overhead_scheme") return saved === expected.replaceAll(",", ";");
+  if (field === "pcq_classifier") {
+    const classifiers = new Set(expected.split(","));
+    const actual = saved.split(";");
+    return classifiers.size === actual.length && actual.every((k) => classifiers.has(k));
+  }
+  if (!saved) {
+    if (field === "cake_rtt_scheme" || field === "cake_atm") return expected === "none";
+    if (field === "cake_memlimit" || field === "cake_mpu") return expected === "0";
+    if (field === "cake_autorate_ingress") return expected === "false" || expected === "no";
+    return field.endsWith("_ce_threshold") && expected === "4294967295us";
+  }
+  if (/_(?:target|interval|rtt|ce_threshold|burst_time)$/.test(field)) {
+    const ns = routerOSDurationNanos(expected);
+    return ns !== null && routerOSDurationNanos(saved) === ns;
+  }
+  return saved === expected || saved === scaledValue(expected)?.toString();
+}
+
+/** Check the configured discipline on the same row, without rounding byte counts or microseconds. */
+export async function verifyQueueType(
+  ctx: ToolContext,
+  id: string,
+  name: string,
+  options: Record<string, unknown>,
+) {
+  const fields = ["kind", ...Object.keys(queueTypeOptions).filter((k) => options[k] !== undefined)];
+  const find = new Cmd("/queue type find where").set(".id", id).raw("and").set("name", name);
+  const keys = fields.map((k) => quoted(k.replaceAll("_", "-"))).join(";");
+  const check = new Cmd(
+    `:local ids [${find.build()}]; :if ([:len $ids]=1) do={ :local saved [/queue type get [:pick $ids 0]];`,
+  ).raw(`:foreach key in={${keys}} do={ :put ("v=" . [:tostr ($saved->$key)]) } }`);
+  const raw = await executeMikrotikCommand(check.build(), ctx).catch(() => "");
+  const values = raw.trim().split(/\r?\n/);
+  const kind = values[0]?.slice(2);
+  if (
+    !kind ||
+    !QueueKind.safeParse(kind).success ||
+    fields.length !== values.length ||
+    fields.some((key, i) => {
+      const line = values[i]!;
+      if (!line.startsWith("v=")) return true;
+      if (key === "kind") return options.kind !== undefined && options.kind !== kind;
+      return (
+        !key.startsWith(`${kind.replaceAll("-", "_")}_`) ||
+        !queueValueMatches(key, String(options[key]), line.slice(2))
+      );
+    })
+  )
+    return "Error: Queue type settings unconfirmed. Inspect the saved row before retrying.";
 }
 
 export const queueTypeChoices = {
@@ -488,66 +561,22 @@ export const queueTools: ToolModule = [
       const problem = await queueTypeIssue(a, kind, ctx, a.copy_from);
       if (problem) return problem;
       ctx.info(`Creating queue type: name=${a.name}, kind=${kind ?? "inherited"}`);
-      const cmd = new Cmd("/queue type add")
-        .set("name", a.name)
-        .opt("kind", kind)
-        // CAKE parameters
-        .opt("cake-flowmode", canonicalFlow(a.cake_flowmode))
-        .bool("cake-nat", a.cake_nat)
-        .opt("cake-overhead", a.cake_overhead)
-        .opt("cake-mpu", a.cake_mpu)
-        .opt("cake-diffserv", a.cake_diffserv)
-        .opt("cake-ack-filter", a.cake_ack_filter)
-        .opt("cake-rtt", a.cake_rtt)
-        .bool("cake-wash", a.cake_wash)
-        .opt("cake-overhead-scheme", a.cake_overhead_scheme)
-        .opt("cake-bandwidth", a.cake_bandwidth)
-        .opt("cake-atm", a.cake_atm)
-        .bool("cake-autorate-ingress", a.cake_autorate_ingress)
-        .opt("cake-memlimit", a.cake_memlimit)
-        // PCQ parameters
-        .opt("cake-rtt-scheme", a.cake_rtt_scheme)
-        .opt("codel-ce-threshold", a.codel_ce_threshold)
-        .bool("codel-ecn", a.codel_ecn)
-        .opt("codel-interval", a.codel_interval)
-        .opt("codel-limit", a.codel_limit)
-        .opt("codel-target", a.codel_target)
-        .opt("fq-codel-ce-threshold", a.fq_codel_ce_threshold)
-        .bool("fq-codel-ecn", a.fq_codel_ecn)
-        .opt("fq-codel-flows", a.fq_codel_flows)
-        .opt("fq-codel-memlimit", a.fq_codel_memlimit)
-        .opt("mq-pfifo-limit", a.mq_pfifo_limit)
-        .opt("pcq-rate", a.pcq_rate)
-        .opt("pcq-limit", a.pcq_limit)
-        .opt("pcq-classifier", a.pcq_classifier)
-        .opt("pcq-total-limit", a.pcq_total_limit)
-        .opt("pcq-burst-rate", a.pcq_burst_rate)
-        .opt("pcq-burst-threshold", a.pcq_burst_threshold)
-        .opt("pcq-burst-time", a.pcq_burst_time)
-        .opt("pcq-src-address-mask", a.pcq_src_address_mask)
-        .opt("pcq-dst-address-mask", a.pcq_dst_address_mask)
-        .opt("pcq-src-address6-mask", a.pcq_src_address6_mask)
-        .opt("pcq-dst-address6-mask", a.pcq_dst_address6_mask)
-        // PFIFO/BFIFO parameters
-        .opt("pfifo-limit", a.pfifo_limit)
-        .opt("bfifo-limit", a.bfifo_limit)
-        // SFQ parameters
-        .opt("sfq-perturb", a.sfq_perturb)
-        .opt("sfq-allot", a.sfq_allot)
-        // FQ-CoDel parameters
-        .opt("fq-codel-limit", a.fq_codel_limit)
-        .opt("fq-codel-quantum", a.fq_codel_quantum)
-        .opt("fq-codel-target", a.fq_codel_target)
-        .opt("fq-codel-interval", a.fq_codel_interval)
-        // RED parameters
-        .opt("red-limit", a.red_limit)
-        .opt("red-min-threshold", a.red_min_threshold)
-        .opt("red-max-threshold", a.red_max_threshold)
-        .opt("red-burst", a.red_burst)
-        .opt("red-avg-packet", a.red_avg_packet);
-      if (a.copy_from) return addVerifiedRow("/queue type", cmd, ctx, a);
-      const result = await executeMikrotikCommand(cmd.build(), ctx);
-      return verifyCreate(result, "/queue type", a.name, "Queue type", ctx);
+      const cmd = new Cmd("/queue type add").set("name", a.name).opt("kind", kind);
+      queueParameters(cmd, a);
+      let created: string | undefined;
+      const result = await addVerifiedRow("/queue type", cmd, ctx, a, async (id) => {
+        const error = await verifyQueueType(ctx, id, a.name, { ...a, kind });
+        if (!error) created = id;
+        return error;
+      });
+      if (!created || a.copy_from) return result;
+      const details = await executeMikrotikCommand(
+        new Cmd("/queue type print detail where").set(".id", created).build(),
+        ctx,
+      ).catch(() => "");
+      return !details.trim() || hasConsoleError(details)
+        ? result
+        : `Queue type created successfully:\n\n${details}`;
     },
   }),
 
@@ -559,7 +588,11 @@ export const queueTools: ToolModule = [
       "Lists all queue disciplines (`/queue type print`) configured on the device. Use `name_filter` (substring match) or `kind_filter` (exact kind) to narrow results. Returns all built-in and custom queue type entries. Use `get_queue_type` for full detail on a single entry. To list scheduling hierarchies use `list_queue_trees`; to list per-target rate limits use `list_simple_queues`.",
     inputSchema: {
       name_filter: z.string().optional(),
-      kind_filter: z.string().optional(),
+      kind_filter: QueueKind.optional(),
+      exact_name: z.string().min(1).optional(),
+      default: nativeFlag,
+      print_mode: bridgePrintInput.print_mode,
+      show_ids: bridgePrintInput.show_ids,
     },
     async handler(a, ctx) {
       ctx.info("Listing queue types");
@@ -567,13 +600,9 @@ export const queueTools: ToolModule = [
       if (a.name_filter) filters.push(`name~${quoted(a.name_filter)}`);
       if (a.kind_filter) filters.push(`kind=${quoteValue(a.kind_filter)}`);
 
-      let cmd = "/queue type print";
-      if (filters.length) cmd += ` where ${filters.join(" ")}`;
-
-      const result = await executeMikrotikCommand(cmd, ctx);
-      return isEmpty(result)
-        ? "No queue types found matching the criteria."
-        : `QUEUE TYPES:\n\n${result}`;
+      if (a.exact_name) filters.push(new Cmd("").set("name", a.exact_name).build().trim());
+      pushFlag(filters, "default", a.default);
+      return printInventory("/queue type", filters, a, ctx);
     },
   }),
 
@@ -612,57 +641,8 @@ export const queueTools: ToolModule = [
     async handler(a, ctx) {
       ctx.info(`Updating queue type: name=${a.name}`);
       const base = "/queue type set";
-      const cmd = new Cmd(base)
-        .opt("kind", a.kind)
-        .opt("name", a.new_name)
-        .opt("cake-flowmode", canonicalFlow(a.cake_flowmode))
-        .bool("cake-nat", a.cake_nat)
-        .opt("cake-overhead", a.cake_overhead)
-        .opt("cake-mpu", a.cake_mpu)
-        .opt("cake-diffserv", a.cake_diffserv)
-        .opt("cake-ack-filter", a.cake_ack_filter)
-        .opt("cake-rtt", a.cake_rtt)
-        .bool("cake-wash", a.cake_wash)
-        .opt("cake-overhead-scheme", a.cake_overhead_scheme)
-        .opt("cake-bandwidth", a.cake_bandwidth)
-        .opt("cake-atm", a.cake_atm)
-        .bool("cake-autorate-ingress", a.cake_autorate_ingress)
-        .opt("cake-memlimit", a.cake_memlimit)
-        .opt("cake-rtt-scheme", a.cake_rtt_scheme)
-        .opt("codel-ce-threshold", a.codel_ce_threshold)
-        .bool("codel-ecn", a.codel_ecn)
-        .opt("codel-interval", a.codel_interval)
-        .opt("codel-limit", a.codel_limit)
-        .opt("codel-target", a.codel_target)
-        .opt("fq-codel-ce-threshold", a.fq_codel_ce_threshold)
-        .bool("fq-codel-ecn", a.fq_codel_ecn)
-        .opt("fq-codel-flows", a.fq_codel_flows)
-        .opt("fq-codel-memlimit", a.fq_codel_memlimit)
-        .opt("mq-pfifo-limit", a.mq_pfifo_limit)
-        .opt("fq-codel-limit", a.fq_codel_limit)
-        .opt("fq-codel-quantum", a.fq_codel_quantum)
-        .opt("fq-codel-target", a.fq_codel_target)
-        .opt("fq-codel-interval", a.fq_codel_interval)
-        .opt("sfq-perturb", a.sfq_perturb)
-        .opt("sfq-allot", a.sfq_allot)
-        .opt("pfifo-limit", a.pfifo_limit)
-        .opt("bfifo-limit", a.bfifo_limit)
-        .opt("red-limit", a.red_limit)
-        .opt("red-min-threshold", a.red_min_threshold)
-        .opt("red-max-threshold", a.red_max_threshold)
-        .opt("red-burst", a.red_burst)
-        .opt("red-avg-packet", a.red_avg_packet)
-        .opt("pcq-rate", a.pcq_rate)
-        .opt("pcq-limit", a.pcq_limit)
-        .opt("pcq-classifier", a.pcq_classifier)
-        .opt("pcq-total-limit", a.pcq_total_limit)
-        .opt("pcq-burst-rate", a.pcq_burst_rate)
-        .opt("pcq-burst-threshold", a.pcq_burst_threshold)
-        .opt("pcq-burst-time", a.pcq_burst_time)
-        .opt("pcq-src-address-mask", a.pcq_src_address_mask)
-        .opt("pcq-dst-address-mask", a.pcq_dst_address_mask)
-        .opt("pcq-src-address6-mask", a.pcq_src_address6_mask)
-        .opt("pcq-dst-address6-mask", a.pcq_dst_address6_mask);
+      const cmd = new Cmd(base).opt("kind", a.kind).opt("name", a.new_name);
+      queueParameters(cmd, a);
       const cleared = clearQueueFields(cmd, a, typeClears);
       if (typeof cleared === "string") return cleared;
 
@@ -686,15 +666,8 @@ export const queueTools: ToolModule = [
       );
       if (isEmpty(details) || looksLikeError(details))
         return "Error: Queue type update unconfirmed. Inspect the type before retrying.";
-      if (a.kind !== undefined) {
-        const check = new Cmd("/queue type print count-only where")
-          .set(".id", id)
-          .raw("and")
-          .set("kind", a.kind);
-        const match = await executeMikrotikCommand(check.build(), ctx).catch(() => "");
-        if (match.trim() !== "1")
-          return "Error: Queue algorithm change unconfirmed. Inspect the type before retrying.";
-      }
+      const error = await verifyQueueType(ctx, id, lookupName, { ...a, ...cleared });
+      if (error) return error;
       return `Queue type updated successfully:\n\n${details}`;
     },
   }),

@@ -1811,6 +1811,13 @@ export const tablePrintViews = new Map<
     },
   ],
   [
+    "/queue/type",
+    {
+      modes: nativePrintModes,
+      filters: { name: "exact_name", kind: "kind_filter", default: "default" },
+    },
+  ],
+  [
     "/interface/list",
     {
       modes: nativePrintModes,

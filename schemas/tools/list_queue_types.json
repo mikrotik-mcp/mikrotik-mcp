@@ -7,7 +7,44 @@
       "type": "string"
     },
     "kind_filter": {
-      "type": "string"
+      "type": "string",
+      "enum": [
+        "codel",
+        "cake",
+        "fq-codel",
+        "sfq",
+        "red",
+        "pcq",
+        "pfifo",
+        "bfifo",
+        "mq-pfifo",
+        "none"
+      ]
+    },
+    "exact_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "default": {
+      "description": "Use true or false for a bare or negated flag. Use yes or no for equality. An omitted flag can match false but not no.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "enum": ["yes", "no"]
+        }
+      ]
+    },
+    "print_mode": {
+      "description": "Native layout. Terse is limited to 100 rows and 16 KiB.",
+      "type": "string",
+      "enum": ["brief", "detail", "terse", "value-list"]
+    },
+    "show_ids": {
+      "description": "Include RouterOS IDs except in value-list, which omits them.",
+      "type": "boolean"
     }
   }
 }

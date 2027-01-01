@@ -3488,13 +3488,17 @@ For `reset_routeros_properties` include `disabled` and the switch's `name`, `dat
 
 ## Set queue limits and verify the saved values
 
-Select a [queue type](https://manual.mikrotik.com/docs/cli-reference/queue/type/) before choosing its parameters. For example, pass `{"name":"lab","kind":"fq-codel","fq_codel_target":"1.5ms","fq_codel_memlimit":"1.5MiB"}` to `create_queue_type`. The tool sends 1572864 bytes because CHR 7.26rc4 truncated `1.5MiB` to 1 MiB. PCQ limits use KiB. Rates use decimal bits per second.
+Select a [queue type](https://manual.mikrotik.com/docs/cli-reference/queue/type/) before choosing its parameters. For example, pass `{"name":"lab","kind":"fq-codel","fq_codel_target":"1.5ms","fq_codel_memlimit":"1.5MiB"}` to `create_queue_type`. The tool sends 1572864 bytes because CHR 7.26rc4 truncated `1.5MiB` to 1 MiB. Rates use decimal bits per second.
+
+Use `list_queue_types` with `print_mode=detail` and `show_ids=true` before copying or resetting. Filter by `exact_name`, `kind_filter` or `default`. The value-list layout omits IDs. CHR 6.49.18 lacks CAKE, CoDel and FQ-CoDel.
+
+PCQ limits use KiB. The native CLI stored `50K` as 50000 KiB on CHR 6.49.18, 7.17.2 and 7.25.3, and as 50 KiB on 7.26rc4. The tools send `50` for `50K`, `50KiB` or `50`. When checking saved settings, PCQ classifier order is irrelevant. CAKE overhead presets retain order and repeated VLAN tags.
 
 A CAKE preset can override manual settings, including on a copy. To replace both presets, pass `{"name":"lab-cake","cake_rtt_scheme":"none","cake_rtt":"15ms","cake_overhead_scheme":"","cake_overhead":32}` to `update_queue_type`. Check the saved values with `get_queue_type`. Other queues may share this type.
 
 [Simple queues](https://manual.mikrotik.com/docs/cli-reference/queue/simple/) accept upload/download pairs such as `1M/5M`. A single value applies in both directions. [Queue tree](https://manual.mikrotik.com/docs/cli-reference/queue/tree/) limits take a single value. Use whole seconds for burst times and increments of 0.001 for bucket sizes. `read_routeros_table` displays `0.235` for a tree bucket or simple queue total bucket. Set `as_string` to `false` with `value_name` to read the raw `235`.
 
-To clear a burst limit, use `unset: ["burst-limit"]` on the update tool. It sends `0/0` for a simple queue and `0` for a tree. A full reset also changes omitted settings. Supply `name` and the intended `disabled` state together with `target` for simple queues or `parent` for trees. For queue types, supply `name` and include `kind` when setting algorithm parameters.
+To clear a burst limit, use `unset: ["burst-limit"]` on the update tool. It sends `0/0` for a simple queue and `0` for a tree. A full reset also changes omitted settings. Supply `name` and the intended `disabled` state together with `target` for simple queues or `parent` for trees. For queue types, supply `name` and include `kind` when setting algorithm parameters. A name-only reset retains the algorithm and resets its parameters. If a write is unconfirmed, read the saved values before retrying.
 
 ## Check account limits
 
