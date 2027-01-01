@@ -2984,6 +2984,7 @@ test.each([
 );
 test("generic add validates selectors and verifies the inserted position in each supported menu", async () => {
   const examples: Record<string, Record<string, string | number | boolean>> = {
+    "/routing/bgp/evpn": { name: "ev2", instance: "lab", disabled: true },
     "/interface/vxlan/vteps": { interface: "vx57", "remote-ip": "192.0.2.7" },
     "/disk/btrfs/transfer": { type: "send", file: "disk1/new.send" },
     "/routing/pimsm/igmp-interface-template": { instance: "lab", disabled: true },
@@ -3086,7 +3087,7 @@ test("generic add validates selectors and verifies the inserted position in each
       const checks =
         menu === "/interface/vxlan/vteps"
           ? ["ipv4"]
-          : menu === "/system/keymat-provider"
+          : menu === "/system/keymat-provider" || menu === "/routing/bgp/evpn"
             ? ["1"]
             : menu === "/iot/lora/servers" || menu === "/interface/macsec"
               ? ["1", "0"]

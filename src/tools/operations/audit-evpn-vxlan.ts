@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { defineTool, READ } from "../../core/registry";
-import { scope, table, label, ip, vlan, parts, report } from "./read";
+import { missingEvpnFields } from "../../core/schema";
+import { includesId, scope, table, label, ip, vlan, parts, report } from "./read";
 
 const input = z.object({
   devices: z.array(label).min(2).max(8),
@@ -13,7 +14,7 @@ export const auditEvpnVxlan = defineTool({
   name: "audit_evpn_vxlan",
   title: "Audit EVPN and VXLAN",
   description:
-    "Compare one VNI on two to eight devices. Join configured VTEPs, learned FDB counts, bridge VLAN membership and EVPN instances. Filter by the underlay VRF with vrf. ignored_vteps lists configured destinations with a different address family. Missing FDB entries alone cannot diagnose underlay failure.",
+    "Compare one VNI on two to eight devices. Join configured VTEPs, learned FDB counts, bridge VLAN membership and EVPN instances, including VLAN and VNI ranges. missing lists absent bundle fields. evpn is null if the table is unavailable or exceeds 128 rows. Filter by the underlay VRF with vrf. ignored_vteps lists configured destinations with a different address family. Missing FDB entries alone cannot diagnose underlay failure.",
   annotations: READ,
   inputSchema: input.shape,
   async handler(a: z.infer<typeof input>, ctx) {
@@ -36,7 +37,12 @@ export const auditEvpnVxlan = defineTool({
       const [remote, fdb, evpn, vlans] = await Promise.all([
         table(c, "/interface vxlan vteps", "interface,remote-ip", { interface: iface }),
         table(c, "/interface vxlan fdb", "interface,remote-ip", { interface: iface }),
-        table(c, "/routing bgp evpn", "name,vni,vrf,disabled", { vni: String(a.vni) }),
+        // RouterOS equality misses individual members of multi-VNI rows.
+        table(
+          c,
+          "/routing bgp evpn",
+          "name,vni,vrf,disabled,instance,rd,import.route-targets,export.route-targets",
+        ),
         a.vlan_id ? table(c, "/interface bridge vlan", "vlan-ids,tagged,untagged,bridge") : null,
       ]);
       const family = rows?.[0]?.["vteps-ip-version"];
@@ -51,13 +57,24 @@ export const auditEvpnVxlan = defineTool({
       sites.push({
         device: c.device,
         tunnel: rows?.[0],
-        evpn,
+        evpn:
+          evpn
+            ?.filter((r) => includesId(r.vni, a.vni))
+            .map((r) => ({
+              ".id": r[".id"],
+              name: r.name,
+              instance: r.instance,
+              vni: r.vni,
+              vrf: r.vrf,
+              disabled: r.disabled,
+              missing: missingEvpnFields(r),
+            })) ?? null,
         fdb_count: fdb?.length,
         ignored_vteps: ignored,
         unobserved_vteps: remote && fdb ? a.expected_vteps.filter((v) => !seen.has(v)) : null,
         vlan_rows: vlans?.filter(
           (v) =>
-            parts(v["vlan-ids"]).includes(String(a.vlan_id)) &&
+            includesId(v["vlan-ids"], a.vlan_id) &&
             [...parts(v.tagged), ...parts(v.untagged)].includes(iface),
         ),
       });

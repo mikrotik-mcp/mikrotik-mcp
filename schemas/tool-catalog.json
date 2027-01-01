@@ -2842,7 +2842,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Compare one VNI on two to eight devices. Join configured VTEPs, learned FDB counts, bridge VLAN membership and EVPN instances. Filter by the underlay VRF with vrf. ignored_vteps lists configured destinations with a different address family. Missing FDB entries alone cannot diagnose underlay failure.",
+      "description": "Compare one VNI on two to eight devices. Join configured VTEPs, learned FDB counts, bridge VLAN membership and EVPN instances, including VLAN and VNI ranges. missing lists absent bundle fields. evpn is null if the table is unavailable or exceeds 128 rows. Filter by the underlay VRF with vrf. ignored_vteps lists configured destinations with a different address family. Missing FDB entries alone cannot diagnose underlay failure.",
       "inputSchema": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

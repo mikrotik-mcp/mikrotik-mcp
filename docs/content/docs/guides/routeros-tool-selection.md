@@ -2961,6 +2961,30 @@ For example, to add a [remote VTEP](https://manual.mikrotik.com/docs/cli-referen
 
 [RouterOS ignores destinations of the opposite family](https://manual.mikrotik.com/docs/bridging-and-switching/vxlan/). Check `ignored_vteps` in `audit_evpn_vxlan` after changing a tunnel address. A null result means the address family or the remote table could not be verified. An empty list alone does not establish connectivity.
 
+### EVPN bundles
+
+Use the exact BGP instance name. A single VNI can use automatic route targets. For [an EVPN bundle](https://manual.mikrotik.com/docs/cli-reference/routing/bgp/evpn/), specify a route distinguisher and both route target lists before enabling it. For example, stage this entry with `add_routeros_item`.
+
+```json
+{
+  "menu": "/routing/bgp/evpn",
+  "confirm_menu": "/routing/bgp/evpn",
+  "properties": {
+    "name": "tenant-a",
+    "instance": "fabric",
+    "vni": "1010-1020,1030",
+    "rd": "192.0.2.1:1010",
+    "import.route-targets": "65011:1010,65011:1030",
+    "export.route-targets": "65011:1010",
+    "disabled": true
+  }
+}
+```
+
+Use decimal values without leading zeroes to avoid octal conversion. RouterOS accepts unsigned 32-bit EVPN identifiers, while VXLAN interfaces use 1..16777215. A two-byte AS allows a 32-bit suffix. A four-byte AS or IPv4 address allows 0..65535.
+
+Check `rd`, `import.route-targets` and `export.route-targets` with `read_routeros_table` before using `set_routeros_item_enabled`. Reset clears omitted targets. In `audit_evpn_vxlan`, VNI 1015 matches this bundle. Check `missing` for absent fields. An empty `evpn` list means no match. A null result means the table was unavailable or exceeded the 128-row audit limit.
+
 ## Reset one disabled firewall rule
 
 Use `reset_routeros_properties` for a static, disabled rule in the IPv4 or IPv6 `filter`, `nat`, `mangle` or `raw` table, or in Bridge `filter` or `nat`. Use `reset_firewall_rule_counters` to clear counters alone. Resetting rule properties can remove match conditions and broaden a rule. The existing comment can survive a reset. Supply `"comment": ""` to clear it.

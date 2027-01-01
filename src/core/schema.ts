@@ -989,6 +989,65 @@ const asText = z
       ? asPlain.safeParse(hi).success
       : hi! <= 65535 && lo <= 65535 && (hi !== 0 || lo !== 0);
   }, "Expected AS-Plain or AS-Dot with two 16-bit components.");
+const evpnNumber = /^(?:0|[1-9]\d{0,9}|0x[\da-f]{1,8})$/i;
+export const evpnVni = z
+  .string()
+  .refine((value) =>
+    value.split(",").every((item) => {
+      const [lo, hi = lo, extra] = item.split("-");
+      return (
+        extra === undefined &&
+        !!lo &&
+        !!hi &&
+        evpnNumber.test(lo) &&
+        evpnNumber.test(hi) &&
+        Number(lo) <= Number(hi) &&
+        Number(hi) <= 4294967295
+      );
+    }),
+  )
+  .describe(
+    "Use unsigned 32-bit VNIs or ascending ranges, e.g. 1010,1020-1030. Avoid leading zeroes. VXLAN uses 1..16777215. Enabled bundles require rd and explicit import and export route targets.",
+  );
+
+// Four-byte administrators leave only 16 bits for the assigned number.
+function validEvpnTarget(value: string) {
+  const [admin, assigned, extra] = value.split(":");
+  if (!admin || !assigned || extra !== undefined || !evpnNumber.test(assigned)) return false;
+  const asn = admin.replace(/L$/i, "");
+  if (evpnNumber.test(asn) && Number(asn) <= 4294967295) {
+    return Number(assigned) <= (asn === admin && Number(asn) <= 65535 ? 4294967295 : 65535);
+  }
+  const dot = admin.split(".");
+  return (
+    Number(assigned) <= 65535 &&
+    (z.ipv4().safeParse(admin).success ||
+      (dot.length === 2 && dot.every((n) => evpnNumber.test(n) && Number(n) <= 65535)))
+  );
+}
+export const evpnRd = z
+  .string()
+  .refine(validEvpnTarget)
+  .describe(
+    "Use one route distinguisher such as 192.0.2.1:1010 or 65011:1010. A four-byte AS or IPv4 address allows a suffix of 0..65535.",
+  );
+export const evpnTargets = z
+  .string()
+  .refine((value) => value.split(",").every(validEvpnTarget))
+  .describe(
+    "Use comma-separated route targets, e.g. 65011:1010,65011:1020. A four-byte AS or IPv4 address allows a suffix of 0..65535.",
+  );
+
+export const evpnBundleFields = ["rd", "import.route-targets", "export.route-targets"];
+/** RouterOS derives automatic route targets only for single-VNI entries. */
+export function missingEvpnFields(row: Record<string, string | number | boolean>) {
+  const vni = String(row.vni ?? "");
+  const [lo, hi] = vni.split("-");
+  return vni.includes(",") || (hi !== undefined && Number(lo) !== Number(hi))
+    ? evpnBundleFields.filter((key) => !String(row[key] ?? "").trim())
+    : [];
+}
+
 export const bgpAs = z
   .union([asPlain, asText])
   .describe(

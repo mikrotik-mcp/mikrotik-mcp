@@ -1,4 +1,5 @@
 /** BGP — `/routing bgp` (connections, templates, sessions, advertisements) — RouterOS v7. */
+import { projectedRows } from "./_projected-rows";
 import { bgpOutputFile, bgpFileError, checkBgpOutput } from "./_bgp-output";
 import { resolveSingleRowId, clearRowCredentials } from "./_row-operation";
 import { prepareRename, replacementName } from "./_checked-write";
@@ -20,6 +21,8 @@ import {
 } from "../core/registry";
 import {
   bgpRouteLimit,
+  missingEvpnFields,
+  evpnBundleFields,
   bgpAs,
   bgpConfederationAs,
   bgpAllowAs,
@@ -130,6 +133,44 @@ export async function bgpReferenceError(
       if (count !== "1") return `Error: Supply an exact existing name for ${k}.`;
     }
   }
+}
+
+/** Evaluate the resulting bundle before editing, copying or activating a row. */
+export async function evpnError(
+  ctx: ToolContext,
+  changes: Record<string, string | number | boolean>,
+  source?: string,
+  unset: string[] = [],
+) {
+  const reference = await bgpReferenceError(ctx, changes);
+  if (reference) return reference;
+  if (changes.disabled === true || unset.includes("vni")) return;
+  const fields = ["vni", ...evpnBundleFields];
+  let prior: Record<string, string> | undefined;
+  if (source) {
+    if (
+      changes.disabled !== false &&
+      !changes["copy-from"] &&
+      !fields.some((key) => changes[key] !== undefined || unset.includes(key))
+    )
+      return;
+    const rows = await projectedRows(
+      new Cmd("/routing bgp evpn print"),
+      [".id", "disabled", ...fields],
+      ctx,
+      new Cmd("where").set(".id", source),
+    );
+    prior = rows?.[0];
+    if (rows?.length !== 1 || !prior || prior[".id"]?.toUpperCase() !== source.toUpperCase())
+      return "Error: Could not verify the EVPN row. No change sent.";
+    if (changes.disabled === undefined && (prior.disabled === "true" || prior.disabled === "yes"))
+      return;
+  }
+  const next = { ...prior, ...changes };
+  for (const key of unset) delete next[key];
+  const missing = missingEvpnFields(next);
+  if (missing.length)
+    return `Error: Supply ${missing.join(", ")} for the EVPN bundle or stage it disabled.`;
 }
 
 async function bgpSettings(ctx: ToolContext, a: Record<string, unknown>, template = false) {

@@ -1623,7 +1623,9 @@ test("every state action checks the ID and resulting disabled flag on its exact 
       const familyCheck = menu === "/interface/vxlan/vteps" && enabled;
       const checks = familyCheck
         ? ['[{".id":"*2","interface":"vx1","remote-ip":"192.0.2.7","dynamic":false}]', "ipv4"]
-        : [];
+        : menu === "/routing/bgp/evpn" && enabled
+          ? ['[{".id":"*2","vni":["300"]}]']
+          : [];
       for (const reply of ["1", ...checks, "0", netinstall ? "enabled" : "", "1"])
         command.mockResolvedValueOnce(reply);
       expect(
@@ -1641,6 +1643,20 @@ test("every state action checks the ID and resulting disabled flag on its exact 
   }
 });
 
+test("an incomplete EVPN bundle stays disabled", async () => {
+  command
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce('[{".id":"*2","vni":["300","400-450"],"disabled":true}]');
+  expect(
+    await run("set_routeros_item_enabled", {
+      menu: "/routing/bgp/evpn",
+      id: "*2",
+      enabled: true,
+      confirm: true,
+    }),
+  ).toContain("Supply rd");
+  expect(command).toHaveBeenCalledTimes(2);
+});
 test("every ordered menu is discoverable and rejects cross-row ambiguity", async () => {
   for (const menu of moveMenus) {
     expect(cliToolForQuery(`${menu}/move`)).toBe("move_routeros_item");

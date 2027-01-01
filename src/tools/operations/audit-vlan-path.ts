@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { defineTool, READ } from "../../core/registry";
-import { flag, parts, vlan, label, table, scope, report } from "./read";
+import { flag, parts, includesId, vlan, label, table, scope, report } from "./read";
 
 const input = z.object({
   vlan_id: vlan,
@@ -58,14 +58,7 @@ export const auditVlanPath = defineTool({
       const [vlans, ports] = cache.get(key)!;
       const port = ports?.find((p) => p.interface === h.port);
       const memberships = (id: number) =>
-        vlans?.filter(
-          (v) =>
-            !flag(v.disabled) &&
-            parts(v["vlan-ids"]).some((s) => {
-              const [lo, hi] = s.split("-");
-              return +lo! <= id && id <= Number(hi ?? lo);
-            }),
-        );
+        vlans?.filter((v) => !flag(v.disabled) && includesId(v["vlan-ids"], id));
       const member = (id: number, mode: string) =>
         memberships(id)?.some((v) => parts(v[`current-${mode}`] || v[mode]).includes(h.port));
       const problems = [];

@@ -15,6 +15,16 @@ export const parts = (v: string | undefined) =>
     .split(/[,;]/)
     .map((x) => x.trim())
     .filter(Boolean);
+/** Match a member of a RouterOS VLAN or VNI list without expanding ranges. */
+export function includesId(value: string | undefined, id: number | undefined) {
+  return (
+    id !== undefined &&
+    parts(value).some((item) => {
+      const range = /^(\d+)(?:-(\d+))?$/.exec(item);
+      return range && Number(range[1]) <= id && id <= Number(range[2] ?? range[1]);
+    })
+  );
+}
 export type Row = Record<string, string>;
 
 export function scope(names: string[], tool: string, ctx: ToolContext) {

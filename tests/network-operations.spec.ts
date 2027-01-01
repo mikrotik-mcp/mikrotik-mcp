@@ -884,6 +884,51 @@ test("VXLAN audit recognizes both VRF spellings and identifies ignored remote fa
     expect(site).toMatchObject({ tunnel: { name: "vx6" }, ignored_vteps: ["192.0.2.3"] });
 });
 
+test.each([140, 141, 145, 150, 151, 160, 171, 180])(
+  "audit_evpn_vxlan checks list and range membership for %i",
+  async (id) => {
+    command.mockImplementation(async (cmd, c) => {
+      if (cmd.includes("/interface vxlan find")) return '[{"name":"vx"}]';
+      if (cmd.includes("/routing bgp evpn find")) {
+        if (c.device === "core") return "overflow";
+        if (cmd.includes("evpn find where vni=")) return "[]";
+        return JSON.stringify([
+          {
+            name: "bundle",
+            vni: ["141-150"],
+            rd: "192.0.2.1:15",
+            "export.route-targets": ["64510:1"],
+          },
+          { name: "mixed", vni: ["160", "171-180"] },
+          { name: "exact", vni: id },
+        ]);
+      }
+      if (cmd.includes("/interface bridge vlan find"))
+        return JSON.stringify([
+          { "vlan-ids": ["141-150", "160", "171-180"], tagged: ["vx"] },
+          { "vlan-ids": ["140-151-160"], untagged: ["vx"] },
+        ]);
+      return "[]";
+    });
+    const result = await json("audit_evpn_vxlan", {
+      devices: ["edge", "core"],
+      vni: id,
+      vlan_id: id,
+    });
+    const [site, core] = result.sites;
+    const bundle = id >= 141 && id <= 150;
+    const mixed = id === 160 || id >= 171;
+    expect(site.evpn.map((r: { name: string }) => r.name)).toEqual([
+      ...(bundle ? ["bundle"] : mixed ? ["mixed"] : []),
+      "exact",
+    ]);
+    if (bundle) expect(site.evpn[0].missing).toEqual(["import.route-targets"]);
+    expect(site.evpn.at(-1).missing).toEqual([]);
+    expect(site.vlan_rows).toHaveLength(bundle || mixed ? 1 : 0);
+    expect(core.evpn).toBeNull();
+  },
+);
+
 test("audit_evpn_vxlan handles scoped evidence", async () => {
   command.mockResolvedValue("[]");
   const r = await json("audit_evpn_vxlan", { devices: ["edge", "core"], vni: 120 });

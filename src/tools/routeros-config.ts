@@ -48,7 +48,7 @@ import {
 } from "./_firewall-reset";
 import { hostVlan, switchMatches, switchDropVerified } from "./_switch-update";
 import { capsUnused, profileReset, sharedCapsProfile } from "./_profile-reset";
-import { bgpTcpKey, bgpReferenceError } from "./routing-bgp";
+import { bgpTcpKey, bgpReferenceError, evpnError } from "./routing-bgp";
 import { isPonChange, ponInputs, writePon } from "./_pon";
 import {
   cmrActions,
@@ -312,6 +312,9 @@ import {
   bgpRouteLimit,
   bgpAs,
   bgpConfederationAs,
+  evpnVni,
+  evpnRd,
+  evpnTargets,
   bgpAllowAs,
   bgpHoldTime,
   bgpKeepaliveTime,
@@ -1699,6 +1702,12 @@ const propertyValidators: Readonly<Record<string, Readonly<Record<string, z.ZodT
     bandwidth: teBandwidth,
     "bandwidth-limit": tePercent,
     "auto-bandwidth-reserve": tePercent,
+  },
+  "/routing/bgp/evpn": {
+    vni: scalarText(evpnVni),
+    rd: evpnRd,
+    "import.route-targets": evpnTargets,
+    "export.route-targets": evpnTargets,
   },
   "/routing/bgp/instance": { multipath: scaledUint32 },
   "/system/console": { channel: scaledUint32 },
@@ -4513,6 +4522,18 @@ async function applyFields(
       else cmd.set(propertyName(key), scalar);
     } else
       return "Error: Property is unavailable for this menu. Omit properties to inspect accepted fields.";
+  }
+  if (menu === "/routing/bgp/evpn") {
+    const source = row ?? changes["copy-from"];
+    if (spec === rowAddFields[menu] && !source && !changes.instance)
+      return "Error: Supply the BGP instance.";
+    const problem = await evpnError(
+      ctx,
+      changes,
+      typeof source === "string" ? source : undefined,
+      unset,
+    );
+    if (problem) return problem;
   }
   if (menu === "/interface/bridge/port") {
     const problem = await bridgePortCostError(

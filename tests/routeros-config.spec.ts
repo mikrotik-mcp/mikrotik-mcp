@@ -95,6 +95,10 @@ const dudeCases: typeof hotspotCases = [
 const dashboardMenu = "/system/dashboard/settings";
 const wifiHistoryMenu = "/interface/wifi/dashboard/settings";
 function sample(menu: string, spec: FieldList) {
+  if (menu === "/routing/bgp/evpn" && spec === rowSetFields[menu])
+    return { properties: { disabled: true }, expected: "disabled=yes" };
+  if (menu === "/routing/bgp/evpn" && spec === rowAddFields[menu])
+    return { properties: { instance: "lab" }, expected: "instance=lab" };
   if (menu === vtepMenu)
     return {
       properties: { interface: "vx57", "remote-ip": "192.0.2.3" },
@@ -986,6 +990,96 @@ test("hardware switch menus separate settings, row changes and creation", async 
   expect(command).not.toHaveBeenCalled();
 });
 
+test("EVPN validates exact instances and list syntax before creating bundles", async () => {
+  const menu = "/routing/bgp/evpn";
+  const add = (properties: Record<string, unknown>) =>
+    run("add_routeros_item", { menu, confirm_menu: menu, properties });
+  expect(await add({ vni: 1010 })).toContain("instance");
+  for (const rd of [
+    "1:2:3",
+    "1.2:65536",
+    "1L:65536",
+    "65536:65536",
+    "192.0.2.1:65536",
+    "1:4294967296",
+    "4294967296:1",
+    "1:2,2:3",
+  ]) {
+    expect(await add({ instance: "lab", rd })).toContain("Error: rd");
+  }
+  expect(await add({ instance: "lab", "export.route-targets": "65011:2,1.3:65536" })).toContain(
+    "Error: export.route-targets",
+  );
+  for (const vni of ["0012", "1,", "1--2", "0x100000000", "11-10", "-1", 4294967296, "12,13.4"]) {
+    expect(await add({ instance: "lab", vni, disabled: true })).toContain("Error: vni");
+  }
+  expect(command).not.toHaveBeenCalled();
+  command.mockResolvedValueOnce("0");
+  expect(await add({ instance: "la", vni: 10 })).toContain("exact");
+  for (const vni of ["1010-1020", "1,2", "0x11-0x13,4294967295"]) {
+    command.mockResolvedValueOnce("1");
+    expect(await add({ instance: "lab", vni })).toContain(
+      "rd, import.route-targets, export.route-targets",
+    );
+  }
+  expect(command).toHaveBeenCalledTimes(4);
+  for (const properties of [
+    { vni: 1010 },
+    { vni: "1010-1010" },
+    {
+      vni: "0x11-0x12",
+      rd: "65535:4294967295",
+      "import.route-targets": "65535L:321,1.2:10,0xFFFFFFFF:1",
+      "export.route-targets": "0x5:0x5",
+    },
+    { vni: "1010-1020", disabled: true },
+    {
+      vni: "1010-1020",
+      rd: "192.0.2.1:1",
+      "import.route-targets": "65011:1,65011:2",
+      "export.route-targets": "65011:3",
+    },
+  ]) {
+    command.mockResolvedValueOnce("1").mockResolvedValueOnce("*F").mockResolvedValueOnce("1");
+    expect(await add({ instance: "lab", ...properties })).toContain("verified *F");
+  }
+});
+
+test("EVPN partial changes account for inherited targets, explicit unsets and the selected ID", async () => {
+  const menu = "/routing/bgp/evpn";
+  const args = { menu, id: "*A", confirm_target: `${menu} *A` };
+  const row = {
+    ".id": "*A",
+    vni: ["1010-1020"],
+    rd: "65011:1",
+    "import.route-targets": ["65011:2"],
+    "export.route-targets": ["65011:3"],
+  };
+  command.mockResolvedValueOnce(JSON.stringify([row]));
+  expect(await run("edit_routeros_item", { ...args, unset: ["rd"] })).toContain("Supply rd");
+  command.mockResolvedValueOnce(JSON.stringify([{ ...row, ".id": "*B" }]));
+  expect(await run("edit_routeros_item", { ...args, properties: { disabled: false } })).toContain(
+    "Could not verify",
+  );
+  command.mockResolvedValueOnce(JSON.stringify([{ ...row, rd: undefined, disabled: true }]));
+  expect(
+    await run("add_routeros_item", {
+      menu,
+      confirm_menu: menu,
+      properties: { "copy-from": "*A", name: "copy", disabled: false },
+    }),
+  ).toContain("Supply rd");
+  expect(command).toHaveBeenCalledTimes(3);
+  command
+    .mockResolvedValueOnce(JSON.stringify([row]))
+    .mockResolvedValueOnce("1")
+    .mockResolvedValueOnce("")
+    .mockResolvedValueOnce("1");
+  expect(
+    await run("edit_routeros_item", { ...args, properties: { vni: 1010 }, unset: ["rd"] }),
+  ).toContain("accepted");
+});
+
 test("add selectors never become editable or resettable fields", () => {
   for (const fields of [rowEditFields, rowSetFields, resetFields])
     for (const spec of Object.values(fields))
@@ -1020,6 +1114,7 @@ test("all creation menus discover their own fields and check the returned stable
               : sample(menu, spec);
     expect(cliToolForQuery(`${menu}/add`)).toBe("add_routeros_item");
     const find = "/disk btrfs subvolume find where fs=data and fullname=sub";
+    if (menu === "/routing/bgp/evpn") command.mockResolvedValueOnce("1");
     if (subvolume) command.mockResolvedValueOnce("0").mockResolvedValueOnce("*E");
     if (menu === vtepMenu) command.mockResolvedValueOnce("ipv4");
     if (transfer || mappingRows.includes(menu)) command.mockResolvedValueOnce("0");
@@ -1043,6 +1138,9 @@ test("all creation menus discover their own fields and check the returned stable
     const path = `/${menu.slice(1).replaceAll("/", " ")}`;
     expect(command.mock.calls.map(([text]) => text)).toEqual([
       ...(menu === vtepMenu ? [vtepParent] : []),
+      ...(menu === "/routing/bgp/evpn"
+        ? ['/routing bgp instance print count-only where name="lab"']
+        : []),
       ...(transfer ? ["/file print count-only where name=disk1/out.send"] : []),
       ...(menu === provider
         ? ["/certificate print count-only where name=lab-cert and private-key=yes"]
