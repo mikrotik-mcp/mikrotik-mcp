@@ -25,7 +25,7 @@ test("get selected static DNS properties distinguishes empty, absent and mismatc
     "forward-to": "",
     "match-subdomain": "true",
   });
-  expect(exec.mock.calls[0][0]).toContain("where .id=*A");
+  expect(exec.mock.calls[0][0]).toContain("proplist=forward-to,match-subdomain where .id=*A");
   expect(await run("get_dns_static", args)).toContain("not found");
   expect(await run("get_dns_static", args)).toMatch(/^Error:/);
   await expect(run("get_dns_static", { ...args, fields: ["name;:put"] })).rejects.toThrow();
@@ -68,4 +68,13 @@ test("list static forwarding targets by exact group without resolving them", asy
   expect(exec).toHaveBeenCalledTimes(1);
   exec.mockResolvedValueOnce("failure: unsupported");
   expect(await run("list_dns_static", { forwarding_fields: true })).toMatch(/^Error:/);
+});
+
+test("requests forward-to explicitly even for an exact name on CHR", async () => {
+  exec.mockResolvedValueOnce("2:*1,6:ex.org,0:,3:FWD,6:secure,0:,5:false,");
+  const result = await run("list_dns_static", { exact_name: "ex.org", forwarding_fields: true });
+  expect(JSON.parse(result)[0]["forward-to"]).toBe("secure");
+  expect(exec.mock.calls[0][0]).toContain(
+    'proplist=name,regexp,type,forward-to,match-subdomain,disabled where name="ex.org"',
+  );
 });

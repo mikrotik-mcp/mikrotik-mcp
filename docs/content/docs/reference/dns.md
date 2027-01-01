@@ -224,6 +224,7 @@ Lists all hostnames currently held in the router's DNS resolver cache (`/ip dns 
 
 | Parameter       | Required | Definition                                                                                                |
 | --------------- | -------- | --------------------------------------------------------------------------------------------------------- |
+| `exact_name`    | No       | Exact DNS cache hostname, combined with any answer filter. `{"type":"string","minLength":1}`              |
 | `all_records`   | No       | Read /ip dns cache all, including answer data. `{"type":"boolean"}`                                       |
 | `answer`        | No       | Exact answer data. Implies all_records. `{"type":"string","minLength":1}`                                 |
 | `answer_prefix` | No       | Literal answer prefix, e.g. 192.0.2. or 2001:db8:. Implies all_records. `{"type":"string","minLength":1}` |
@@ -244,6 +245,7 @@ Reports DNS cache utilization metrics — extracts cache-size, cache-used, and c
 
 | Parameter       | Required | Definition                                                                                                |
 | --------------- | -------- | --------------------------------------------------------------------------------------------------------- |
+| `exact_name`    | No       | Exact DNS cache hostname, combined with any answer filter. `{"type":"string","minLength":1}`              |
 | `all_records`   | No       | Read /ip dns cache all, including answer data. `{"type":"boolean"}`                                       |
 | `answer`        | No       | Exact answer data. Implies all_records. `{"type":"string","minLength":1}`                                 |
 | `answer_prefix` | No       | Literal answer prefix, e.g. 192.0.2. or 2001:db8:. Implies all_records. `{"type":"string","minLength":1}` |

@@ -133,3 +133,19 @@ test("exact answer and complete cache reads distinguish missing data from errors
   command.mockResolvedValueOnce("cache-size: 4MiB").mockResolvedValueOnce("failure: unsupported");
   expect(await run("get_dns_cache_statistics", { answer: "a" })).toContain("Error:");
 });
+
+test("cache reads and counts select the same exact host alongside answer filters", async () => {
+  const filter = { exact_name: "a.test", answer: "192.0.2.1" };
+  command
+    .mockResolvedValueOnce("data=192.0.2.1")
+    .mockResolvedValueOnce("cache-size: 4MiB")
+    .mockResolvedValueOnce("1");
+  await run("get_dns_cache", filter);
+  await run("get_dns_cache_statistics", filter);
+  expect(command.mock.calls[0][0]).toBe(
+    "/ip dns cache all print detail where name=a.test and data=192.0.2.1",
+  );
+  expect(command.mock.calls[2][0]).toBe(
+    "/ip dns cache all print count-only where name=a.test and data=192.0.2.1",
+  );
+});

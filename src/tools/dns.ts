@@ -108,6 +108,12 @@ const recordFields = {
   disabled: z.boolean().optional(),
 };
 const cacheFilters = {
+  exact_name: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe("Exact DNS cache hostname, combined with any answer filter."),
   all_records: z.boolean().optional().describe("Read /ip dns cache all, including answer data."),
   answer: z.string().min(1).optional().describe("Exact answer data. Implies all_records."),
   answer_prefix: z
@@ -125,10 +131,12 @@ function cacheRead(a: z.infer<z.ZodObject<typeof cacheFilters>>, count: boolean)
   const cmd = new Cmd(all ? "/ip dns cache all print" : "/ip dns cache print").raw(
     count ? "count-only" : all ? "detail" : undefined,
   );
-  if (a.answer !== undefined) cmd.raw("where").set("data", a.answer);
+  if (a.exact_name) cmd.raw("where").set("name", a.exact_name);
+  const clause = a.exact_name ? "and" : "where";
+  if (a.answer !== undefined) cmd.raw(clause).set("data", a.answer);
   if (a.answer_prefix !== undefined) {
     const literal = a.answer_prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    cmd.raw(`where data~${quoted(`^${literal}`)}`);
+    cmd.raw(clause).raw(`data~${quoted(`^${literal}`)}`);
   }
   return cmd.build();
 }
@@ -638,7 +646,9 @@ export const dnsTools: ToolModule = [
       }
       if (a.forwarding_fields || a.forward_to) {
         const rows = await projectedRecords(
-          new Cmd("/ip dns static print as-value").raw(where),
+          new Cmd("/ip dns static print as-value")
+            .set("proplist", "name,regexp,type,forward-to,match-subdomain,disabled")
+            .raw(where),
           [".id", "name", "regexp", "type", "forward-to", "match-subdomain", "disabled"],
           ctx,
         );
@@ -684,7 +694,10 @@ export const dnsTools: ToolModule = [
       ctx.info(`Getting static DNS entry details: entry_id=${a.entry_id}`);
       if (a.fields) {
         const rows = await projectedRecords(
-          new Cmd("/ip dns static print as-value where").set(".id", a.entry_id),
+          new Cmd("/ip dns static print as-value")
+            .set("proplist", [...new Set(a.fields)].join(","))
+            .raw("where")
+            .set(".id", a.entry_id),
           [".id", ...new Set<string>(a.fields)],
           ctx,
         );
@@ -858,7 +871,10 @@ export const dnsTools: ToolModule = [
 
       // Add the live count of cached entries.
       const count = (await executeMikrotikCommand(read, ctx)).trim();
-      if (looksLikeError(count) || (read.includes("cache all") && !/^\d+$/.test(count)))
+      if (
+        looksLikeError(count) ||
+        ((a.exact_name || read.includes("cache all")) && !/^\d+$/.test(count))
+      )
         return "Error: DNS cache count unavailable.";
       const entryLine = /^\d+$/.test(count) ? `cached-entries: ${count}\n` : "";
 
