@@ -2985,7 +2985,7 @@ On tables with a public `name` column, `read_routeros_table` can resolve [item n
 
 Use the full name with its original case. For files supply the full path, even when the displayed name is relative. A name must match exactly one row. If several rows share a name, use `ids_only` with a name filter and select a stable ID from the results.
 
-A `from` list accepts up to 100 distinct rows. Filtering keeps the requested order before pagination unless you specify sorting. The tool rejects abbreviated names, numeric console positions, duplicate selections and a name that points to an ID already in the list. A missing name stops the read.
+A `from` list accepts up to 100 distinct rows. Filtering keeps the requested order before pagination unless you specify sorting. The tool rejects abbreviated names, numeric console positions, duplicate selections and a name that points to an ID already in the list. A missing name stops the read. On CHR 6.49.18 and 7.17.2 the tool compares each resolved ID individually because a list of quoted IDs can return zero matches.
 
 ## Compare public table fields
 

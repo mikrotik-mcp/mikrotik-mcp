@@ -11835,6 +11835,31 @@ test("mixed from resolves names in one read before applying the filter and page"
   expect(command.mock.calls[1]?.[0]).toContain(':foreach ref in={"*B";"*A";"*C"}');
   expect(command.mock.calls[1]?.[0]).toContain("[:pick $ids 1 2]");
 });
+test.each([
+  [6, 49, 18],
+  [7, 17, 2],
+])("RouterOS %i.%i.%i matches from IDs by equality before paging", async (major, minor, patch) => {
+  Object.assign(version, { major, minor, patch });
+  try {
+    command
+      .mockResolvedValueOnce("id=*b")
+      .mockResolvedValueOnce('{"total":2,"rows":[{".id":"*A","name":"lab"}]}');
+    await run("read_routeros_table", {
+      menu: "/interface/bridge",
+      from: ["Lab", "*a"],
+      fields: ["name"],
+      where: "!disabled",
+      offset: 1,
+      limit: 1,
+    });
+    const cmd = command.mock.calls[1]?.[0];
+    expect(cmd).toContain('find where !disabled and (.id="*B" or .id="*A")');
+    expect(cmd).toContain(':foreach ref in={"*B";"*A"}');
+    expect(cmd).toContain("[:pick $ids 1 2]");
+  } finally {
+    version.major = 7;
+  }
+});
 test("file names retain case-sensitive handles and member names are escaped", async () => {
   command.mockResolvedValueOnce("id=**AbCd").mockResolvedValueOnce("1");
   await run("read_routeros_table", { menu: "/file", from: ['Dir/A"; :put $x'], count_only: true });

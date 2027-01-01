@@ -860,6 +860,7 @@ export const inventoryTools: ToolModule = [
       const pool =
         a.menu === "/ip/pool" || a.menu === "/ipv6/pool" ? missingPoolFields[a.menu] : undefined;
       const version =
+        from ||
         route ||
         previous ||
         container ||
@@ -1264,7 +1265,14 @@ export const inventoryTools: ToolModule = [
       if (from && !resolved)
         return "Error: Each name must resolve to one distinct row. Check spelling or use stable IDs.";
       const requested = resolved ? `{${resolved.map((id) => quoted(id)).join(";")}}` : undefined;
-      if (requested) conditions.push(`.id in ${requested}`);
+      if (requested && resolved) {
+        // CHR 6.49.18 and 7.17.2 silently miss IDs in a string array.
+        conditions.push(
+          isRouterOS6Or7172(version)
+            ? `(${resolved.map((id) => `.id=${quoted(id)}`).join(" or ")})`
+            : `.id in ${requested}`,
+        );
+      }
       const where = conditions.length ? ` where ${conditions.join(" and ")}` : "";
       const path = a.menu.replaceAll("/", " ").trimStart();
       const base = `/${path}`;
