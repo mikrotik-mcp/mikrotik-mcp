@@ -738,7 +738,7 @@ Use `exact_dst` on `list_routes` or `list_ipv6_routes`, or filter by `dst-addres
 
 RouterOS 7 can store `2001:db8::27` and `2001:db8::27/128` as separate destinations. Keep the suffix returned for the selected row. RouterOS 6 stores bare hosts as full-width prefixes, so exact lookups there add `/32` or `/128` when needed. Expanded IPv6 input also works for `get_ipv6_route` and exact filters. Regular expressions match the router's spelling.
 
-For route flags, `where: "disabled=yes"` selects disabled entries. Use `!disabled` to include entries where the flag is absent. An explicit `disabled=no` requires a stored negative value and can miss dynamic entries. In text comparisons such as `comment="yes"`, the value remains a string.
+For routes, [interfaces](https://manual.mikrotik.com/docs/cli-reference/interface/) and [DHCP servers](https://manual.mikrotik.com/docs/cli-reference/ip/dhcp-server/), `where: "disabled=yes"` selects disabled entries. The tool sends native boolean comparisons for common flags because RouterOS 6.49.18 and 7.17.2 can miss matches when the value is quoted. Use `!disabled` to include entries where the flag is absent. An explicit `disabled=no` requires a stored negative value and can miss dynamic entries. In text comparisons such as `comment="yes"`, the value remains a string.
 
 ## Reset a static route
 
@@ -1908,7 +1908,11 @@ Keep a separate management path available. Inspect the chip and list the current
 - Use `manage_switch_port_isolation_rule` for [CRS isolation rules](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/port-isolation/). Add with `ports` and `type` (`src` for ingress, `dst` for egress). For the [DHCP example](https://manual.mikrotik.com/docs/bridging-and-switching/user-guides/crs1xx-2xx-series-switches-examples/), set `protocol_type: "dhcpv4"`, `traffic_type: ""` and `registration_status: ""` explicitly. Omitting either mask leaves its default on creation.
 - Use a fresh static row `id` with `action: "set"` or `"remove"`. On fixed port tables use `update_switch_port_isolation` with `isolation_id` instead. An empty `forwarding_override` can block all forwarding. Clearing the override restores default forwarding.
 
+On CRS1xx/2xx, [switch settings](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/) apply to the whole chip. Use `read_routeros_settings` with `menu: "/interface/ethernet/switch"` and `fields: ["name", "bridge-type", "unicast-fdb-timeout"]`. For a switch table, use `read_routeros_table` with a row ID for single-chip lookups. Run `describe_routeros_fields` with `operation: "get"` and `live: true` to check the layout.
+
 ### Port QoS, schedules and drop counters
+
+Read `ingress-customer-tpid` and `ingress-customer-tpid-override` together with `read_routeros_table` on `/interface/ethernet/switch/port` to compare the effective value with the configured override. The effective TPIDs, `learn` and `isolation-leakage-profile` are read-only.
 
 For [CRS switch ports](https://manual.mikrotik.com/docs/cli-reference/interface/ethernet/switch/port/), use `update_switch_port` with the exact `port_id`. Check the chip capabilities and existing values before changing forwarding.
 

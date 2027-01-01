@@ -92,8 +92,11 @@ import {
 export { inventoryFields };
 
 type Menu = keyof typeof tableQueryFields;
+const commonFlags = new Set(
+  "default disabled dynamic inactive invalid managed running slave".split(" "),
+);
 const routeFlags = new Set(
-  "active bgp bgp-mpls-vpn bgp-net blackhole connect dhcp disabled dynamic ecmp evpn filtered hw-offloaded inactive is-is isis ldp-address ldp-mapping modem ospf rip slaac static unreachable vpn".split(
+  "active bgp bgp-mpls-vpn bgp-net blackhole connect dhcp ecmp evpn filtered hw-offloaded is-is isis ldp-address ldp-mapping modem ospf rip slaac static unreachable vpn".split(
     " ",
   ),
 );
@@ -1307,7 +1310,11 @@ export const inventoryTools: ToolModule = [
         }
         if ((operator === "=" || operator === "!=") && typeof value === "string") {
           // Quoted yes/no can miss on older CHR. Keep explicit no distinct from !flag.
-          if ((route || a.menu === "/routing/route") && routeFlags.has(key)) {
+          if (
+            // Neighbor discovery reports a list of running services.
+            (commonFlags.has(key) && !(key === "running" && a.menu === "/ip/neighbor")) ||
+            ((route || a.menu === "/routing/route") && routeFlags.has(key))
+          ) {
             if (value === "yes" || value === "true") return `${key}${operator}yes`;
             if (value === "no" || value === "false") return `${key}${operator}no`;
           }

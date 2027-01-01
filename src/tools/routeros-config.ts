@@ -9798,9 +9798,27 @@ export const routerConfigTools: ToolModule = [
         health &&
         ((a.live ? await x86Health(ctx.device) : undefined) ??
           (a.field !== undefined && x86HealthFields.split(",").includes(a.field)));
-      const table = !x86 && Object.hasOwn(tableQueryFields, a.menu);
-      const columns =
-        health && table ? tableQueryFields["/system/health"] : publicReadFields[a.menu];
+      const chip = reading && a.menu === chipMenu;
+      const crsFields = chip ? settingsGetFields[chipMenu].split(",") : [];
+      // Name and type are shared. Check the other completions before choosing a live layout.
+      const shared = a.field === "name" || a.field === "type";
+      const chipNames =
+        chip && a.live && (!a.field || shared)
+          ? await inspectFieldNames(
+              `${cli(chipMenu)} get value-name=`,
+              ctx,
+              new Set(crsFields),
+            ).catch(() => undefined)
+          : undefined;
+      const crs =
+        chip &&
+        (a.field && !shared
+          ? crsFields.includes(a.field)
+          : [...(chipNames ?? [])].some((name) => name !== "name" && name !== "type"));
+      const table = !x86 && !crs && Object.hasOwn(tableQueryFields, a.menu);
+      const columns = table
+        ? tableQueryFields[a.menu as keyof typeof tableQueryFields]
+        : publicReadFields[a.menu];
       const flags = a.operation === "get" ? statusOnlyFlags[a.menu] : undefined;
       const readNames =
         reading && columns ? lookupColumns(a.menu, columns).concat(flags ?? []) : undefined;
@@ -10002,11 +10020,13 @@ export const routerConfigTools: ToolModule = [
       // Singletons project print as-value on the device. Only get exposes individual names.
       const source = table && a.operation === "print" ? "print proplist" : "get value-name";
       if (a.live && readNames) {
-        available = await inspectFieldNames(
-          `${cli(a.menu)} ${source}=`,
-          ctx,
-          new Set(readNames.map(nativeField)),
-        ).catch(() => undefined);
+        available =
+          (crs && chipNames) ||
+          (await inspectFieldNames(
+            `${cli(a.menu)} ${source}=`,
+            ctx,
+            new Set(readNames.map(nativeField)),
+          ).catch(() => undefined));
         if (!available?.size)
           return `Error: No public ${source} completions verified on this target. Use live=false for the static list.`;
       } else if (a.live && (a.operation === "unset" || a.operation === "edit" || monitoring)) {
@@ -10074,6 +10094,10 @@ export const routerConfigTools: ToolModule = [
           read: {
             tool: table ? "read_routeros_table" : "read_routeros_settings",
             fixed_arguments: { menu: a.menu },
+            crs:
+              chip && !a.live && !a.field
+                ? { tool: "read_routeros_settings", fields: crsFields }
+                : undefined,
             x86:
               health && !a.live && !a.field
                 ? { tool: "read_routeros_settings", fields: x86HealthFields.split(",") }

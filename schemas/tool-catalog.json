@@ -9503,6 +9503,7 @@
               "/user-manager/advanced",
               "/user-manager/database",
               "/system/health",
+              "/interface/ethernet/switch",
               "/tool/sniffer",
               "/certificate/settings",
               "/container/config",

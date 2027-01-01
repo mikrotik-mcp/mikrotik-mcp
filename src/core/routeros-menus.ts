@@ -1,5 +1,5 @@
 /** Static menu allowlists shared by tool schemas and CLI discovery. */
-import { wifiDriverFields, wifiDriverOverrides } from "./schema";
+import { crsPortControls, wifiDriverFields, wifiDriverOverrides } from "./schema";
 // Only these menus advertise values=all|config for get or find.
 export const valueSourceMenus = new Set([
   "/interface/wifi",
@@ -2439,12 +2439,12 @@ export const tableQueryFields = {
   "/disk/btrfs/subvolume": `${tableSummaryFields["/disk/btrfs/subvolume"]},fullname,path,received-uuid,uuid,mounted,creation-time,dead,fs,mount,mountpoint,parent,recv-time,recv-trans-id,send-time,send-trans-id,snapshot,snapshots,subvolume-id,top-level`,
   "/disk/btrfs/transfer": `${tableSummaryFields["/disk/btrfs/transfer"]},file,ssh-receive-mount,fs,send-parent,send-subvolumes,ssh-address,ssh-port`,
   "/interface/ethernet": `${tableSummaryFields["/interface/ethernet"]},slave,${ethernetCounters},arp-accept,combo-mode,disable-running-check,equipment-id,fec-mode,hw-version,loop-protect,loop-protect-disable-time,loop-protect-send-interval,loop-protect-status,mdix-enable,omcc-version,orig-mac-address,passthrough-interface,rx-flow-control,sfp-ignore-rx-los,sfp-rate-select,sfp-shutdown-temperature,sw-version,tx-flow-control,vendor-id`,
-  "/interface/ethernet/switch": `${tableSummaryFields["/interface/ethernet/switch"]},${ethernetCounters},cpu-flow-control,mirror-source,mirror-target,mirror-egress-target,switch-all-ports,l3-hw-offloading,qos-hw-offloading`,
+  "/interface/ethernet/switch": `${tableSummaryFields["/interface/ethernet/switch"]},${ethernetCounters},cpu-flow-control,mirror-source,mirror-target,mirror-egress-target,switch-all-ports,l3-hw-offloading,qos-hw-offloading,rspan,rspan-ingress-vlan-id,rspan-egress-vlan-id`,
   "/interface/ethernet/switch/host": `${tableSummaryFields["/interface/ethernet/switch/host"]},dynamic,invalid,copy-to-cpu,redirect-to-cpu,share-vlan-learned,timeout`,
-  "/interface/ethernet/switch/port": `${tableSummaryFields["/interface/ethernet/switch/port"]},${ethernetCounters},default-vlan-id,egress-rate,ingress-rate,storm-rate,limit-broadcasts,limit-unknown-multicasts,limit-unknown-unicasts,l3-hw-offloading,mirror-ingress,mirror-egress,mirror-ingress-target`,
+  "/interface/ethernet/switch/port": `${tableSummaryFields["/interface/ethernet/switch/port"]},${ethernetCounters},default-vlan-id,egress-rate,ingress-rate,storm-rate,limit-broadcasts,limit-unknown-multicasts,limit-unknown-unicasts,l3-hw-offloading,${Object.keys(crsPortControls).join(",").replaceAll("_", "-")},ingress-mirror-to,egress-mirror-to,ingress-mirroring-according-to-vlan,ingress-customer-tpid,egress-customer-tpid,ingress-service-tpid,egress-service-tpid,learn,isolation-leakage-profile`,
   "/interface/ethernet/switch/port-isolation": `${tableSummaryFields["/interface/ethernet/switch/port-isolation"]},current-forwarding-override,forwarding-override,disabled,dynamic,flow-id,forwarding-type,mac-profile,port-profile,ports,protocol-type,registration-status,traffic-type,type,vlan-profile`,
-  "/interface/ethernet/switch/rule": `${tableSummaryFields["/interface/ethernet/switch/rule"]},copy-to-cpu,cpu-high-priority,keep-qos-fields,new-qos-profile,new-vrf,dscp,dst-address,dst-address6,dst-mac-address,dst-port,flow-label,internal-priority,mac-protocol,mirror,new-dst-ports,new-vlan-id,new-vlan-priority,rate,redirect-to-cpu,src-address,src-address6,src-mac-address,src-port,traffic-class,vlan-header,vlan-priority,bytes,dynamic,invalid,packets`,
-  "/interface/ethernet/switch/vlan": `${tableSummaryFields["/interface/ethernet/switch/vlan"]},disabled,invalid,independent-learning,switch,dynamic,flood,learn,qos-group,svl`,
+  "/interface/ethernet/switch/rule": `${tableSummaryFields["/interface/ethernet/switch/rule"]},copy-to-cpu,cpu-high-priority,keep-qos-fields,new-qos-profile,new-vrf,dscp,dst-address,dst-address6,dst-mac-address,dst-port,flow-label,internal-priority,mac-protocol,mirror,mirror-ports,new-dst-ports,new-vlan-id,new-vlan-priority,rate,redirect-to-cpu,src-address,src-address6,src-mac-address,src-port,traffic-class,vlan-header,vlan-priority,bytes,dynamic,invalid,packets`,
+  "/interface/ethernet/switch/vlan": `${tableSummaryFields["/interface/ethernet/switch/vlan"]},disabled,invalid,independent-learning,switch,dynamic,flood,ingress-mirror,learn,qos-group,svl`,
   "/interface/bridge/filter": `${tableSummaryFields["/interface/bridge/filter"]},${bridgeMatchFields}`,
   "/interface/bridge/host": `${tableSummaryFields["/interface/bridge/host"]},aged,aged-peer,external,local,dhcpv4-expires-after,dhcpv4-ip,dhcpv4-server-id,dhcpv4-status,on-interface,remote-ip,vid`,
   "/interface/bridge/mdb": `${tableSummaryFields["/interface/bridge/mdb"]},on-interface,vid`,
@@ -2832,6 +2832,9 @@ export const x86HealthFields =
 export const settingsQueryFields = {
   ...settingsFields,
   "/system/health": x86HealthFields,
+  // CRS1xx/2xx expose one switch settings directory at the same path as the chip table.
+  "/interface/ethernet/switch":
+    "bridge-type,name,type,drop-if-no-vlan-assignment-on-ports,drop-if-invalid-or-src-port-not-member-of-vlan-on-ports,unknown-vlan-lookup-mode,forward-unknown-vlan,use-svid-in-one2one-vlan-lookup,use-cvid-in-one2one-vlan-lookup,mac-level-isolation,multicast-lookup-mode,override-existing-when-ufdb-full,unicast-fdb-timeout,ingress-mirror0,ingress-mirror1,ingress-mirror-ratio,egress-mirror0,egress-mirror1,egress-mirror-ratio,fdb-uses,vlan-uses,mirror-egress-if-ingress-mirrored,mirror-tx-on-mirror-port,mirrored-packet-qos-priority,mirrored-packet-drop-precedence,bypass-vlan-ingress-filter-for,bypass-ingress-port-policing-for,bypass-l2-security-check-filter-for",
   "/tool/sniffer":
     "running,only-headers,memory-limit,memory-scroll,file-limit,streaming-enabled,max-packet-size,quick-rows,quick-show-frame",
   "/interface/ethernet/switch/stats": Array.from(

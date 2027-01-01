@@ -11695,6 +11695,71 @@ test("health after reboot validates the enum and verifies only the saved setting
   expect(command.mock.calls.map(([s]) => s)).toEqual([write, read, write, read]);
 });
 
+test("distinguishes CRS settings from switch rows even when both advertise name", async () => {
+  const menu = "/interface/ethernet/switch";
+  const describe = async (args: Record<string, unknown>) =>
+    JSON.parse(
+      z
+        .string()
+        .parse(await run("describe_routeros_fields", { menu, operation: "print", ...args })),
+    );
+  expect((await describe({ field: "bridge-type" })).read.tool).toBe("read_routeros_settings");
+  expect((await describe({ field: "rspan" })).read.tool).toBe("read_routeros_table");
+  expect(command).not.toHaveBeenCalled();
+  const suggestions = (...names: string[]) =>
+    JSON.stringify(names.map((completion) => ({ type: "completion", completion })));
+  command
+    .mockResolvedValueOnce(suggestions("name", "bridge-type", "password"))
+    .mockResolvedValueOnce(suggestions("name", "type"))
+    .mockResolvedValueOnce(suggestions("name", "type", "rspan"));
+  const crs = await describe({ live: true, field: "name" });
+  expect(crs.read.tool).toBe("read_routeros_settings");
+  expect(crs.completion).toBe("get value-name");
+  expect(crs.fields).toEqual([{ name: "name", input_key: "fields", advertised: true }]);
+  const chip = await describe({ live: true });
+  expect(chip.read.tool).toBe("read_routeros_table");
+  expect(chip.completion).toBe("print proplist");
+  expect(command).toHaveBeenCalledTimes(3);
+  expect(lookupSelection(`${menu}/get name as-string`)?.tool).toBe("read_routeros_settings");
+  expect(lookupSelection(`${menu}/get switch1 name`)?.tool).toBe("read_routeros_table");
+});
+
+test.each([
+  ["vlan", "ingress-mirror"],
+  ["rule", "mirror-ports"],
+])("reads the optional switch %s property %s by ID", async (scope, value_name) => {
+  const menu = `/interface/ethernet/switch/${scope}`;
+  command.mockResolvedValueOnce("value=no");
+  const result = await run("read_routeros_table", { menu, id: "*A", value_name });
+  expect(JSON.parse(z.string().parse(result)).values).toEqual({ [value_name]: "no" });
+  expect(command.mock.calls[0]?.[0]).toContain(
+    `switch ${scope} get number=*A value-name=${value_name}`,
+  );
+});
+
+test("projects effective CRS port values alongside their overrides", async () => {
+  const menu = "/interface/ethernet/switch/port";
+  const fields = [
+    "ingress-customer-tpid",
+    "ingress-customer-tpid-override",
+    "learn",
+    "priority-to-queue",
+  ];
+  const row = {
+    ".id": "*2",
+    "ingress-customer-tpid": 33024,
+    "ingress-customer-tpid-override": false,
+    learn: true,
+  };
+  command.mockResolvedValueOnce(JSON.stringify({ total: 1, rows: [row] }));
+  const result = await run("read_routeros_table", { menu, fields });
+  expect(JSON.parse(z.string().parse(result)).rows[0]).toMatchObject(row);
+  expect(command.mock.calls[0]?.[0]).toContain(`proplist=${fields.join(",")}`);
+  const edit = bindings(`${menu}/set`, []).find((b) => b.tool === "update_switch_port");
+  expect(edit?.fields).toContain("ingress-customer-tpid-override");
+  expect(edit?.fields).not.toContain("ingress-customer-tpid");
+});
+
 test("public read discovery covers every table and singleton without connecting", async () => {
   for (const [menus, tool] of [
     [tableQueryFields, "read_routeros_table"],
@@ -11705,6 +11770,10 @@ test("public read discovery covers every table and singleton without connecting"
         const result = JSON.parse(
           z.string().parse(await run("describe_routeros_fields", { menu, operation })),
         );
+        if (menu === "/interface/ethernet/switch" && tool === "read_routeros_settings") {
+          expect(result.read.crs).toEqual({ tool, fields: projection.split(",") });
+          continue;
+        }
         if (menu === "/system/health" && tool === "read_routeros_settings") {
           expect(result.read.x86).toEqual({ tool, fields: projection.split(",") });
           continue;
@@ -11927,7 +11996,13 @@ test("public queries preserve dedicated prints and expose only approved fields",
       );
       if (Object.hasOwn(print, menu)) continue;
       expect(cliToolForQuery(`${menu}/print`)).not.toBe(tool);
-      expect(cliToolForQuery(`${menu}/get value-name=${projection.split(",")[0]}`)).toBe(tool);
+      const selector =
+        menu === "/interface/ethernet/switch" && tool === "read_routeros_table"
+          ? " number=*AB"
+          : "";
+      expect(cliToolForQuery(`${menu}/get${selector} value-name=${projection.split(",")[0]}`)).toBe(
+        tool,
+      );
       expect(bindings(`${menu}/get`, []).some((b) => b.tool === tool)).toBe(true);
       const table = tool === "read_routeros_table";
       if (table) expect(cliToolForQuery(`${menu}/find where`)).toBe(tool);
@@ -13071,7 +13146,7 @@ test("from intersects exact filters before paging and strips extra columns on th
   expect(page.rows).toEqual([{ ".id": "*B", name: "zzz", disabled: true }]);
   expect(page.next).toBe(1);
   const cmd = command.mock.calls[0]![0];
-  expect(cmd).toContain('find where disabled="yes" and .id in {"*B";"*A"}');
+  expect(cmd).toContain('find where disabled=yes and .id in {"*B";"*A"}');
   expect(cmd).toContain(':foreach ref in={"*B";"*A"}');
   expect(cmd).toContain(":if ([:tostr ($matched->$ref)]=$ref)");
   expect(cmd).toContain("[:pick $ids 0 1]");
@@ -13534,6 +13609,20 @@ test("rejects newer status fields on older RouterOS", async () => {
   expect(command).not.toHaveBeenCalled();
 });
 
+test.each([
+  ["/interface", "running=true", "running=yes"],
+  ["/ip/dhcp-server", "invalid!=false", "invalid!=no"],
+  ["/ip/dhcp-server/lease", "dynamic=no", "dynamic=no"],
+  ["/ppp/profile", "default=yes", "default=yes"],
+  ["/ip/neighbor", "running=no", 'running="no"'],
+  ["/interface", "name=yes", 'name="yes"'],
+  ["/interface", "disabled~no", 'disabled~"no"'],
+])("keeps the RouterOS field type for %s where %s", async (menu, where, expected) => {
+  command.mockResolvedValueOnce("1");
+  expect(await run("read_routeros_table", { menu, where, count_only: true })).toBe("1");
+  expect(command.mock.calls[0]![0]).toContain(`where ${expected}`);
+});
+
 test("preserves bare and negated filters without replacing them with equality checks", async () => {
   const menu = "/interface";
   const filters = [
@@ -13548,7 +13637,7 @@ test("preserves bare and negated filters without replacing them with equality ch
   for (const options of [{ count_only: true }, { ids_only: true }, { fields: ["name"] }]) {
     const value = await run("read_routeros_table", { menu, filters, ...options });
     expect(value).not.toContain("Error:");
-    expect(command.mock.calls.at(-1)![0]).toContain('where running and !dynamic and disabled="no"');
+    expect(command.mock.calls.at(-1)![0]).toContain("where running and !dynamic and disabled=no");
   }
   expect(
     await run("read_routeros_table", { menu, filters: [{ field: "running;:put", value: true }] }),
