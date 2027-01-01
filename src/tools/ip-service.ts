@@ -11,12 +11,15 @@ import { fetchKv } from "../utils/safe-exec";
 import { z } from "zod";
 import { tlsVersion, portNumber } from "../core/schema";
 import { executeMikrotikCommand } from "../core/connector";
-import { WRITE_IDEMPOTENT, READ, defineTool } from "../core/registry";
+import type { ToolContext } from "../core/context";
+import { DANGEROUS, WRITE_IDEMPOTENT, WRITE, READ, defineTool } from "../core/registry";
 import type { ToolModule } from "../core/registry";
 import {
   looksLikeError,
   isEmpty,
   portConflictError,
+  parseItemId,
+  commandRejection,
   commandUnsupported,
   Cmd,
   quoted,
@@ -58,23 +61,168 @@ async function serviceDetails(
   return a.show_ids && (await isRouterOS6(ctx)) ? legacyPrint(read) : read;
 }
 
-const reverseProxyPage = z.object({
-  rows: z
-    .array(
-      z.object({
-        id: z.string().regex(/^\*[0-9a-f]{1,16}$/i),
-        sni: z
-          .string()
-          .max(253)
-          .regex(/^[^\p{C}\s]*$/u),
-        disabled: z.boolean(),
-      }),
-    )
-    .max(50),
-  total: z.number().int().nonnegative(),
+const webModules = z.enum([
+  "index-plain",
+  "webfig-plain",
+  "graphs-plain",
+  "rest-plain",
+  "crl-plain",
+  "scep-plain",
+  "acme-plain",
+  "index-secure",
+  "webfig-secure",
+  "graphs-secure",
+  "rest-secure",
+]);
+const webSettings = z
+  .partialRecord(webModules, z.boolean())
+  .refine((v) => Object.keys(v).length > 0);
+async function readWebSettings(ctx: ToolContext) {
+  const raw = await executeMikrotikCommand(
+    new Cmd("/ip service webserver print as-value").jsonResult(true),
+    ctx,
+  ).catch(commandRejection);
+  if (raw === undefined) return "Error: Webserver settings read failed. Check connectivity.";
+  if (commandUnsupported(raw)) return "Error: Webserver settings are unavailable on this router.";
+  if (looksLikeError(raw)) return "Error: RouterOS rejected the webserver settings read.";
+  try {
+    const data = JSON.parse(raw);
+    return webSettings.parse(
+      Object.fromEntries(
+        webModules.options.filter((k) => Object.hasOwn(data, k)).map((k) => [k, data[k]]),
+      ),
+    );
+  } catch {
+    return "Error: Invalid webserver settings response.";
+  }
+}
+
+const backend = z.object({
+  "ip-address": z.union([z.ipv4(), z.ipv6()]),
+  port: portNumber(),
+  certificate: z
+    .string()
+    .min(1)
+    .max(255)
+    .regex(/^[^\p{C}]+$/u),
 });
+const reverseProxyPage = (includeBackend?: boolean) =>
+  z.object({
+    rows: z
+      .array(
+        z.object({
+          id: z.string().regex(/^\*[0-9a-f]{1,16}$/i),
+          sni: z
+            .string()
+            .max(253)
+            .regex(/^[^\p{C}\s]*$/u),
+          disabled: z.boolean(),
+          ...(includeBackend ? backend.shape : {}),
+        }),
+      )
+      .max(50),
+    total: z.number().int().nonnegative(),
+  });
 
 export const ipServiceTools: ToolModule = [
+  defineTool({
+    name: "get_webserver_settings",
+    title: "Get RouterOS Webserver Modules",
+    annotations: READ,
+    description:
+      "Read the supported /ip service webserver modules for plain HTTP and HTTPS independently of parent listeners. Missing settings are unavailable.",
+    inputSchema: {},
+    async handler(_, ctx) {
+      const settings = await readWebSettings(ctx);
+      return typeof settings === "string" ? settings : JSON.stringify(settings);
+    },
+  }),
+  defineTool({
+    name: "update_webserver_settings",
+    title: "Update RouterOS Webserver Modules",
+    annotations: DANGEROUS,
+    description:
+      "Change selected /ip service webserver modules only. Disabling WebFig or REST can cut access. Enabling plain HTTP can expose management traffic. Verify alternate access first. Does not change listener settings.",
+    inputSchema: {
+      settings: webSettings.describe(
+        "One or more module names from get_webserver_settings mapped to enabled booleans.",
+      ),
+      confirm_access: z.literal(true).describe("Confirm alternate access and intended exposure."),
+    },
+    async handler({ settings, confirm_access }, ctx) {
+      if (!confirm_access) throw new Error("Confirm alternate access first.");
+      const changes = Object.entries(webSettings.parse(settings));
+      const before = await readWebSettings(ctx);
+      if (typeof before === "string") return before;
+      const cmd = new Cmd("/ip service webserver set");
+      for (const [field, enabled] of changes) {
+        if (!Object.hasOwn(before, field)) return `Error: Unsupported webserver module ${field}`;
+        cmd.bool(field, enabled);
+      }
+      const reply = await executeMikrotikCommand(cmd.build(), ctx).catch(commandRejection);
+      if (reply && looksLikeError(reply)) return "Error: RouterOS rejected the webserver change.";
+      const after = await readWebSettings(ctx);
+      const expected = { ...before, ...settings };
+      if (
+        typeof after === "string" ||
+        webModules.options.some((key) => after[key] !== expected[key])
+      )
+        return "Error: Webserver settings unconfirmed. Check get_webserver_settings before retrying.";
+      return JSON.stringify(after);
+    },
+  }),
+  defineTool({
+    name: "add_reverse_proxy_record",
+    title: "Add HTTPS Reverse Proxy SNI Record",
+    annotations: WRITE,
+    description:
+      "Add one /ip reverse-proxy SNI record for an exact DNS host, IP backend and certificate name. Defaults to disabled. Enabling may expose the backend through an existing listener. No listener changes.",
+    inputSchema: {
+      sni: z
+        .hostname()
+        .min(1)
+        .max(253)
+        .refine((value) => !/^[\d.]+$/.test(value), "Expected a DNS host name.")
+        .toLowerCase(),
+      ip_address: backend.shape["ip-address"],
+      port: portNumber(),
+      certificate: backend.shape.certificate.describe("Installed certificate name or none."),
+      disabled: z.boolean().default(true),
+    },
+    async handler(a, ctx) {
+      const find = new Cmd("/ip reverse-proxy find where").set("sni", a.sni);
+      const add = new Cmd("/ip reverse-proxy add")
+        .set("sni", a.sni)
+        .set("ip-address", a.ip_address)
+        .set("port", a.port)
+        .set("certificate", a.certificate)
+        .bool("disabled", a.disabled);
+      const raw = await executeMikrotikCommand(
+        `:if ([:len [${find.build()}]]=0) do={ :put [${add.build()}] } else={ :put "exists" }`,
+        ctx,
+      ).catch((error) => commandRejection(error) ?? "");
+      if (raw.trim() === "exists") return "Error: This SNI already exists.";
+      if (looksLikeError(raw)) return "Error: RouterOS rejected the reverse proxy record.";
+      const id = parseItemId(raw);
+      const uncertain =
+        "Error: Reverse proxy addition unconfirmed. Check list_reverse_proxy_records with include_backend before retrying.";
+      if (!id?.startsWith("*")) return uncertain;
+      const verify = new Cmd("/ip reverse-proxy print count-only where")
+        .set(".id", id)
+        .raw("and")
+        .set("sni", a.sni)
+        .raw("and")
+        .set("ip-address", a.ip_address)
+        .raw("and")
+        .set("port", a.port)
+        .raw("and")
+        .set("certificate", a.certificate)
+        .raw("and")
+        .bool("disabled", a.disabled);
+      const count = await executeMikrotikCommand(verify.build(), ctx).catch(() => "");
+      return count.trim() === "1" ? `Reverse proxy record ${id} verified.` : uncertain;
+    },
+  }),
   defineTool({
     name: "inspect_management_access",
     title: "Inspect bridge ports and management service restrictions",
@@ -119,13 +267,17 @@ export const ipServiceTools: ToolModule = [
     title: "List HTTPS Reverse Proxy SNI Records",
     annotations: READ,
     description:
-      "Inventory the selected router's /ip/reverse-proxy SNI records. Set disabled=false to select enabled records or true for disabled records. Use count_only=true to return just the filtered count. Otherwise return up to 50 records per page with stable ID, SNI and disabled state. Backend addresses, certificates and comments are omitted. Use list_ip_services separately for listener state.",
+      "Inventory the selected router's /ip/reverse-proxy SNI records. Set disabled=false to select enabled records or true for disabled records. Use count_only=true to return just the filtered count. Otherwise return up to 50 records per page with stable ID, SNI and disabled state. Use include_backend to include ip-address, port and certificate. Comments are omitted. Use list_ip_services separately for listener state.",
     inputSchema: {
       disabled: z
         .boolean()
         .optional()
         .describe("Select only disabled or only enabled SNI records. Omit for all."),
       count_only: z.boolean().optional().describe("Read only the number of matching records."),
+      include_backend: z
+        .boolean()
+        .optional()
+        .describe("Include backend IP, port and certificate reference."),
       offset: z
         .number()
         .int()
@@ -134,7 +286,7 @@ export const ipServiceTools: ToolModule = [
         .optional()
         .describe("Start of the 50-record page. Defaults to zero."),
     },
-    async handler({ disabled, count_only, offset = 0 }, ctx) {
+    async handler({ disabled, count_only, offset = 0, include_backend }, ctx) {
       if (!Number.isSafeInteger(offset) || offset < 0 || offset > 1_000_000)
         throw new Error("Invalid reverse proxy offset.");
       const filter = new Cmd("")
@@ -146,7 +298,10 @@ export const ipServiceTools: ToolModule = [
       const count = new Cmd("/ip/reverse-proxy/print count-only").raw(filter).build();
       // Fetch only the requested fields for the selected IDs inside the router.
       // In particular, the plain count command never even reads their SNI.
-      const page = `{ :local ids [${find}]; :local rows [:toarray ""]; :foreach id in=[:pick $ids ${offset} ${offset + 50}] do={ :local sni [/ip/reverse-proxy/get $id sni]; :local off [/ip/reverse-proxy/get $id disabled]; :set ($rows->[:len $rows]) {"id"=[:tostr $id];"sni"=[:tostr $sni];"disabled"=$off}; }; :put [:serialize to=json options=json.no-string-conversion value={"rows"=$rows;"total"=[:len $ids]}]; }`;
+      const details = include_backend
+        ? ';"ip-address"=[:tostr [/ip/reverse-proxy/get $id ip-address]];"port"=[/ip/reverse-proxy/get $id port];"certificate"=[:tostr [/ip/reverse-proxy/get $id certificate]]'
+        : "";
+      const page = `{ :local ids [${find}]; :local rows [:toarray ""]; :foreach id in=[:pick $ids ${offset} ${offset + 50}] do={ :local sni [/ip/reverse-proxy/get $id sni]; :local off [/ip/reverse-proxy/get $id disabled]; :set ($rows->[:len $rows]) {"id"=[:tostr $id];"sni"=[:tostr $sni];"disabled"=$off${details}}; }; :put [:serialize to=json options=json.no-string-conversion value={"rows"=$rows;"total"=[:len $ids]}]; }`;
       let raw: string;
       try {
         raw = (
@@ -164,7 +319,7 @@ export const ipServiceTools: ToolModule = [
         return { text: JSON.stringify({ count: total }), structuredContent: { count: total } };
       }
       try {
-        const data = reverseProxyPage.parse(JSON.parse(raw));
+        const data = reverseProxyPage(include_backend).parse(JSON.parse(raw));
         if (data.rows.length !== Math.max(0, Math.min(50, data.total - offset)))
           throw new Error("Incomplete page");
         const end = offset + data.rows.length;

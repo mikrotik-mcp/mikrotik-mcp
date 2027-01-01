@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "update_webserver_settings",
+  "type": "object",
+  "properties": {
+    "settings": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "enum": [
+          "index-plain",
+          "webfig-plain",
+          "graphs-plain",
+          "rest-plain",
+          "crl-plain",
+          "scep-plain",
+          "acme-plain",
+          "index-secure",
+          "webfig-secure",
+          "graphs-secure",
+          "rest-secure"
+        ]
+      },
+      "additionalProperties": {
+        "type": "boolean"
+      },
+      "description": "One or more module names from get_webserver_settings mapped to enabled booleans."
+    },
+    "confirm_access": {
+      "type": "boolean",
+      "const": true,
+      "description": "Confirm alternate access and intended exposure."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability."
+    }
+  },
+  "required": ["settings", "confirm_access", "reason"]
+}

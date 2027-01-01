@@ -93,6 +93,8 @@ describe("update_* tools", () => {
       "update_user_group",
       "update_ppp_aaa",
       "update_ip_settings",
+      "update_webserver_settings", // CHR 7.26rc4 rejects !rest-plain on the singleton menu.
+      "update_sstp_client", // CHR 7.26rc4 rejects both !port and !ciphers.
       "update_mpls_settings", // CHR 6.49.18 through 7.26rc4 rejected !prop for all three settings.
       "update_connection_tracking_settings",
       "update_email_settings",

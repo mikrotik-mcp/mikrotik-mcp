@@ -5,6 +5,9 @@ description: "Management service ports — ssh/www/api/telnet (`/ip service`)."
 
 ## Tools
 
+- [Get RouterOS Webserver Modules](#get_webserver_settings)
+- [Update RouterOS Webserver Modules](#update_webserver_settings)
+- [Add HTTPS Reverse Proxy SNI Record](#add_reverse_proxy_record)
 - [Inspect bridge ports and management service restrictions](#inspect_management_access)
 - [List HTTPS Reverse Proxy SNI Records](#list_reverse_proxy_records)
 - [List IP Management Services](#list_ip_services)
@@ -12,6 +15,40 @@ description: "Management service ports — ssh/www/api/telnet (`/ip service`)."
 - [Configure IP Management Service](#set_ip_service)
 - [Enable IP Management Service](#enable_ip_service)
 - [Disable IP Management Service](#disable_ip_service)
+
+## get_webserver_settings
+
+**Get RouterOS Webserver Modules** · Risk: **read**
+
+Read the supported /ip service webserver modules for plain HTTP and HTTPS independently of parent listeners. Missing settings are unavailable.
+
+No tool-specific parameters.
+
+## update_webserver_settings
+
+**Update RouterOS Webserver Modules** · Risk: **dangerous**
+
+Change selected /ip service webserver modules only. Disabling WebFig or REST can cut access. Enabling plain HTTP can expose management traffic. Verify alternate access first. Does not change listener settings.
+
+| Parameter        | Required | Definition                                                                                                                                                                                                                                                                                                                                            |
+| ---------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `settings`       | Yes      | One or more module names from get_webserver_settings mapped to enabled booleans. `{"type":"object","propertyNames":{"type":"string","enum":["index-plain","webfig-plain","graphs-plain","rest-plain","crl-plain","scep-plain","acme-plain","index-secure","webfig-secure","graphs-secure","rest-secure"]},"additionalProperties":{"type":"boolean"}}` |
+| `confirm_access` | Yes      | Confirm alternate access and intended exposure. `{"type":"boolean","const":true}`                                                                                                                                                                                                                                                                     |
+| `reason`         | Yes      | Your rationale for performing this high-impact action — explain in one concise sentence why this operation is necessary. Logged for audit and accountability. `{"type":"string"}`                                                                                                                                                                     |
+
+## add_reverse_proxy_record
+
+**Add HTTPS Reverse Proxy SNI Record** · Risk: **write**
+
+Add one /ip reverse-proxy SNI record for an exact DNS host, IP backend and certificate name. Defaults to disabled. Enabling may expose the backend through an existing listener. No listener changes.
+
+| Parameter     | Required | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sni`         | Yes      | `{"type":"string","minLength":1,"maxLength":253,"format":"hostname","pattern":"^(?=.{1,253}\\.?$)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[-0-9a-zA-Z]{0,61}[0-9a-zA-Z])?)*\\.?$"}`                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `ip_address`  | Yes      | `{"anyOf":[{"type":"string","format":"ipv4","pattern":"^(?:(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])\\.){3}(?:25[0-5]\|2[0-4][0-9]\|1[0-9][0-9]\|[1-9][0-9]\|[0-9])$"},{"type":"string","format":"ipv6","pattern":"^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}\|([0-9a-fA-F]{1,4}:){1,7}:\|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}\|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}\|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}\|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}\|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}\|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})\|:((:[0-9a-fA-F]{1,4}){1,7}\|:))$"}]}` |
+| `port`        | Yes      | `{"type":"integer","minimum":1,"maximum":65535}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `certificate` | Yes      | Installed certificate name or none. `{"type":"string","minLength":1,"maxLength":255,"pattern":"^[^\\p{C}]+$"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `disabled`    | No       | `{"default":true,"type":"boolean"}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 ## inspect_management_access
 
@@ -28,13 +65,14 @@ Read one bridge, its ports, global bridge firewall settings and one static IP se
 
 **List HTTPS Reverse Proxy SNI Records** · Risk: **read**
 
-Inventory the selected router's /ip/reverse-proxy SNI records. Set disabled=false to select enabled records or true for disabled records. Use count_only=true to return just the filtered count. Otherwise return up to 50 records per page with stable ID, SNI and disabled state. Backend addresses, certificates and comments are omitted. Use list_ip_services separately for listener state.
+Inventory the selected router's /ip/reverse-proxy SNI records. Set disabled=false to select enabled records or true for disabled records. Use count_only=true to return just the filtered count. Otherwise return up to 50 records per page with stable ID, SNI and disabled state. Use include_backend to include ip-address, port and certificate. Comments are omitted. Use list_ip_services separately for listener state.
 
-| Parameter    | Required | Definition                                                                                        |
-| ------------ | -------- | ------------------------------------------------------------------------------------------------- |
-| `disabled`   | No       | Select only disabled or only enabled SNI records. Omit for all. `{"type":"boolean"}`              |
-| `count_only` | No       | Read only the number of matching records. `{"type":"boolean"}`                                    |
-| `offset`     | No       | Start of the 50-record page. Defaults to zero. `{"type":"integer","minimum":0,"maximum":1000000}` |
+| Parameter         | Required | Definition                                                                                        |
+| ----------------- | -------- | ------------------------------------------------------------------------------------------------- |
+| `disabled`        | No       | Select only disabled or only enabled SNI records. Omit for all. `{"type":"boolean"}`              |
+| `count_only`      | No       | Read only the number of matching records. `{"type":"boolean"}`                                    |
+| `include_backend` | No       | Include backend IP, port and certificate reference. `{"type":"boolean"}`                          |
+| `offset`          | No       | Start of the 50-record page. Defaults to zero. `{"type":"integer","minimum":0,"maximum":1000000}` |
 
 ## list_ip_services
 

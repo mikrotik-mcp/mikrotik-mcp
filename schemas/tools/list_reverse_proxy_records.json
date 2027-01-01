@@ -11,6 +11,10 @@
       "description": "Read only the number of matching records.",
       "type": "boolean"
     },
+    "include_backend": {
+      "description": "Include backend IP, port and certificate reference.",
+      "type": "boolean"
+    },
     "offset": {
       "description": "Start of the 50-record page. Defaults to zero.",
       "type": "integer",
