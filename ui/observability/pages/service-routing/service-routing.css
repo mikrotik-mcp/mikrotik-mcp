@@ -74,7 +74,7 @@
   }
   .monitor-metric.sr-section[aria-pressed="true"] {
     box-shadow:
-      inset 0 0 0 1px var(--sig),
+      var(--wash-shape) var(--sig),
       inset 0 -2px 0 var(--sig),
       0 0 24px var(--sig-soft);
   }
@@ -118,7 +118,7 @@
   }
   .sr-policy[aria-current="true"] {
     background: linear-gradient(90deg, var(--sig-soft), transparent);
-    box-shadow: inset 2px 0 0 var(--sig);
+    box-shadow: var(--wash-sig);
   }
   .sr-policy:focus-visible {
     outline: 2px solid var(--ring);
@@ -132,7 +132,7 @@
   }
   .glass.sr-exit[data-current] {
     box-shadow:
-      inset 0 0 0 1px var(--sig),
+      var(--wash-shape) var(--sig),
       0 0 24px var(--sig-soft);
   }
 
@@ -140,7 +140,7 @@
   .sr-exit-pick {
     display: flex;
     border-radius: 10px;
-    box-shadow: inset 0 0 0 1px var(--line);
+    box-shadow: none;
     padding: 8px 12px;
   }
 
@@ -208,7 +208,7 @@
 @layer components {
   .monitor-panel.sr-plan {
     box-shadow:
-      inset 0 0 0 1px var(--sig),
+      var(--wash-shape) var(--sig),
       0 0 24px var(--sig-soft);
   }
 }

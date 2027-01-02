@@ -75,7 +75,7 @@ function scoreTone(score: number): ChartTone {
 const pad2 = (n: number): string => String(n).padStart(2, "0");
 function stamp(ms: number): string {
   const d = new Date(ms);
-  return `${d.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${pad2(
+  return `${d.toLocaleDateString("en-GB", { month: "short", day: "numeric" })}, ${pad2(
     d.getHours(),
   )}:${pad2(d.getMinutes())}`;
 }

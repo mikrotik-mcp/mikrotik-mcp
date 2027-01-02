@@ -130,7 +130,7 @@
 }
 .flight-legend i[data-k="skip"] {
   background: transparent;
-  box-shadow: inset 0 0 0 1px var(--text-faint);
+  box-shadow: var(--wash-shape) var(--text-faint);
 }
 
 /* Evidence timeline rows. */

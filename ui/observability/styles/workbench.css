@@ -1,0 +1,358 @@
+/* Shared controls and surfaces for the dashboard's monitoring and operations views. */
+:root {
+  --motion-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --control-halo: color-mix(in srgb, var(--sig) 16%, transparent);
+  --wash-shape: inset 0 0 28px -8px;
+  --wash-sig: var(--wash-shape) color-mix(in srgb, var(--sig) 20%, transparent);
+  --wash-warning: var(--wash-shape) color-mix(in srgb, var(--warning) 20%, transparent);
+  --wash-destructive: var(--wash-shape) color-mix(in srgb, var(--destructive) 20%, transparent);
+}
+.dashboard-shell {
+  font-feature-settings: "cv05", "ss01";
+  --section-ink: var(--sig);
+}
+.dashboard-shell:is([data-section="network"], [data-section="users-vpn"]) {
+  --section-ink: var(--chart-1);
+}
+.dashboard-shell:is([data-section="diagnostics"], [data-section="memory"]) {
+  --section-ink: var(--chart-3);
+}
+.dashboard-shell:is([data-section="security"], [data-section="router-configuration"]) {
+  --section-ink: var(--chart-4);
+}
+:where(.dashboard-shell, [data-radix-popper-content-wrapper], [role="dialog"])
+  :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+:where(.shell-main, [role="dialog"]) :is(button, input, select, [role="button"], [role="tab"], a) {
+  scroll-margin-block: 14px;
+}
+:where([role="dialog"], [role="menu"]) [data-slot="scroll-area-viewport"] {
+  overscroll-behavior: contain;
+}
+:where(.dashboard-shell, [role="dialog"]) [data-slot="scroll-area-thumb"] {
+  background: color-mix(in srgb, var(--muted-foreground) 38%, transparent);
+  transition: background-color 0.14s;
+}
+:where(.dashboard-shell, [role="dialog"]) [data-slot="scroll-area-thumb"]:hover {
+  background: var(--sig);
+}
+.shell-main .monitor-head {
+  row-gap: 14px;
+}
+.shell-main .monitor-eyebrow,
+.shell-main .ops-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--section-ink);
+  font: 550 10.5px/1.6 var(--font-mt);
+  letter-spacing: 0.105em;
+}
+.shell-main .monitor-eyebrow::before,
+.shell-main .ops-eyebrow::before {
+  content: "";
+  width: 16px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+}
+.shell-main .monitor-verdict,
+.shell-main .monitor-title {
+  font-size: clamp(25px, 2.4vw, 36px);
+  letter-spacing: -0.043em;
+  line-height: 1.16;
+  text-wrap: balance;
+}
+.shell-main .monitor-lead {
+  max-width: 76ch;
+  text-wrap: pretty;
+}
+.shell-main .monitor-panel-title {
+  font-size: 15px;
+  font-weight: 595;
+}
+.shell-main .monitor-panel-head {
+  gap: 8px 14px;
+}
+.shell-main .monitor-panel-head > .min-w-0 {
+  flex-basis: 160px;
+}
+.shell-main .monitor-metric {
+  font-variant-numeric: tabular-nums;
+}
+.shell-main .monitor-metric-value {
+  letter-spacing: -0.04em;
+}
+.shell-main .monitor-thead,
+.shell-main .kit-th {
+  font: 500 10.5px/1.55 var(--font-mt);
+  letter-spacing: 0.065em;
+  color: var(--muted-foreground);
+  background: var(--overlay-02);
+}
+.shell-main .monitor-row:is(:hover, :focus-within, [data-selected="true"]) {
+  background-color: color-mix(in srgb, var(--section-ink) 6%, transparent);
+}
+.shell-main .monitor-seg {
+  border-radius: 11px;
+  padding: 4px;
+  background: var(--card);
+  box-shadow: var(--panel-depth);
+}
+.shell-main .monitor-seg-item {
+  border-radius: 8px;
+  min-height: 28px;
+  line-height: 20px;
+}
+.shell-main .monitor-seg-item[aria-checked="true"] {
+  color: var(--foreground);
+  box-shadow: var(--panel-depth);
+  background: var(--accent);
+  font-weight: 600;
+}
+.shell-main .monitor-btn[data-variant="primary"] {
+  box-shadow:
+    inset 0 1px #ffffff36,
+    0 2px 8px var(--control-halo);
+}
+.shell-main .monitor-empty:not(.monitor-empty-compact),
+.shell-main .ops-empty {
+  background:
+    radial-gradient(
+      ellipse at 50% 0%,
+      color-mix(in srgb, var(--section-ink) 6%, transparent),
+      transparent 68%
+    ),
+    var(--card);
+  border-radius: var(--surface-radius);
+  margin-inline: auto;
+  width: 100%;
+  text-wrap: pretty;
+}
+.shell-main .monitor-empty-icon {
+  color: var(--section-ink);
+  background: color-mix(in srgb, var(--section-ink) 8%, var(--card));
+  box-shadow: 0 0 0 5px var(--overlay-02);
+  margin-bottom: 12px;
+}
+:where(.shell-main)
+  :is(.ops-panel, .ops-list-item, .router-workspace .bg-card, [data-slot="card"]) {
+  background: var(--surface-fill);
+  border-radius: var(--surface-radius);
+  box-shadow: var(--panel-depth);
+}
+.shell-main .ops-header,
+.router-workspace > header {
+  align-items: center;
+  box-shadow: var(--panel-depth);
+  border-radius: var(--surface-radius);
+  background: linear-gradient(115deg, var(--overlay-03), transparent 55%), var(--card);
+  padding: clamp(16px, 2vw, 28px);
+}
+.shell-main .ops-list-item[aria-pressed="true"] {
+  background: linear-gradient(100deg, var(--sig-soft), transparent 75%), var(--card);
+  box-shadow: var(--panel-depth);
+}
+.shell-main [data-workflow] {
+  align-items: center;
+  gap: 12px;
+}
+.shell-main [data-workflow] li[aria-current] {
+  font-weight: 600;
+  color: var(--foreground);
+}
+.shell-main [data-workflow] li[aria-current] > span {
+  background: var(--sig);
+  color: var(--on-sig);
+  border-color: transparent;
+  box-shadow: 0 0 0 4px var(--sig-soft);
+}
+.shell-main [data-workflow] li[data-complete="true"] > span {
+  color: var(--sig);
+  background: var(--sig-soft);
+  border-color: transparent;
+}
+.kit-pop,
+.kit-menu,
+.kit-ctip {
+  box-shadow: var(--shadow-overlay);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .shell-main
+    :where(
+      .ops-list-item,
+      .fb-card,
+      .kit-card,
+      .du-doc,
+      .modules-card,
+      .prompts-card,
+      .ax-tabs button,
+      .ax-track button,
+      .at-evidence article,
+      .rsc-record,
+      .cap-card,
+      .loom-inspector,
+      .sim-step,
+      .plan-step
+    ) {
+    transition:
+      background-color 0.24s ease,
+      box-shadow 0.35s var(--motion-ease),
+      color 0.2s ease;
+  }
+  .shell-main
+    :is(
+      .ops-list-item,
+      .du-doc,
+      .fb-card,
+      .prompts-card,
+      .ax-tabs button,
+      .ax-track button,
+      .modules-card,
+      .kit-card
+    ):is(
+      [aria-pressed="true"],
+      [data-selected="true"],
+      [data-state="checked"],
+      :has(input:checked)
+    ) {
+    animation: surface-settle 0.42s var(--motion-ease);
+  }
+  .shell-main
+    :is(.monitor-metric, .ops-list-item, .cap-card, .fb-card, .at-evidence article, .rsc-record)
+    :is(h2, h3, strong, .monitor-metric-label)
+    > svg {
+    transition: transform 0.38s var(--motion-ease);
+  }
+  .shell-main
+    :is(.monitor-metric, .ops-list-item, .cap-card, .fb-card, .at-evidence article, .rsc-record):is(
+      :hover,
+      :focus-within
+    )
+    :is(h2, h3, strong, .monitor-metric-label)
+    > svg {
+    transform: translateY(-2px) rotate(-5deg);
+  }
+  :is(
+    .kit-input,
+    .kit-field,
+    .kit-menu-item,
+    .kit-opt,
+    .monitor-row,
+    .monitor-metric,
+    .monitor-panel,
+    .ops-list-item,
+    .monitor-seg-item,
+    .monitor-btn,
+    [data-workflow] li > span
+  ) {
+    transition:
+      background-color 0.14s,
+      color 0.14s,
+      box-shadow 0.22s var(--motion-ease),
+      border-color 0.14s,
+      scale 0.22s var(--motion-ease);
+  }
+  :is(.monitor-btn, .monitor-seg-item, .kit-ib, .kit-menu-item, [data-slot="button"]):not(
+      :disabled
+    ):active {
+    scale: 0.965;
+  }
+  .shell-main .monitor-metric:hover,
+  .shell-main .monitor-panel:not([data-tone]):focus-within {
+    box-shadow:
+      var(--panel-depth),
+      0 9px 26px -12px color-mix(in srgb, var(--section-ink) 24%, transparent);
+  }
+  .shell-main .monitor-empty-icon {
+    animation: icon-settle 0.42s var(--motion-ease) backwards;
+  }
+  .shell-main .monitor-eyebrow::before {
+    transform-origin: left;
+    animation: mark-enter 0.42s var(--motion-ease) backwards;
+  }
+  .shell-main .ops-list-item:not([aria-pressed="true"]):hover {
+    background-color: var(--overlay-03);
+  }
+  .monitor-seg-item[aria-checked="true"] {
+    animation: mark-settle 0.26s var(--motion-ease);
+  }
+}
+@keyframes surface-settle {
+  from {
+    scale: 0.975;
+  }
+  65% {
+    scale: 1.005;
+  }
+  to {
+    scale: 1;
+  }
+}
+@keyframes mark-settle {
+  from {
+    scale: 0.95;
+    opacity: 0.72;
+  }
+}
+@keyframes mark-enter {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes icon-settle {
+  from {
+    transform: perspective(240px) rotateX(-20deg) translateY(6px);
+    opacity: 0;
+  }
+}
+@media (max-width: 639px) {
+  .shell-main .monitor-panel-head {
+    padding: 16px;
+  }
+  .shell-main .monitor-panel-body {
+    padding-inline: 16px;
+  }
+  .shell-main .monitor-metric {
+    padding: 14px;
+  }
+  .shell-main .monitor-btn,
+  .shell-main .monitor-icon-btn,
+  .shell-main .monitor-seg-item {
+    min-height: 36px;
+  }
+  .shell-main .ops-panel {
+    padding: 16px;
+  }
+  .shell-main .ops-notice {
+    padding: 12px;
+  }
+  .shell-main .monitor-head-controls {
+    max-width: 100%;
+  }
+}
+@media (forced-colors: active) {
+  .ax-directory header,
+  .ax-directory a,
+  .ops-list-item,
+  .ops-panel,
+  .monitor-panel,
+  .monitor-metric,
+  .monitor-seg,
+  .network-map,
+  .network-directory {
+    outline: 1px solid CanvasText;
+  }
+  .shell-main
+    :is(button, a, [role="option"]):is(
+      [aria-pressed="true"],
+      [aria-selected="true"],
+      [aria-checked="true"]
+    ) {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+}

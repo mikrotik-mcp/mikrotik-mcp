@@ -4,6 +4,7 @@
  * ring (from blue, to teal) and a dashed line joins them. Dots settle into
  * place on load; nothing moves with reduced motion.
  */
+import { displayDateTime } from "../../lib/display-date";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { animate, createScope, stagger } from "animejs";
@@ -89,10 +90,10 @@ export function SnapshotTimeline({
     const role = snap.id === a?.id ? "From" : snap.id === b?.id ? "To" : null;
     return {
       title: snap.device,
-      sub: new Date(snap.ts).toLocaleDateString([], { month: "short", day: "numeric" }),
+      sub: new Date(snap.ts).toLocaleDateString("en-GB", { month: "short", day: "numeric" }),
       led: role ? "acc" : "ok",
       rows: [
-        { label: "Taken", value: new Date(snap.ts).toLocaleString() },
+        { label: "Taken", value: displayDateTime(new Date(snap.ts)) },
         { label: "Snapshot", value: snap.id },
         ...(role
           ? [
@@ -113,7 +114,9 @@ export function SnapshotTimeline({
   const ticks = Array.from({ length: 8 }, (_, j) => {
     const t = startOfDay(now) - (7 - j) * DAY;
     const label =
-      j === 7 ? "today" : new Date(t).toLocaleDateString([], { month: "short", day: "numeric" });
+      j === 7
+        ? "today"
+        : new Date(t).toLocaleDateString("en-GB", { month: "short", day: "numeric" });
     return { x: LX + (j / 7) * SPAN, label };
   });
 
@@ -187,8 +190,8 @@ export function SnapshotTimeline({
             title: `${a.device} → ${b.device}`,
             sub: "compare",
             rows: [
-              { label: "From", value: new Date(a.ts).toLocaleString(), color: "var(--brand)" },
-              { label: "To", value: new Date(b.ts).toLocaleString(), color: "var(--sig)" },
+              { label: "From", value: displayDateTime(new Date(a.ts)), color: "var(--brand)" },
+              { label: "To", value: displayDateTime(new Date(b.ts)), color: "var(--sig)" },
             ],
             foot: { label: "Time between", value: gap(b.ts - a.ts) },
           }))}

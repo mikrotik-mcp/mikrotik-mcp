@@ -1,3 +1,4 @@
+import { tabTrack } from "../../kit/tab-track";
 import {
   Network,
   Workflow,
@@ -166,7 +167,7 @@ export function AutomationStudio() {
           <CircuitBoard aria-hidden="true" size={29} />
           Automation Studio
         </h1>
-        <nav aria-label="Studio tools">
+        <nav ref={tabTrack} aria-label="Studio tools">
           {(Object.keys(panels) as (keyof typeof panels)[]).map((name) => {
             const Icon = panels[name][1];
             return (

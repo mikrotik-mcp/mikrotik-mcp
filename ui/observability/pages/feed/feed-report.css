@@ -13,7 +13,7 @@
 .fr-bookmarks {
   min-width: 0;
   background: var(--surface-2);
-  border: 1px solid var(--line-2);
+  box-shadow: var(--panel-depth);
   border-radius: 17px;
 }
 .fr-main {
@@ -349,7 +349,7 @@
   gap: 9px;
   background: var(--glass);
   padding: 16px;
-  border: 1px solid var(--line);
+  box-shadow: var(--panel-depth);
   border-radius: 14px;
 }
 .fr-latency > div {

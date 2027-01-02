@@ -1,3 +1,4 @@
+import { tabTrack } from "../../kit/tab-track";
 import { memo, useId, useMemo, useState, useLayoutEffect, useRef } from "react";
 import type { CSSProperties, PointerEvent } from "react";
 import { AudioLines, RefreshCw, Router, TriangleAlert, OctagonAlert, X } from "lucide-react";
@@ -285,7 +286,7 @@ export function LogTimeline({
             {sum("error")} {sum("error") === 1 ? "error" : "errors"}
           </span>
         </div>
-        <div className="lt-mode">
+        <div ref={tabTrack} className="lt-mode">
           {[false, true].map((value) => (
             <button
               key={String(value)}

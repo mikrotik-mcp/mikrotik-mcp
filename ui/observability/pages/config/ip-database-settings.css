@@ -17,7 +17,7 @@
   isolation: isolate;
   overflow: hidden;
   padding: 16px 18px;
-  border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent);
+  box-shadow: var(--panel-depth);
   border-radius: 12px;
   background: linear-gradient(
     112deg,

@@ -3,7 +3,7 @@
 @layer components {
   .prompts-cat {
     display: flex;
-    height: 30px;
+    min-height: 36px;
     align-items: center;
     gap: 10px;
     border: 0;
@@ -15,14 +15,22 @@
     font-size: 13px;
     text-align: left;
     cursor: pointer;
+    transition:
+      background-color 140ms,
+      color 140ms;
+  }
+  @media (pointer: coarse) {
+    .prompts-cat {
+      min-height: 44px;
+    }
   }
   .prompts-cat:hover {
     background: var(--overlay-03);
   }
   .prompts-cat[aria-checked="true"] {
-    background: var(--glass-2);
-    box-shadow: inset 0 0 0 1px var(--line-2);
-    color: var(--foreground);
+    background: var(--sig-soft);
+    box-shadow: var(--wash-shape) var(--sig-fill);
+    color: var(--sig);
   }
   .prompts-cat:focus-visible,
   .prompts-card:focus-visible {
@@ -44,7 +52,7 @@
     border: 0;
     border-radius: 12px;
     background: transparent;
-    box-shadow: inset 0 0 0 1px transparent;
+    box-shadow: var(--wash-shape) transparent;
     padding: 11px 12px;
     font: inherit;
     text-align: left;
@@ -55,7 +63,7 @@
   }
   .prompts-card[aria-pressed="true"] {
     background: var(--sig-soft);
-    box-shadow: inset 0 0 0 1px var(--sig);
+    box-shadow: var(--wash-shape) var(--sig);
   }
   .prompts-card-cat {
     color: var(--text-faint);
@@ -95,7 +103,7 @@
     flex: none;
     place-items: center;
     border-radius: 99px;
-    box-shadow: inset 0 0 0 1px var(--line-2);
+    box-shadow: none;
     color: var(--text-faint);
     font-size: 11px;
     font-weight: 600;

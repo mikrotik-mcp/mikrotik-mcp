@@ -34,6 +34,7 @@ import {
   MonitorNote,
   MonitorSearch,
 } from "../../components/monitoring-ui";
+import { DirectoryStatus } from "../clients/directory-status";
 import {
   matrixProtocolLabels,
   matrixProtocols,
@@ -325,6 +326,22 @@ export function PortalAccessMatrix({
           </MonitorButton>
         </div>
       </div>
+      {ready && unread.length < matrixProtocols.length && (
+        <DirectoryStatus
+          matches={matches.length}
+          total={allRows.length}
+          noun="accounts"
+          onReset={
+            query || filter !== "all"
+              ? () => {
+                  setQuery("");
+                  setFilter("all");
+                  showPage(0);
+                }
+              : undefined
+          }
+        />
+      )}
       {unread.length > 0 && (
         <MonitorNote tone="warn" role="status">
           Policy unavailable for {unread.map((p) => matrixProtocolLabels[p]).join(", ")}.
@@ -567,18 +584,6 @@ export function PortalAccessMatrix({
             }
             icon={<ListFilter size={18} />}
           />
-          {(query || filter !== "all") && (
-            <MonitorButton
-              size="sm"
-              onClick={() => {
-                setFilter("all");
-                setQuery("");
-                showPage(0);
-              }}
-            >
-              Clear filters
-            </MonitorButton>
-          )}
         </div>
       )}
       <footer className="pam-foot">

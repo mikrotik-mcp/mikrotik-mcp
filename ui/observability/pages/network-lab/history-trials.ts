@@ -1,3 +1,4 @@
+import { displayDate } from "../../lib/display-date";
 import type { BandwidthRun } from "../../../../src/bandwidth/types";
 import { observe } from "./evidence";
 
@@ -65,6 +66,6 @@ export function historicTrials(runs: BandwidthRun[]) {
       repetitions: Math.max(2, ...variants.map((v) => v.samples.length)),
       metric: "History",
     },
-    `History · latest ${new Date(ordered[0].startedAt).toLocaleDateString()}`,
+    `History · latest ${displayDate(new Date(ordered[0].startedAt))}`,
   );
 }

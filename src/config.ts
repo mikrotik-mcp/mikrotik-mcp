@@ -646,6 +646,8 @@ export type AlertsConfig = z.infer<typeof AlertsConfigSchema>;
  * traffic", which is worse than no feature at all.
  */
 export const FlowsConfigSchema = z.object({
+  /** Limit the UDP receiver to one local IPv4 address when specified. */
+  bindAddress: z.ipv4().optional(),
   /** Start the collector with the server. Off by default. */
   enabled: z.boolean().default(false),
   /** UDP port the device exports to (RouterOS default for NetFlow is 2055). */

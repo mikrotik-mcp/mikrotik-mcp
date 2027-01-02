@@ -81,7 +81,7 @@ const day = (ts: number): string => {
   const yesterday = new Date(Date.now() - 86_400_000);
   if (date.toDateString() === today.toDateString()) return "Today";
   if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
-  return date.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  return date.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 };
 
 function Player({ recording, cast }: { recording: Recording; cast: string }): ReactNode {
@@ -199,7 +199,7 @@ function Player({ recording, cast }: { recording: Recording; cast: string }): Re
       <header className="term-mod-hd">
         <b className="term-player-dev">{recording.device}</b>
         <span className="m">
-          {new Date(recording.started).toLocaleString([], {
+          {new Date(recording.started).toLocaleString("en-GB", {
             month: "short",
             day: "numeric",
             hour: "2-digit",

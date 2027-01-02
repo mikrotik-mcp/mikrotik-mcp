@@ -15,7 +15,7 @@
   .ts-cover,
   .ts-empty,
   .ts-routers {
-    border: 1px solid var(--line);
+    box-shadow: var(--panel-depth);
     border-radius: 16px;
     background: var(--overlay-03);
   }
@@ -57,7 +57,7 @@
     aspect-ratio: 1;
     border-radius: 50%;
     background: currentColor;
-    box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 14%, transparent);
+    box-shadow: 0 3px 14px -5px color-mix(in srgb, currentColor 14%, transparent);
   }
   .ts-state[data-state="open"],
   .ts-cover code,
@@ -200,7 +200,7 @@
     gap: 18px;
     border-radius: 20px;
     padding: clamp(20px, 5vw, 68px) 18px;
-    border: 1px solid var(--line);
+    box-shadow: var(--panel-depth);
     background:
       radial-gradient(
         ellipse at 50% 12%,
@@ -224,7 +224,7 @@
   .ts-starter textarea {
     width: min(100%, 600px);
     padding: 16px;
-    border: 1px solid var(--line-2);
+    box-shadow: var(--panel-depth);
     border-radius: 14px;
     background: var(--background);
     font-size: 14px;
@@ -283,7 +283,7 @@
 @layer components {
   .ts-learned {
     padding: 14px 18px;
-    border: 1px solid var(--line);
+    box-shadow: var(--panel-depth);
     border-radius: 16px;
     background: var(--overlay-03);
   }
@@ -331,7 +331,7 @@
 }
 @layer components {
   .ts-cost {
-    border: 1px solid var(--line);
+    box-shadow: var(--panel-depth);
     border-radius: 14px;
     padding: 14px 16px;
     background: var(--overlay-03);
@@ -727,7 +727,7 @@
   .ts-info {
     gap: 0;
     border-radius: 14px;
-    border: 1px solid var(--line);
+    box-shadow: var(--panel-depth);
     background: var(--overlay-03);
     overflow: hidden;
   }
@@ -1078,7 +1078,7 @@
     text-align: start;
   }
   .ts-options {
-    border: 1px solid var(--line);
+    box-shadow: var(--panel-depth);
     border-radius: 14px;
     background: var(--overlay-03);
   }

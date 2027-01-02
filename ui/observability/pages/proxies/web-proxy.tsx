@@ -1,3 +1,4 @@
+import { displayDateTime, displayDatesInText } from "../../lib/display-date";
 import { ProxyDevice, useProxyRead } from "./proxy-board";
 import { useRef, useState } from "react";
 import { Plus, Router, Settings2, Trash2 } from "lucide-react";
@@ -14,12 +15,14 @@ import {
   TextInput,
 } from "../../kit";
 import { TrafficChart } from "../interfaces/interfaces";
+import { LoadingState } from "../../components/loading-state";
 import {
   Metric,
   MetricStrip,
   MonitorButton,
   MonitorDialog,
   MonitorEmpty,
+  MonitorNote,
   MonitorPanel,
   MonitorSelect,
   PageIntro,
@@ -147,7 +150,7 @@ function ProxyUsage({ path }: { path: string }) {
               {rows.map((row) => (
                 <RowMenu
                   key={row.period}
-                  title={row.period}
+                  title={displayDatesInText(row.period)}
                   sub="HTTP proxy data usage"
                   onOpen={() => setPeriod(row.period)}
                   copies={[
@@ -165,9 +168,9 @@ function ProxyUsage({ path }: { path: string }) {
                       <button
                         type="button"
                         className="text-left"
-                        aria-label={`Usage details for ${row.period}`}
+                        aria-label={`Usage details for ${displayDatesInText(row.period)}`}
                       >
-                        {row.period}
+                        {displayDatesInText(row.period)}
                         {!!row.partial && <span aria-label="Partial data"> *</span>}
                       </button>
                     </th>
@@ -243,7 +246,7 @@ function ProxyUsage({ path }: { path: string }) {
           open
           onClose={() => setPeriod(null)}
           label="HTTP proxy data usage"
-          title={detail.period}
+          title={displayDatesInText(detail.period)}
           meta={data?.timezone}
         >
           <DetailList
@@ -375,8 +378,16 @@ function ProxyWorkspace({ device, picker }: { device: string; picker: React.Reac
           </>
         }
       />
-      {notice && <p role="status">{notice}</p>}
-      {settings.error && <p role="alert">{settings.error}</p>}
+      {notice && (
+        <MonitorNote tone="good" role="status">
+          {notice}
+        </MonitorNote>
+      )}
+      {settings.error && (
+        <MonitorNote tone="warn" role="alert">
+          {settings.error}
+        </MonitorNote>
+      )}
       <MonitorPanel
         title="Proxy traffic"
         description="Download traffic as it arrives from servers and leaves for clients."
@@ -411,7 +422,7 @@ function ProxyWorkspace({ device, picker }: { device: string; picker: React.Reac
             formatTime={
               range === "7d"
                 ? (ts) =>
-                    new Date(ts).toLocaleString(undefined, {
+                    new Date(ts).toLocaleString("en-GB", {
                       weekday: "short",
                       hour: "2-digit",
                       minute: "2-digit",
@@ -433,10 +444,14 @@ function ProxyWorkspace({ device, picker }: { device: string; picker: React.Reac
             History starts when the dashboard records two counter readings.
           </MonitorEmpty>
         )}
-        {history.error && <p role="alert">{history.error}</p>}
+        {history.error && (
+          <MonitorNote tone="warn" role="alert">
+            {history.error}
+          </MonitorNote>
+        )}
         {h && (
           <div className="monitor-foot">
-            {latest ? `Last reading ${new Date(latest.ts).toLocaleString()} · ` : ""}
+            {latest ? `Last reading ${displayDateTime(new Date(latest.ts))} · ` : ""}
             {fresh ? "Sampling" : "Awaiting a fresh reading"} ·{" "}
             {Math.round((100 * h.coveredMs) / (h.to - h.from))}% of selected range observed
           </div>
@@ -448,12 +463,17 @@ function ProxyWorkspace({ device, picker }: { device: string; picker: React.Reac
           title="Listener"
           extra={
             s && (
-              <StatusBadge tone={enabled ? "good" : "default"}>
+              <StatusBadge tone={settings.error ? "warn" : enabled ? "good" : "default"}>
                 {enabled ? "Enabled" : "Disabled"}
+                {settings.error && " · last read"}
               </StatusBadge>
             )
           }
         >
+          {!s && !settings.error && (
+            <LoadingState label="Reading listener settings" layout="form" />
+          )}
+          {!s && settings.error && <MonitorEmpty compact title="Listener settings unavailable" />}
           {s && (
             <DetailList
               items={[
@@ -485,8 +505,13 @@ function ProxyWorkspace({ device, picker }: { device: string; picker: React.Reac
             )
           }
         >
-          {access.error && <p role="alert">{access.error}</p>}
-          {access.data?.rules.length === 0 && (
+          {!access.data && !access.error && <LoadingState label="Reading proxy access rules" />}
+          {access.error && (
+            <MonitorNote tone="warn" role="alert">
+              {access.error}
+            </MonitorNote>
+          )}
+          {!access.error && access.data?.rules.length === 0 && (
             <MonitorEmpty compact title="No access rules">
               Unmatched proxy requests are allowed.
             </MonitorEmpty>

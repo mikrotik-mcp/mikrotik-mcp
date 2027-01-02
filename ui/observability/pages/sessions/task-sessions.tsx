@@ -1,3 +1,5 @@
+import { tabTrack } from "../../kit/tab-track";
+import { displayDateTime, displayDatesInText } from "../../lib/display-date";
 import { RouterOSCode } from "../../components/routeros-code";
 import { taskTime, openMillis } from "../../../../src/observability/task-time";
 import type { TaskClock, TaskPeriod } from "../../../../src/observability/task-time";
@@ -112,7 +114,7 @@ const localTime = new Intl.DateTimeFormat("en-GB", {
   hourCycle: "h23",
 });
 const stamp = (time: number) =>
-  new Date(time).toLocaleString(undefined, {
+  new Date(time).toLocaleString("en-GB", {
     month: "short",
     day: "numeric",
     hour: "2-digit",
@@ -561,7 +563,7 @@ function Journal({
             flush
             extra={
               <div className="ts-actions">
-                <div className="ts-scopes" aria-label="Filter this timeline page">
+                <div ref={tabTrack} className="ts-scopes" aria-label="Filter this timeline page">
                   {(["All", "Commands", "Failures"] as const).map((key) => (
                     <button key={key} aria-pressed={scope === key} onClick={() => setScope(key)}>
                       {key}
@@ -668,7 +670,8 @@ function Journal({
                         </button>
                         {e.reason && (
                           <p className="ts-reason">
-                            <strong>Action rationale</strong> <bdi dir="auto">{e.reason}</bdi>
+                            <strong>Action rationale</strong>{" "}
+                            <bdi dir="auto">{displayDatesInText(e.reason)}</bdi>
                           </p>
                         )}
                         {!grouped && <CommandDetails event={e} />}
@@ -991,7 +994,7 @@ export function TaskSessionsPage({
     <section className="ts-page">
       <header className="ts-mast">
         <h1>Sessions</h1>
-        <nav aria-label="Session views">
+        <nav ref={tabTrack} aria-label="Session views">
           {(
             [
               ["session", "Workspace", Layers],
@@ -1241,7 +1244,7 @@ function HistoryGroups({
                   </strong>
                   <span className="tsh-foot">
                     <span className="tsh-time">
-                      <time title={new Date(t.created).toLocaleString()}>
+                      <time title={displayDateTime(new Date(t.created))}>
                         {start !== day && `${start} `}
                         {localTime.format(t.created)}
                       </time>
@@ -1265,7 +1268,7 @@ function HistoryGroups({
                         <ArrowRight size={13} />
                       )}
                       {ended != null ? (
-                        <time title={new Date(ended).toLocaleString()}>
+                        <time title={displayDateTime(new Date(ended))}>
                           {end !== day && `${end} `}
                           {localTime.format(ended)}
                         </time>
@@ -1693,7 +1696,7 @@ function elapsed(ms: number) {
 }
 function Instant({ ts, hideDate }: { ts: number; hideDate?: boolean }) {
   return (
-    <time dateTime={new Date(ts).toISOString()} title={new Date(ts).toString()}>
+    <time dateTime={new Date(ts).toISOString()} title={displayDateTime(ts)}>
       {!hideDate && <span>{localDate.format(ts)}</span>} {localTime.format(ts)}
     </time>
   );

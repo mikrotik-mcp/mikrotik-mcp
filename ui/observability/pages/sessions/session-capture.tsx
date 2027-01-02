@@ -1,3 +1,4 @@
+import { displayDateTime } from "../../lib/display-date";
 import { useEffect, useState } from "react";
 import { Link2, MessagesSquare, Power, Radio, RefreshCw, ShieldCheck } from "lucide-react";
 import { api, postJson } from "../../services/api";
@@ -214,11 +215,11 @@ export function SessionCapture() {
             </li>
             <li>
               <MessagesSquare size={16} />
-              Last Codex turn <b>{status.seen ? new Date(status.seen).toLocaleString() : "—"}</b>
+              Last Codex turn <b>{status.seen ? displayDateTime(new Date(status.seen)) : "—"}</b>
             </li>
             <li>
               <Link2 size={16} />
-              Last matched call <b>{matched ? new Date(matched).toLocaleString() : "—"}</b>
+              Last matched call <b>{matched ? displayDateTime(new Date(matched)) : "—"}</b>
             </li>
           </ol>
           {needsSetup ? (

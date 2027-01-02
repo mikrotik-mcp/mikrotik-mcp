@@ -1,3 +1,4 @@
+import { displayDate, displayDateTime, displayDatesInText } from "../../lib/display-date";
 import { useRef, useState } from "react";
 import { Plus, RefreshCw, Search } from "lucide-react";
 import { PanelScrollArea } from "../../app/dashboard-scroll";
@@ -138,7 +139,7 @@ export function MemoryJournal({ entity, onChange }: { entity: string; onChange: 
   const lessons = data.lessons.filter((x) => matches(x.entity));
   const pairs = data.pairs.filter((x) => matches(x.entity));
   const visible = (tab === "goals" ? goals : rows).filter((x) =>
-    [x.entity, x.type, x.content, x.id, x.parent, new Date(x.ts).toLocaleDateString()]
+    [x.entity, x.type, x.content, x.id, x.parent, displayDate(new Date(x.ts))]
       .join(" ")
       .toLowerCase()
       .includes(filter.toLowerCase()),
@@ -193,9 +194,9 @@ export function MemoryJournal({ entity, onChange }: { entity: string; onChange: 
                           <b>
                             {x.type} · {x.entity}
                           </b>
-                          <small>{new Date(x.ts).toLocaleString()}</small>
+                          <small>{displayDateTime(new Date(x.ts))}</small>
                         </div>
-                        <p dir="auto">{x.content ?? "Superseded revision"}</p>
+                        <p dir="auto">{displayDatesInText(x.content ?? "Superseded revision")}</p>
                         <small>
                           #{x.observationId} · v{x.revision} · {x.tier} · {percent(x.importance)}{" "}
                           importance {x.parent && ` · ${x.relation} ${x.parent.slice(0, 8)}`}
@@ -355,7 +356,7 @@ export function MemoryJournal({ entity, onChange }: { entity: string; onChange: 
                     </MonitorButton>
                     {hits.map((x) => (
                       <div key={x.id}>
-                        #{x.id} · {percent(x.similarity)} · {x.content}
+                        #{x.id} · {percent(x.similarity)} · {displayDatesInText(x.content)}
                       </div>
                     ))}
                   </form>
@@ -403,7 +404,7 @@ export function MemoryJournal({ entity, onChange }: { entity: string; onChange: 
                       : "Unrated"}
                   </strong>
                 </div>
-                <p dir="auto">{x.content}</p>
+                <p dir="auto">{displayDatesInText(x.content)}</p>
                 <small>
                   {x.shown} shown · {x.followed} followed · {x.missed} missed · {x.unrelated}{" "}
                   unrelated · {x.shown - x.followed - x.missed - x.unrelated} unknown
@@ -475,7 +476,7 @@ export function MemoryJournal({ entity, onChange }: { entity: string; onChange: 
             {!data.archive.length && "No eligible records."}
             {data.archive.map((x) => (
               <p key={x.id}>
-                #{x.id} · {x.entity} · {x.content}
+                #{x.id} · {x.entity} · {displayDatesInText(x.content)}
               </p>
             ))}
             {!!data.archive.length && (

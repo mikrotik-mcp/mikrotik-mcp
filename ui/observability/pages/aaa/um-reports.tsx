@@ -1,3 +1,4 @@
+import { displayDateTime } from "../../lib/display-date";
 import { PanelScrollArea } from "../../app/dashboard-scroll";
 import { useEffect, useRef, useState } from "react";
 import { format, isValid, parseISO } from "date-fns";
@@ -404,7 +405,7 @@ export function UmReports({
         <MonitorNote tone="warn">
           <b>Cached report.</b>{" "}
           {report.cache.error || "This snapshot is due for a background refresh."} Last collected:{" "}
-          {new Date(report.collectedAt).toLocaleString()}. Counters are not live.
+          {displayDateTime(new Date(report.collectedAt))}. Counters are not live.
         </MonitorNote>
       )}
       {report?.cache?.persisted === false && (
@@ -871,7 +872,7 @@ export function UmReports({
                                 onClick={() => setOpen({ list: "daily", i })}
                                 onKeyDown={onEnter(() => setOpen({ list: "daily", i }))}
                               >
-                                <td data-col="date">{d.day}</td>
+                                <td data-col="date">{day(d.day, "d MMM yyyy")}</td>
                                 <td data-col="starts">{num(d.sessions)}</td>
                                 <td data-col="download">{bytes(d.download)}</td>
                                 <td data-col="upload">{bytes(d.upload)}</td>

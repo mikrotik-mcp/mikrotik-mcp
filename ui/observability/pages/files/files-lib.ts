@@ -783,7 +783,7 @@ export function kindOf(entry: { name: string; dir: boolean }): FileKind {
 export function when(mtime: number): string {
   // RouterOS gives built-in folders a time near zero.
   if (mtime < 86_400) return "—";
-  return new Date(mtime * 1000).toLocaleString(undefined, {
+  return new Date(mtime * 1000).toLocaleString("en-GB", {
     day: "numeric",
     month: "short",
     year: "numeric",

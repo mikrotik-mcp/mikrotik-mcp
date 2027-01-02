@@ -28,7 +28,7 @@
 }
 .loom-node[aria-pressed="true"] {
   border-color: var(--wire);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--wire) 16%, transparent);
+  box-shadow: 0 3px 14px -5px color-mix(in srgb, var(--wire) 16%, transparent);
 }
 .loom-board {
   display: grid;
@@ -37,7 +37,7 @@
   border-radius: 16px;
   background: var(--plot);
   padding: 28px 20px;
-  border: 1px solid var(--border);
+  box-shadow: var(--panel-depth);
 }
 .loom-node {
   position: relative;
@@ -76,7 +76,7 @@
 .loom-inspector,
 .loom-play {
   padding: 18px;
-  border: 1px solid var(--border);
+  box-shadow: var(--panel-depth);
   border-radius: 14px;
   display: grid;
   gap: 12px;
@@ -187,13 +187,31 @@
   min-width: 0;
 }
 .loom-inspector[data-step="0"] {
-  border-top-color: var(--chart-1);
+  background:
+    radial-gradient(
+      ellipse 75% 180px at 10% 0%,
+      color-mix(in srgb, var(--chart-1) 12%, transparent),
+      transparent
+    ),
+    var(--paper);
 }
 .loom-inspector[data-step="1"] {
-  border-top-color: var(--chart-3);
+  background:
+    radial-gradient(
+      ellipse 75% 180px at 10% 0%,
+      color-mix(in srgb, var(--chart-3) 12%, transparent),
+      transparent
+    ),
+    var(--paper);
 }
 .loom-inspector[data-step="2"] {
-  border-top-color: var(--sig);
+  background:
+    radial-gradient(
+      ellipse 75% 180px at 10% 0%,
+      color-mix(in srgb, var(--sig) 12%, transparent),
+      transparent
+    ),
+    var(--paper);
 }
 .loom-play summary,
 .loom-play button.studio-path,

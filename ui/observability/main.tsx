@@ -15,8 +15,13 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { RouterProvider } from "@tanstack/react-router";
 import { createDashboardRouter } from "./routing/router";
 import "./tailwind.css";
+import { installSurfaceLight } from "./app/surface-light";
 
 gsap.registerPlugin(ScrollTrigger);
 const router = createDashboardRouter();
 const rootEl = document.getElementById("root");
-if (rootEl) createRoot(rootEl).render(<RouterProvider router={router} />);
+if (rootEl) {
+  const dispose = installSurfaceLight();
+  import.meta.hot?.dispose(dispose);
+  createRoot(rootEl).render(<RouterProvider router={router} />);
+}

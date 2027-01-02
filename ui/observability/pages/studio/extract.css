@@ -27,7 +27,7 @@
 .extract-bench,
 .studio .extract-board {
   min-width: 0;
-  border: 1px solid var(--border);
+  box-shadow: var(--panel-depth);
   border-radius: 16px;
   background: var(--paper);
   padding: 0;

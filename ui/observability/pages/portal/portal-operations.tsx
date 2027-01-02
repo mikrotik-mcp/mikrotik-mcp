@@ -113,8 +113,8 @@ const historySchema = z.object({
 });
 type Operations = z.infer<typeof operationSchema>;
 type Mutation = (action: string, body: Record<string, unknown>) => Promise<boolean>;
-const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
-const shortDay = new Intl.DateTimeFormat(undefined, {
+const dateTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
+const shortDay = new Intl.DateTimeFormat("en-GB", {
   month: "short",
   day: "numeric",
   timeZone: "UTC",

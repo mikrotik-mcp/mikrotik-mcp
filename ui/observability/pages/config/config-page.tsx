@@ -46,7 +46,7 @@ export function ConfigRoute() {
             <span>from the server · secrets redacted</span>
           </>
         }
-        lead="The effective configuration, and a safe editor that previews every change and reverts it unless you keep it."
+        lead="Review the active server settings. Preview edits before saving and confirm them to prevent automatic rollback."
         actions={
           <>
             <MonitorButton
@@ -68,31 +68,48 @@ export function ConfigRoute() {
           </>
         }
       />
-      <section className="glass config-chips" aria-label="Configuration summary">
-        {(
-          [
-            ["transport", sval(mcp.transport)],
-            ["read-only", config.readOnly ? "yes" : "no"],
-            ["dashboard", `${sval(dash.host)}:${sval(dash.port)}`],
-            [
-              "Bun workers",
-              meta?.workers
+      <section className="glass config-summary" aria-label="Configuration summary">
+        <dl>
+          <div>
+            <dt>Transport</dt>
+            <dd>{sval(mcp.transport)}</dd>
+          </div>
+          <div>
+            <dt>Read-only</dt>
+            <dd>{config.readOnly ? "Yes" : "No"}</dd>
+          </div>
+          <div>
+            <dt>Dashboard</dt>
+            <dd>
+              {sval(dash.host)}:{sval(dash.port)}
+            </dd>
+          </div>
+          <div>
+            <dt>Bun workers</dt>
+            <dd>
+              {meta?.workers
                 ? `${meta.workers.active} / ${meta.workers.limit}${Number(dash.maxWorkers) ? "" : " auto"} · ${meta.workers.queued} queued`
-                : Number(dash.maxWorkers) || "auto",
-            ],
-            ["capture", dash.captureBody ? "on" : "off"],
-            ["s3", config.s3 ? "configured" : "off"],
-            ["ssh pool", ssh.keepAlive !== false ? "on" : "off"],
-            ["alerts", config.alerts ? "on" : "off"],
-            ["attacks", attacks.enabled ? sval(attacks.mode) : "off"],
-            ["schedules", schedules.enabled ? "on" : "off"],
-            ["flows", flows.enabled ? `udp/${sval(flows.port)}` : "off"],
-          ] as const
-        ).map(([k, v]) => (
-          <span key={k} className="monitor-chip">
-            <span className="text-faint">{k}</span> {v}
-          </span>
-        ))}
+                : Number(dash.maxWorkers) || "auto"}
+            </dd>
+          </div>
+        </dl>
+        <div className="config-chips">
+          {(
+            [
+              ["Capture", dash.captureBody ? "on" : "off"],
+              ["S3", config.s3 ? "configured" : "off"],
+              ["SSH pool", ssh.keepAlive !== false ? "on" : "off"],
+              ["Alerts", config.alerts ? "on" : "off"],
+              ["Attacks", attacks.enabled ? sval(attacks.mode) : "off"],
+              ["Schedules", schedules.enabled ? "on" : "off"],
+              ["Flows", flows.enabled ? `udp/${sval(flows.port)}` : "off"],
+            ] as const
+          ).map(([k, v]) => (
+            <span key={k} className="monitor-chip" data-off={v === "off" || undefined}>
+              <span className="text-faint">{k}</span> {v}
+            </span>
+          ))}
+        </div>
       </section>
       <MonitorPanel
         title="Edit configuration"

@@ -338,7 +338,7 @@ export function IpDatabaseSettings() {
             <small>
               <Clock3 size={14} />
               {status?.lastFinished
-                ? `Last checked ${new Date(status.lastFinished).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}`
+                ? `Last checked ${new Date(status.lastFinished).toLocaleString("en-GB", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}`
                 : "Awaiting first check"}
             </small>
             <MonitorButton type="submit" variant="primary" disabled={busy}>

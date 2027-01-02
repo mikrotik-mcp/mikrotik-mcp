@@ -35,16 +35,15 @@
     justify-content: flex-start;
     gap: 3px;
     white-space: normal;
-    background: var(--glass);
-    box-shadow: var(--shell-shadow);
+    background: linear-gradient(118deg, var(--overlay-04), transparent 80%), var(--card);
+    box-shadow: var(--panel-depth);
     border: 0;
     font: inherit;
     text-align: left;
     cursor: pointer;
   }
   .monitor-btn.memory-kpi[aria-pressed="true"] {
-    background: var(--sig-fill);
-    box-shadow: inset 0 0 0 1px var(--sig);
+    background: var(--selection-fill), var(--card);
   }
   .memory-kpi:focus-visible {
     outline: 2px solid var(--ring);
@@ -86,7 +85,6 @@
     align-items: center;
     gap: 10px;
     border: 0;
-    border-inline-start: 2px solid transparent;
     border-radius: 10px;
     background: transparent;
     padding: 8px 10px;
@@ -106,8 +104,9 @@
     background: var(--overlay-03);
   }
   .monitor-btn.memory-subject[aria-pressed="true"] {
-    background: var(--sig-soft);
-    border-inline-start-color: var(--sig);
+    background: var(--selection-fill);
+    color: var(--foreground);
+    font-weight: 600;
   }
   .memory-subject[aria-pressed="true"] > svg {
     color: var(--success);
@@ -127,8 +126,7 @@
     flex-direction: column;
     gap: 9px;
     border-radius: 14px;
-    background: var(--glass);
-    box-shadow: inset 0 0 0 1px var(--line);
+    background: linear-gradient(115deg, var(--overlay-04), var(--overlay-02));
     padding: 14px 16px;
   }
   .memory-fact:hover .kit-row-more,
@@ -137,8 +135,7 @@
     background: var(--glass-3);
   }
   .memory-fact[data-selected] {
-    background: var(--sig-soft);
-    box-shadow: inset 0 0 0 1px var(--sig);
+    background: var(--selection-fill);
   }
   .monitor-btn.memory-fact-content {
     height: auto;

@@ -1,3 +1,4 @@
+import { displayDateTime } from "../../lib/display-date";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ArrowUpRight, Images, KeyRound, MessageCircle, Play, QrCode, Square } from "lucide-react";
@@ -363,7 +364,7 @@ function WhatsAppWorkspace({ device, picker }: { device: string; picker: ReactNo
               <MonitorNote tone="warn">
                 Current measurements are unavailable.
                 {history.lastSampleAt &&
-                  ` Last sample: ${new Date(history.lastSampleAt).toLocaleString()}.`}
+                  ` Last sample: ${displayDateTime(new Date(history.lastSampleAt))}.`}
               </MonitorNote>
             )}
             <MetricStrip label="Recorded channel totals" minCell={120}>

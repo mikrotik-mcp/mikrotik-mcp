@@ -1,3 +1,4 @@
+import { tabTrack } from "../../../kit/tab-track";
 import { useId, useState } from "react";
 import {
   Activity,
@@ -341,7 +342,7 @@ function ErrorReport({ data, now }: { data: Report; now: number }) {
                 ? `Last seen ${since(now - latest.ts)} · ${components.length} ${components.length === 1 ? "component" : "components"}`
                 : "No memory errors recorded in this period."}
             </p>
-            <div className="err-sources">
+            <div ref={tabTrack} className="err-sources">
               {sources.map(({ name, label, icon: Icon, count }) => (
                 <MonitorButton
                   key={name}

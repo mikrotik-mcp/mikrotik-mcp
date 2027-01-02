@@ -24,7 +24,7 @@
   right: -4px;
   border-radius: 50%;
   background: var(--brand);
-  box-shadow: 0 0 0 2px var(--shell-sidebar, var(--background));
+  box-shadow: 0 3px 14px -5px var(--shell-sidebar, var(--background));
 }
 .shell-page-heading {
   display: flex;

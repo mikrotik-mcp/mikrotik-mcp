@@ -1,3 +1,4 @@
+import { displayDateTime } from "../../lib/display-date";
 import type { Defaults } from "../../../../src/network-lab/live/routes";
 import { historicTrials } from "./history-trials";
 import { fleet, fresh } from "./health";
@@ -52,7 +53,7 @@ export const sources: Record<string, Source> = {
             return seq;
           };
           return {
-            name: `${job.name} · ${new Date(r.startedAt).toLocaleString()}`.slice(0, 120),
+            name: `${job.name} · ${displayDateTime(new Date(r.startedAt))}`.slice(0, 120),
             connections: job.connectionCount,
             protocol: job.protocol,
             intervalSeconds,

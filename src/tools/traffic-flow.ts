@@ -362,7 +362,7 @@ export const trafficFlowTools: ToolModule = [
       }
 
       ctx.info(`Starting flow collector on UDP ${port}`);
-      const result = await collector.start(await flowStore(), port);
+      const result = await collector.start(await flowStore(), port, cfg.bindAddress);
       if (!result.ok) {
         return (
           `Failed to start the flow collector on UDP ${port}: ${result.error ?? "unknown error"}. ` +

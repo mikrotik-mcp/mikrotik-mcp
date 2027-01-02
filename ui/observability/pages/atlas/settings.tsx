@@ -1,3 +1,5 @@
+import { tabTrack } from "../../kit/tab-track";
+import { displayDateTime } from "../../lib/display-date";
 import { useState } from "react";
 import {
   Check,
@@ -469,7 +471,7 @@ function Inventory({ devices, rotation }: { devices: Status["devices"]; rotation
           </p>
         </div>
       </div>
-      <div className="ax-tabs">
+      <div ref={tabTrack} className="ax-tabs">
         {["All", yes, no].map((key) => (
           <button
             type="button"
@@ -489,7 +491,7 @@ function Inventory({ devices, rotation }: { devices: Status["devices"]; rotation
             <StatusBadge tone={(rotation ? d.rotatedAt : d.vault) ? "good" : "default"}>
               {rotation
                 ? d.rotatedAt
-                  ? `Rotated ${new Date(d.rotatedAt).toLocaleString()}`
+                  ? `Rotated ${displayDateTime(new Date(d.rotatedAt))}`
                   : "No rotation"
                 : d.vault
                   ? "KeePass"

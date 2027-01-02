@@ -67,7 +67,7 @@ export function ProxyHeader({
           </>
         }
         aside={
-          <ol className="proxy-path" aria-label={`${ingress} connection path`}>
+          <ol className="proxy-path" data-tone={tone} aria-label={`${ingress} connection path`}>
             <li>
               <span className="proxy-stage-icon">
                 <Smartphone />

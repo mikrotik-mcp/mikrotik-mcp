@@ -1,3 +1,4 @@
+import { displayDateTime, displayDatesInText } from "../../../lib/display-date";
 import { useMemo, useState } from "react";
 import type { CSSProperties } from "react";
 import { ChevronRight } from "lucide-react";
@@ -214,7 +215,7 @@ function Journal({ events }: { events: MemoryEvent[] }) {
                         : undefined
                     }
                     aria-expanded={isGroup ? row.open : undefined}
-                    title={isGroup ? undefined : new Date(event.timestamp * 1000).toLocaleString()}
+                    title={isGroup ? undefined : displayDateTime(new Date(event.timestamp * 1000))}
                     onClick={() => (isGroup ? toggle(event.ulid) : inspect(event.ulid))}
                   >
                     <span className="jt-marker" aria-hidden="true">
@@ -235,7 +236,7 @@ function Journal({ events }: { events: MemoryEvent[] }) {
                     </span>
                     {isGroup && <span className="jt-total">{row.count} events</span>}
                     <span className="jt-summary" dir="auto">
-                      {isGroup && row.open ? "Collapse run" : event.content}
+                      {isGroup && row.open ? "Collapse run" : displayDatesInText(event.content)}
                     </span>
                     <span className="jt-age">
                       {isGroup && <>{age(row.last.event.timestamp)} → </>}

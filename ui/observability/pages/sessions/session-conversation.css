@@ -2,7 +2,7 @@
   .sc-thread {
     min-width: 0;
     border-radius: 14px;
-    border: 1px solid var(--line);
+    box-shadow: var(--panel-depth);
     background: var(--overlay-03);
     --gutter: 14px;
     overflow: hidden;

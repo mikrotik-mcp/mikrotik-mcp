@@ -5,7 +5,7 @@
 import { PanelScrollArea } from "../../app/dashboard-scroll";
 import { CircleHelp, Search, SquareTerminal, Wrench } from "lucide-react";
 import type { ReactNode } from "react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Kbd } from "../../kit";
 import { popIn } from "../../kit/motion";
 import { paneRegistry, terminalApi, workspace } from "./terminal-lib";
@@ -42,23 +42,28 @@ export function CommandPalette({
   const list = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
+  const listId = useId();
   // "?" starts a question: known commands and MCP tools whose words match it.
   const asking = query.startsWith("?");
   const [answers, setAnswers] = useState<PaletteAction[]>([]);
+  const [notice, setNotice] = useState("");
   useEffect(() => {
     if (card.current) return popIn(card.current, card.current.querySelectorAll(".term-pal-i"));
   }, []);
   useEffect(() => {
     const question = query.slice(1).trim();
-    if (!asking || question.length < 3) {
-      setAnswers([]);
-      return;
-    }
+    if (!asking || question.length < 3) return;
     const abort = new AbortController();
     const timer = setTimeout(() => {
       terminalApi
         .suggest(question, abort.signal)
-        .then((found) =>
+        .then((found) => {
+          if (abort.signal.aborted) return;
+          setNotice(
+            !found.commands.length && !found.tools.length
+              ? "No suggestions. Try different words."
+              : "",
+          );
           setAnswers([
             ...found.commands.map((command) => ({
               id: `cmd:${command}`,
@@ -75,9 +80,12 @@ export function CommandPalette({
               icon: <Wrench size={14} />,
               run: () => void navigator.clipboard.writeText(tool.name),
             })),
-          ]),
-        )
-        .catch(() => {});
+          ]);
+        })
+        .catch(() => {
+          if (!abort.signal.aborted)
+            setNotice("Suggestions unavailable. Edit the question to try again.");
+        });
     }, 250);
     return () => {
       clearTimeout(timer);
@@ -88,7 +96,8 @@ export function CommandPalette({
     () => (asking ? answers : filterActions(actions, query).slice(0, 60)),
     [actions, query, asking, answers],
   );
-  const marked = Math.min(index, Math.max(0, shown.length - 1));
+  const options = shown.length + Number(!asking);
+  const marked = Math.min(index, Math.max(0, options - 1));
   // Listed under their group headings, in the order the groups first appear.
   const grouped = useMemo(() => {
     const byGroup = new Map<string, { action: PaletteAction; at: number }[]>();
@@ -100,12 +109,18 @@ export function CommandPalette({
 
   useEffect(() => {
     list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
-  }, [marked]);
+  }, [marked, shown]);
 
   const choose = (action: PaletteAction | undefined): void => {
     if (!action) return;
     onClose();
     action.run();
+  };
+  const ask = () => {
+    setQuery("? ");
+    setNotice("");
+    setIndex(0);
+    field.current?.focus();
   };
 
   return (
@@ -127,19 +142,36 @@ export function CommandPalette({
             // eslint-disable-next-line jsx-a11y/no-autofocus -- the palette opens on a key press
             autoFocus
             value={query}
-            placeholder="Type an action, a router or a favourite"
+            placeholder="Type an action, a router or a favourite…"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-controls={listId}
+            aria-expanded="true"
+            aria-activedescendant={options ? `${listId}-${marked}` : undefined}
+            autoComplete="off"
             spellCheck={false}
             aria-label="Search actions"
             onChange={(event) => {
-              setQuery(event.target.value);
+              const next = event.target.value;
+              setQuery(next);
+              setNotice(
+                next.startsWith("?") && next.slice(1).trim().length >= 3
+                  ? "Looking for matching commands and tools…"
+                  : "",
+              );
+              setAnswers([]);
               setIndex(0);
             }}
             onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return;
               if (event.key === "Escape") onClose();
-              else if (event.key === "Enter") choose(shown[marked]);
-              else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+              else if (event.key === "Enter") {
                 event.preventDefault();
-                const size = shown.length || 1;
+                if (!asking && marked === shown.length) ask();
+                else choose(shown[marked]);
+              } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                event.preventDefault();
+                const size = options || 1;
                 setIndex((marked + (event.key === "ArrowDown" ? 1 : -1) + size) % size);
               }
             }}
@@ -147,12 +179,13 @@ export function CommandPalette({
           <Kbd>Esc</Kbd>
         </label>
         <PanelScrollArea className="max-h-[min(420px,60vh)]">
-          <div ref={list} role="listbox" aria-label="Actions" className="term-pal-list">
+          <div ref={list} id={listId} role="listbox" aria-label="Actions" className="term-pal-list">
             {shown.length === 0 && (
-              <p className="term-pal-empty">
-                {asking
-                  ? "Type what you want to do. Matching is by words: earlier commands, favourites and MCP tools."
-                  : "No action matches."}
+              <p className="term-pal-empty" role="status">
+                {notice ||
+                  (asking
+                    ? "Type what you want to do. Matching is by words: earlier commands, favourites and MCP tools."
+                    : "No action matches.")}
               </p>
             )}
             {grouped.map(([group, items]) => (
@@ -161,15 +194,14 @@ export function CommandPalette({
                 {items.map(({ action, at }) => (
                   <div
                     key={action.id}
+                    id={`${listId}-${at}`}
                     role="option"
                     tabIndex={-1}
                     aria-selected={at === marked}
                     className="term-pal-i"
                     onMouseEnter={() => setIndex(at)}
-                    onMouseDown={(event) => {
-                      event.preventDefault();
-                      choose(action);
-                    }}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => choose(action)}
                   >
                     {action.icon}
                     <span className="t">{action.label}</span>
@@ -182,15 +214,14 @@ export function CommandPalette({
               <>
                 <div className="term-pal-g">Ask</div>
                 <div
+                  id={`${listId}-${shown.length}`}
                   role="option"
                   tabIndex={-1}
-                  aria-selected={false}
+                  aria-selected={marked === shown.length}
                   className="term-pal-i"
-                  onMouseDown={(event) => {
-                    event.preventDefault();
-                    setQuery("? ");
-                    field.current?.focus();
-                  }}
+                  onMouseEnter={() => setIndex(shown.length)}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={ask}
                 >
                   <CircleHelp size={14} />
                   <span className="t">Type ? and a question: “? show wifi clients”</span>

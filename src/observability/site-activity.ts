@@ -217,9 +217,10 @@ export function dnsAnswers(
 
 /** RouterOS web-proxy memory-log message: retain host only, never full URL or path. */
 export function proxyVisit(message: string): { client: string; host: string } | null {
-  const client = /(?:\b(?:from|src(?:-address)?)\s*[=:]?\s*)(\d{1,3}(?:\.\d{1,3}){3})\b/i.exec(
-    message,
-  )?.[1];
+  // RouterOS web-proxy,account can start with the client IP and HTTP verb.
+  const client =
+    /^(\S+)\s+(?:GET|HEAD|POST|PUT|DELETE|PATCH|OPTIONS|CONNECT)\s+/i.exec(message)?.[1] ??
+    /\b(?:from|src(?:-address)?)\s*[=:]?\s*(\d{1,3}(?:\.\d{1,3}){3})\b/i.exec(message)?.[1];
   const target = /\b(?:CONNECT\s+|https?:\/\/)([^\s/"?]+)/i.exec(message)?.[1];
   if (!client || isIP(client) !== 4 || !target) return null;
   const host = validSiteHost(target.replace(/:\d+$/, ""));

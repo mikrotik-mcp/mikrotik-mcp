@@ -33,6 +33,7 @@ import {
   useLineDraw,
   useStaggerIn,
 } from "../../components/monitoring-ui";
+import { DirectoryStatus } from "../clients/directory-status";
 import type { Tone } from "../../components/monitoring-ui";
 import { api, withToken } from "../../services/api";
 import { interfaceProtocol, protocolGroups } from "./interface-protocols";
@@ -860,10 +861,22 @@ function InterfaceMonitor({ device, picker }: { device: string; picker: ReactNod
                 }),
               ]}
             />
-            <span className="ml-1 font-mono text-[12px] text-muted-foreground">
-              {matching.length} / {rows.length}
-            </span>
           </div>
+          <DirectoryStatus
+            matches={matching.length}
+            total={rows.length}
+            noun="interfaces"
+            onReset={
+              query || filter !== "all" || kind !== "all"
+                ? () => {
+                    setQuery("");
+                    setFilter("all");
+                    setKind("all");
+                    setLimit(PAGE);
+                  }
+                : undefined
+            }
+          />
           {matching.length ? (
             <PanelScrollArea orientation="horizontal">
               <div ref={tableRef} className={layout === "table" ? undefined : "ifaces-groups"}>

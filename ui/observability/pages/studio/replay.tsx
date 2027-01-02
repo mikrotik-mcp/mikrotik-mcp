@@ -1,3 +1,4 @@
+import { displayDateTime } from "../../lib/display-date";
 import { Slider } from "../../kit";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -22,7 +23,7 @@ export function Replay({
   return (
     <div className="sample-replay">
       <div className="studio-line">
-        <span className="studio-mono">{new Date(point.at).toLocaleString()}</span>
+        <span className="studio-mono">{displayDateTime(new Date(point.at))}</span>
         <div className="studio-actions">
           <button
             aria-label="Previous sample"
@@ -50,7 +51,7 @@ export function Replay({
             data-state={v.state}
             data-selected={i === position}
             onClick={() => seek(i)}
-            title={`${new Date(v.at).toLocaleString()} · ${v.state}`}
+            title={`${displayDateTime(new Date(v.at))} · ${v.state}`}
           />
         ))}
       </div>

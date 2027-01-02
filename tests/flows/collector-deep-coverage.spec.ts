@@ -18,7 +18,10 @@ vi.mock("node:dgram", () => ({
       on: (name: string, cb: (...args: any[]) => void) => {
         callbacks[name] = cb;
       },
-      bind: vi.fn((_port: number, cb: () => void) => cb()),
+      bind: vi.fn((_port: number, address: string | (() => void), cb?: () => void) => {
+        if (typeof address === "function") address();
+        else cb?.();
+      }),
       close: vi.fn(),
     };
     sockets.latest = socket;
@@ -63,6 +66,12 @@ async function start() {
   expect(await collector.start(store, 2056)).toEqual({ ok: true, port: 2056 });
   return sockets.latest!;
 }
+
+test("binds the flow receiver to the requested local address", async () => {
+  const store = { insert, prune } as unknown as FlowStore;
+  await collector.start(store, 22055, "127.0.0.1");
+  expect(sockets.latest!.bind).toHaveBeenCalledWith(22055, "127.0.0.1", expect.any(Function));
+});
 
 function send(packet: Uint8Array, address = "192.0.2.10") {
   sockets.latest!.callbacks.message(packet, { address });

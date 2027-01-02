@@ -317,12 +317,15 @@ function SnapshotViewer({
             <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
               <MonitorSearch
                 label="Filter snapshot"
-                placeholder="Filter this page"
+                placeholder="Filter this page…"
                 value={query}
                 onChange={setQuery}
               />
               {table && (
                 <div className="flex items-center gap-2">
+                  <span className="text-xs tabular-nums text-muted-foreground" role="status">
+                    Page {previous.length + 1}
+                  </span>
                   <MonitorButton
                     disabled={busy || !previous.length}
                     size="sm"
@@ -345,6 +348,13 @@ function SnapshotViewer({
               <MonitorEmpty
                 compact
                 title={query ? "No matching rows" : "No records on this page"}
+                action={
+                  query && (
+                    <MonitorButton size="sm" onClick={() => setQuery("")}>
+                      Clear filter
+                    </MonitorButton>
+                  )
+                }
               />
             ) : (
               <PanelScrollArea orientation="horizontal">

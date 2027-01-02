@@ -1,3 +1,5 @@
+import { tabTrack } from "../../../kit/tab-track";
+import { displayDatesInText } from "../../../lib/display-date";
 import { useId, useState } from "react";
 import {
   ArrowUpRight,
@@ -45,9 +47,9 @@ const keyOf = (a: Arc) =>
 const pageSize = 24;
 const sourceLabel = { preview: "Preview", local: "Clustered", ollama: "Ollama" };
 const day = (ms: number) =>
-  new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  new Date(ms).toLocaleDateString("en-GB", { month: "short", day: "numeric" });
 function dateRange(a: Arc) {
-  const end = new Date(a.ended).toLocaleDateString(undefined, {
+  const end = new Date(a.ended).toLocaleDateString("en-GB", {
     month: "short",
     day: "numeric",
     year: "numeric",
@@ -552,7 +554,12 @@ function EventTrail({
           Full text <MonitorSwitch label="Show full event text" checked={full} onChange={expand} />
         </label>
       </div>
-      <div className="ma-types" role="group" aria-label="Filter this page by event type">
+      <div
+        ref={tabTrack}
+        className="ma-types"
+        role="group"
+        aria-label="Filter this page by event type"
+      >
         <MonitorButton
           size="sm"
           variant="ghost"
@@ -594,7 +601,7 @@ function EventTrail({
                   )}
                 </span>
                 <span className="ma-copy" data-full={full} dir="auto">
-                  {e.content}
+                  {displayDatesInText(e.content)}
                 </span>
               </span>
               <ArrowUpRight size={15} />

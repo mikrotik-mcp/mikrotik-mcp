@@ -24,6 +24,7 @@
 import { PanelScrollArea } from "../../app/dashboard-scroll";
 import "../../styles/monitoring.css";
 import "./security.css";
+import { IncidentTrace } from "./incident-trace";
 import { LoadingState } from "../../components/loading-state";
 import type { KeyboardEvent as ReactKeyboardEvent, ReactElement, ReactNode } from "react";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
@@ -86,7 +87,7 @@ const DAY = 86_400_000;
 
 const pad2 = (n: number): string => String(n).padStart(2, "0");
 const monthDay = (ms: number): string =>
-  new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  new Date(ms).toLocaleDateString("en-GB", { month: "short", day: "numeric" });
 const hhmm = (ms: number): string => {
   const d = new Date(ms);
   return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
@@ -683,6 +684,7 @@ export function AttacksView(): ReactNode {
   const [error, setError] = useState<string | null>(null);
   /** The row whose details are open in the drawer. */
   const [detail, setDetail] = useState<Detail | null>(null);
+  const [traceId, setTraceId] = useState<string>();
   const closeDetail = useCallback(() => setDetail(null), []);
 
   const load = useCallback((): Promise<void> => {
@@ -896,28 +898,19 @@ export function AttacksView(): ReactNode {
 
   const posture = payload?.posture;
   const firstBreach = incidents.find((i) => i.confidence === "confirmed" && i.source);
-  const gotIn =
-    totals.confirmed === 0 ? (
-      <span className="s">None got in.</span>
-    ) : (
-      <em>{totals.confirmed === 1 ? "One got in." : `${totals.confirmed} got in.`}</em>
-    );
-  const verdict =
-    incidents.length === 0 ? (
-      <span className="s">No attacks this week.</span>
-    ) : (
-      <>
-        {plural(totals.sources, "attacker")} this week. {gotIn}
-      </>
-    );
-  const phoneVerdict =
-    incidents.length === 0 ? (
-      <span className="s">No attacks.</span>
-    ) : (
-      <>
-        {plural(totals.sources, "attacker")}. {gotIn}
-      </>
-    );
+  const verdict = !payload ? (
+    "Incident history unavailable"
+  ) : incidents.length ? (
+    <>
+      {plural(incidents.length, "incident")} recorded.{" "}
+      {totals.confirmed > 0 && <em>{totals.confirmed} confirmed.</em>}
+    </>
+  ) : error ? (
+    "Incident history incomplete"
+  ) : (
+    "No incidents recorded"
+  );
+  const quietTone = posture?.enabled && !error ? "good" : "default";
 
   const scanButton = (
     <MonitorButton
@@ -927,7 +920,7 @@ export function AttacksView(): ReactNode {
       aria-busy={scanning || undefined}
       onClick={() => void scan()}
     >
-      Scan now
+      {scanning ? "Scanning…" : "Scan now"}
     </MonitorButton>
   );
   const pendingIncident = incidents.find((i) => i.id === pending?.id);
@@ -966,7 +959,11 @@ export function AttacksView(): ReactNode {
           verdict={verdict}
           lead={
             <>
-              Incidents are built from every router's log.
+              {error
+                ? "The latest refresh failed. Results may be out of date."
+                : posture?.enabled
+                  ? "Incidents are grouped from router logs."
+                  : "This history includes saved scans. Automatic monitoring is off."}
               {firstBreach && (
                 <>
                   {" "}
@@ -1002,42 +999,51 @@ export function AttacksView(): ReactNode {
       </div>
       <div className="sec-phone sec-phone-head">
         <p className="monitor-eyebrow">Attacks · 7 days</p>
-        <h1>{phoneVerdict}</h1>
+        <h1>{verdict}</h1>
       </div>
 
-      <MetricStrip label="Attack totals" className="sec-wide">
-        <Metric
-          label="Confirmed"
-          value={totals.confirmed}
-          hint="someone got in"
-          tone={totals.confirmed > 0 ? "bad" : "good"}
-        />
-        <Metric
-          label="Critical"
-          value={totals.critical}
-          hint="incidents"
-          tone={totals.critical > 0 ? "bad" : "default"}
-          spark={days.critical}
-        />
-        <Metric
-          label="Attackers"
-          value={totals.sources}
-          hint="distinct sources, 7 days"
-          spark={days.attackers}
-        />
-        <Metric label="Blocked" value={totals.blocks} hint="blocks in force now" tone="good" />
-      </MetricStrip>
-      <MetricStrip label="Attack totals" className="sec-phone">
-        <Metric
-          label="Confirmed"
-          value={totals.confirmed}
-          hint="someone got in"
-          tone={totals.confirmed > 0 ? "bad" : "good"}
-        />
-        <Metric label="Blocked" value={totals.blocks} hint="in force now" tone="good" />
-        <Metric label="Critical" value={totals.critical} hint="incidents" />
-        <Metric label="Attackers" value={totals.sources} hint="distinct sources" />
-      </MetricStrip>
+      {payload && (
+        <>
+          <MetricStrip label="Attack totals" className="sec-wide">
+            <Metric
+              label="Confirmed"
+              value={totals.confirmed}
+              hint="incidents"
+              tone={totals.confirmed > 0 ? "bad" : quietTone}
+            />
+            <Metric
+              label="Critical"
+              value={totals.critical}
+              hint="incidents"
+              tone={totals.critical > 0 ? "bad" : "default"}
+              spark={days.critical}
+            />
+            <Metric
+              label="Attackers"
+              value={totals.sources}
+              hint="distinct sources, 7 days"
+              spark={days.attackers}
+            />
+            <Metric
+              label="Blocked"
+              value={totals.blocks}
+              hint="blocks in force now"
+              tone={quietTone}
+            />
+          </MetricStrip>
+          <MetricStrip label="Attack totals" className="sec-phone">
+            <Metric
+              label="Confirmed"
+              value={totals.confirmed}
+              hint="incidents"
+              tone={totals.confirmed > 0 ? "bad" : quietTone}
+            />
+            <Metric label="Blocked" value={totals.blocks} hint="in force now" tone={quietTone} />
+            <Metric label="Critical" value={totals.critical} hint="incidents" />
+            <Metric label="Attackers" value={totals.sources} hint="distinct sources" />
+          </MetricStrip>
+        </>
+      )}
       <div className="sec-phone sec-phone-controls">
         <ScopePicker value={scope} onChange={setScope} options={scopeOptions} />
         {scanButton}
@@ -1049,6 +1055,18 @@ export function AttacksView(): ReactNode {
         </MonitorNote>
       )}
 
+      {incidents.length > 0 && (
+        <IncidentTrace
+          incidents={incidents}
+          sources={sources}
+          responses={responses}
+          selected={detail?.kind === "incident" ? detail.key : traceId}
+          pick={setTraceId}
+          now={now}
+          routers={deviceList.map((d) => d.name)}
+          open={(id) => setDetail({ kind: "incident", key: id })}
+        />
+      )}
       {incidents.length > 0 && (
         <section
           className="sec-grid sec-phone-late"
@@ -1141,9 +1159,13 @@ export function AttacksView(): ReactNode {
           </div>
         )}
         {incidents.length === 0 ? (
-          <MonitorEmpty compact icon={<ShieldCheck />} title="No incidents recorded.">
-            Scan now reads every device's recent log and correlates what it finds. It changes
-            nothing.
+          <MonitorEmpty
+            compact
+            icon={<Eye />}
+            title={payload && !error ? "No incidents recorded." : "History unavailable"}
+          >
+            Choose a scope and select Scan now to read recent logs. This does not change router
+            settings.
           </MonitorEmpty>
         ) : (
           <div>
@@ -1166,7 +1188,10 @@ export function AttacksView(): ReactNode {
                 busy={busy === incident.id}
                 onRespond={(id) => void respond(id, false)}
                 open={detail?.kind === "incident" && detail.key === incident.id}
-                onOpen={() => setDetail({ kind: "incident", key: incident.id })}
+                onOpen={() => {
+                  setTraceId(incident.id);
+                  setDetail({ kind: "incident", key: incident.id });
+                }}
               />
             ))}
           </div>
@@ -1222,7 +1247,7 @@ export function AttacksView(): ReactNode {
         )}
         <MonitorPanel
           title="Top sources"
-          description="7 days. Location comes from the router geo cache only."
+          description="7 days. Locations are estimates from the local IP cache."
           flush
         >
           {sources.length === 0 ? (
@@ -1415,7 +1440,10 @@ export function AttacksView(): ReactNode {
       <AttackDrawer
         detail={detail}
         onClose={closeDetail}
-        onMove={setDetail}
+        onMove={(next) => {
+          if (next.kind === "incident") setTraceId(next.key);
+          setDetail(next);
+        }}
         incidents={incidents}
         sources={sources}
         responses={responses}
@@ -1541,7 +1569,7 @@ function AttackDrawer({
         <DetailList
           items={[
             {
-              label: "Where",
+              label: "Estimated location",
               value: s.geo
                 ? `${s.geo.countryCode} · ${s.geo.city ? `${s.geo.city}, ` : ""}${s.geo.country}`
                 : "—",

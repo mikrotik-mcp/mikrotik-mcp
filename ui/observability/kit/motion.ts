@@ -32,7 +32,10 @@ export const EASE = {
 } as const;
 
 export function reducedMotion(): boolean {
-  return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return (
+    (typeof document !== "undefined" && document.documentElement.dataset.motion === "minimal") ||
+    (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches)
+  );
 }
 
 /** Below this width, menus and pickers open as a bottom sheet. */

@@ -19,7 +19,7 @@
       transparent 44%
     ),
     var(--surface-2);
-  border: 1px solid var(--line-2);
+  box-shadow: var(--panel-depth);
   border-radius: 20px;
   overflow: hidden;
 }
@@ -652,7 +652,7 @@
   border-radius: 4px 4px 0 0;
   color: var(--success);
   background: linear-gradient(currentColor, color-mix(in srgb, currentColor 34%, transparent));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 50%, transparent);
+  box-shadow: var(--wash-shape) color-mix(in srgb, currentColor 50%, transparent);
 }
 .bw-column i + i {
   color: var(--chart-1);

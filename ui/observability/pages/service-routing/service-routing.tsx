@@ -1,3 +1,4 @@
+import { displayDateTime } from "../../lib/display-date";
 import { RouterOSCode } from "../../components/routeros-code";
 import { PanelScrollArea } from "../../app/dashboard-scroll";
 import { useEffect, useState } from "react";
@@ -648,7 +649,7 @@ export function ServiceRoutingView() {
                             <time
                               className="font-mono text-[12px] text-muted-foreground"
                               dateTime={new Date(h.at).toISOString()}
-                              title={new Date(h.at).toLocaleString()}
+                              title={displayDateTime(new Date(h.at))}
                             >
                               {hhmm(h.at)}
                             </time>

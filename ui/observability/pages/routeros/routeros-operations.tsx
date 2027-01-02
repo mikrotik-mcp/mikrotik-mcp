@@ -1,5 +1,5 @@
 import { PanelScrollArea } from "../../app/dashboard-scroll";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { Play, RotateCcw } from "lucide-react";
 import { api } from "../../services/api";
 import { DetailList, CopyButton, Select } from "../../kit";
@@ -129,6 +129,7 @@ function Operations({
   const [risk, setRisk] = useState("");
   const [group, filter] = useState("");
   const [choice, choose] = useState(operations[0]?.name);
+  const form = useRef<HTMLDivElement>(null);
   const modules = [...new Set(operations.map((t) => t.module))].sort();
   const results = operations.filter(
     (t) =>
@@ -137,6 +138,13 @@ function Operations({
       [t.module, t.title, t.name].join(" ").toLowerCase().includes(query.trim().toLowerCase()),
   );
   const op = operations.find((t) => t.name === choice);
+  const visibleChoice = results.some((t) => t.name === choice);
+  const filtered = !!(query.trim() || risk || group);
+  const resetFilters = () => {
+    search("");
+    setRisk("");
+    filter("");
+  };
   return (
     <div className="flex min-w-0 flex-col gap-[18px]">
       <PageIntro
@@ -153,13 +161,20 @@ function Operations({
         }
       />
       <div className="grid min-w-0 items-start gap-[18px] lg:grid-cols-[minmax(290px,2fr)_minmax(0,3fr)]">
-        <MonitorPanel title="Operations" extra={`${results.length} of ${operations.length}`}>
+        <MonitorPanel
+          title="Operations"
+          extra={
+            <span role="status">
+              {results.length} of {operations.length}
+            </span>
+          }
+        >
           <div className="flex min-w-0 flex-col gap-3">
             <MonitorSearch
               label="Search operations"
               value={query}
               onChange={search}
-              placeholder="Search title, tool or module"
+              placeholder="Search title, tool or module…"
             />
             <Select
               label="Operation type"
@@ -182,22 +197,47 @@ function Operations({
                 ...modules.map((value) => ({ value, label: value })),
               ]}
             />
-            {!results.length && <MonitorEmpty compact title="No matching operations" />}
+            {filtered && (
+              <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                <span>{results.length ? "Filtered operations" : "No matching operations"}</span>
+                <MonitorButton size="sm" onClick={resetFilters}>
+                  Clear filters
+                </MonitorButton>
+              </div>
+            )}
             <PanelScrollArea className="max-h-[34vh] lg:max-h-[52vh]" orientation="vertical">
-              <div className="flex flex-col gap-1">
-                {results.map((t) => (
+              <div className="flex flex-col gap-1" role="group" aria-label="Select an operation">
+                {results.map((t, i) => (
                   <button
                     type="button"
-                    className="flex cursor-pointer flex-col gap-1.5 rounded-xl border border-transparent p-3 text-left hover:bg-accent aria-pressed:border-border aria-pressed:bg-accent"
+                    className="flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-xl border border-transparent p-3 text-left hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-pressed:border-brand/50 aria-pressed:bg-brand/10"
                     key={t.name}
                     aria-pressed={t.name === choice}
-                    onClick={() => choose(t.name)}
+                    onKeyDown={(event) => {
+                      const index =
+                        event.key === "ArrowDown"
+                          ? Math.min(i + 1, results.length - 1)
+                          : event.key === "ArrowUp"
+                            ? Math.max(i - 1, 0)
+                            : event.key === "Home"
+                              ? 0
+                              : event.key === "End"
+                                ? results.length - 1
+                                : undefined;
+                      if (index === undefined) return;
+                      event.preventDefault();
+                      event.currentTarget.parentElement?.querySelectorAll("button")[index]?.focus();
+                    }}
+                    onClick={() => {
+                      choose(t.name);
+                      requestAnimationFrame(() => form.current?.focus());
+                    }}
                   >
                     <span className="flex w-full items-center justify-between gap-2 text-xs text-muted-foreground">
                       <span className="truncate">{t.module}</span>
                       <RiskBadge risk={t.risk} short />
                     </span>
-                    <span className="text-sm font-medium">{t.title}</span>
+                    <span className="text-sm font-medium [overflow-wrap:anywhere]">{t.title}</span>
                   </button>
                 ))}
               </div>
@@ -206,7 +246,20 @@ function Operations({
         </MonitorPanel>
         <div className="grid min-w-0 gap-[18px]">
           {op ? (
-            <OperationForm key={JSON.stringify([device, op.name])} op={op} device={device} />
+            <div
+              ref={form}
+              tabIndex={-1}
+              role="region"
+              aria-label={op.title}
+              className="grid min-w-0 gap-3 rounded-xl focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              {!visibleChoice && (
+                <MonitorNote role="status">
+                  The open operation is outside your current filters. Select a result to change it.
+                </MonitorNote>
+              )}
+              <OperationForm key={JSON.stringify([device, op.name])} op={op} device={device} />
+            </div>
           ) : (
             <MonitorEmpty title="No enabled operations">
               Check the module filters in Config.

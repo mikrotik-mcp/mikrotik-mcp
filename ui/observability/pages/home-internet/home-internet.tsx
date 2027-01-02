@@ -1,3 +1,4 @@
+import { displayDate, displayDateTime } from "../../lib/display-date";
 import { RouterOSCode } from "../../components/routeros-code";
 import { PanelScrollArea } from "../../app/dashboard-scroll";
 import { useEffect, useRef, useState } from "react";
@@ -119,7 +120,7 @@ function ago(at: number, now: number): string {
   if (min < 1) return "just now";
   if (min < 60) return `${min} min ago`;
   if (min < 24 * 60) return `${Math.floor(min / 60)} h ago`;
-  return new Date(at).toLocaleDateString();
+  return displayDate(new Date(at));
 }
 
 function inMinutes(at: number, now: number): string {
@@ -566,8 +567,8 @@ function Workspace({ choice }: { choice: RouterChoice }) {
     { label: "IP address", value: c.ip || "No IPv4", mono: true },
     ...(c.hostname ? [{ label: "Host name", value: c.hostname, mono: true }] : []),
     { label: "Lease", value: c.present ? "Bound at last scan" : "Not bound at last scan" },
-    { label: "First seen", value: new Date(c.firstSeen).toLocaleString() },
-    { label: "Last seen", value: new Date(c.lastSeen).toLocaleString() },
+    { label: "First seen", value: displayDateTime(new Date(c.firstSeen)) },
+    { label: "Last seen", value: displayDateTime(new Date(c.lastSeen)) },
     { label: "Acknowledged", value: c.acknowledged ? "Yes" : "No, new on the network" },
   ];
   const navOver = (keys: string[]) => {
@@ -711,7 +712,7 @@ function Workspace({ choice }: { choice: RouterChoice }) {
             { label: "IP address", value: p.ip, mono: true },
             { label: "Started", value: clock(p.startsAt ?? p.createdAt) },
             { label: "Lasts", value: lasts(p.input.minutes) },
-            ...(p.endsAt ? [{ label: "Until", value: new Date(p.endsAt).toLocaleString() }] : []),
+            ...(p.endsAt ? [{ label: "Until", value: displayDateTime(new Date(p.endsAt)) }] : []),
             { label: "Status", value: policyState(p) },
             ...(p.error ? [{ label: "Error", value: p.error }] : []),
           ]}
@@ -1572,7 +1573,7 @@ function Workspace({ choice }: { choice: RouterChoice }) {
                       </span>
                       <span className="home-detail">
                         {p.ip} · {policyState(p)}
-                        {p.endsAt ? ` · until ${new Date(p.endsAt).toLocaleString()}` : ""}
+                        {p.endsAt ? ` · until ${displayDateTime(new Date(p.endsAt))}` : ""}
                       </span>
                       {p.error && <span className="home-temp-error">{p.error}</span>}
                     </span>
@@ -1906,7 +1907,7 @@ function ClientRow({
           </span>
           <span data-col="mac" className="home-mono-line">
             {c.mac} · {c.present ? "Bound at last scan" : "Not bound at last scan"} ·{" "}
-            {new Date(c.lastSeen).toLocaleString()}
+            {displayDateTime(new Date(c.lastSeen))}
           </span>
         </span>
         <span className="home-actions" {...keepInRow}>

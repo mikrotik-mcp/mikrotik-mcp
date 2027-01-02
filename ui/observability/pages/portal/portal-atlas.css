@@ -54,7 +54,7 @@
 .atlas-summary {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  border: 1px solid var(--line);
+  box-shadow: var(--panel-depth);
   background: var(--surface-2);
   border-radius: 14px;
 }
@@ -127,7 +127,7 @@
 .atlas-chart-card,
 .atlas-services {
   border-radius: 15px;
-  border: 1px solid var(--line);
+  box-shadow: var(--panel-depth);
   min-width: 0;
   background: var(--surface-2);
 }

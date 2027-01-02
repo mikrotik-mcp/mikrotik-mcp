@@ -462,7 +462,7 @@ export function AddressSets({
                   viewportProps={{ tabIndex: 0 }}
                 >
                   <div
-                    className="flex flex-col rounded-[10px] shadow-[inset_0_0_0_1px_var(--line)]"
+                    className="flex flex-col rounded-[10px] bg-muted"
 
                     aria-label="Revision prefixes"
                   >

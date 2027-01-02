@@ -40,7 +40,7 @@ test("the copied setup prompt and installation guide select the official gateway
 
     // Check runnable operator examples. Release notes and upstream source links are allowed.
     const commands = Array.from(
-      guide.matchAll(/^[ \t]*```(?:bash|sh)\n([\s\S]*?)^[ \t]*```/gm),
+      guide.replaceAll("\r\n", "\n").matchAll(/^[ \t]*```(?:bash|sh)\n([\s\S]*?)^[ \t]*```/gm),
       ([, body]) => body,
     );
     const shellLines = commands.flatMap((command) => command.trim().split("\n"));

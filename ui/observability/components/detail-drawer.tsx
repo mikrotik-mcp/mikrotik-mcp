@@ -1,3 +1,4 @@
+import { displayDateTime } from "../lib/display-date";
 import { PanelScrollArea } from "../app/dashboard-scroll";
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -96,9 +97,7 @@ export function DetailDrawer({
             </>
           )}
           <div className={KV_K}>time</div>
-          <div className={KV_V}>
-            {new Date(event.ts).toLocaleString(undefined, { hour12: false })}
-          </div>
+          <div className={KV_V}>{displayDateTime(new Date(event.ts))}</div>
           <div className={KV_K}>device</div>
           <div className={KV_V}>{event.device ?? "—"}</div>
           <div className={KV_K}>mcp transport</div>

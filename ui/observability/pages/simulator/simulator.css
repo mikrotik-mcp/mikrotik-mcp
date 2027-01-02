@@ -89,19 +89,19 @@
   min-width: 0;
   flex-direction: column;
   gap: 2px;
-  border-radius: 0 8px 8px 0;
-  box-shadow: inset 2px 0 0 var(--line-2);
+  border-radius: 8px;
+  box-shadow: var(--wash-shape) color-mix(in srgb, var(--line-2) 20%, transparent);
   padding: 6px 10px;
 }
 .sim-step[data-tone="good"] {
-  box-shadow: inset 2px 0 0 var(--sig);
+  box-shadow: var(--wash-sig);
 }
 .sim-step[data-tone="bad"] {
-  box-shadow: inset 2px 0 0 var(--destructive);
+  box-shadow: var(--wash-destructive);
 }
 .sim-step[data-diverged] {
   background: var(--warn-soft);
-  box-shadow: inset 2px 0 0 var(--warning);
+  box-shadow: var(--wash-warning);
 }
 .sim-step-where {
   color: var(--muted-foreground);

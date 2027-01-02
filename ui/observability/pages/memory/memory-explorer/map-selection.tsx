@@ -1,3 +1,4 @@
+import { displayDatesInText } from "../../../lib/display-date";
 import { createElement, memo, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import {
@@ -73,7 +74,7 @@ export const RecentEvents = memo(
         {days.map((day) => (
           <section key={day.stamp}>
             <h4>
-              {new Date(day.stamp).toLocaleDateString(undefined, {
+              {new Date(day.stamp).toLocaleDateString("en-GB", {
                 weekday: "short",
                 month: "short",
                 day: "numeric",
@@ -100,7 +101,7 @@ export const RecentEvents = memo(
                     <ChevronRight aria-hidden />
                   </span>
                   <span className="mx-excerpt" dir="auto">
-                    {event.content}
+                    {displayDatesInText(event.content)}
                   </span>
                 </MonitorButton>
               );

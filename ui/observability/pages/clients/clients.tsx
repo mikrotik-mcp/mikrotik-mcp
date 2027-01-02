@@ -18,6 +18,7 @@ import type { ReactNode } from "react";
 import { Check, ChevronDown, Lock, Pin, RefreshCw, Search, Wifi } from "lucide-react";
 import { api, postJson, withToken } from "../../services/api";
 import { LoadingState } from "../../components/loading-state";
+import { DirectoryStatus } from "./directory-status";
 import {
   Metric,
   MetricStrip,
@@ -801,6 +802,8 @@ export function ClientsView(): ReactNode {
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
   const [show, setShow] = useState<Show>("all");
+  const [order, setOrder] = useState<"traffic" | "address">("traffic");
+  const inventory = useRef<AbortController | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [trend, setTrend] = useState<{ total: number[]; down: number[] }>({ total: [], down: [] });
   const phone = useMedia(PHONE);
@@ -818,19 +821,35 @@ export function ClientsView(): ReactNode {
   }, [trafficMap]);
 
   // Discover the configured routers so the user can pick which one to inspect.
+  const [routerRevision, setRouterRevision] = useState(0);
+  const [routerError, setRouterError] = useState("");
   useEffect(() => {
-    void api<DevicesPayload>("/api/devices")
+    const request = new AbortController();
+    void api<DevicesPayload>("/api/devices", request.signal)
       .then((r) => {
+        if (request.signal.aborted) return;
+        const preferred = r.defaultDevice || r.devices[0]?.name;
         setRouters(r);
-        setDeviceName((cur) => cur || r.defaultDevice || r.devices[0]?.name || "");
+        setRouterError("");
+        setDeviceName(
+          r.devices.find((router) => router.name === preferred && !router.disabled)?.name ?? "",
+        );
       })
-      .catch(() => setRouters({ server: "", defaultDevice: "", devices: [] }));
-  }, []);
+      .catch((e) => {
+        if (!request.signal.aborted)
+          setRouterError(e instanceof Error ? e.message : "Could not read the router list.");
+      });
+    return () => request.abort();
+  }, [routerRevision]);
 
   const load = useCallback((): Promise<void> => {
-    const q = deviceName ? `?device=${encodeURIComponent(deviceName)}` : "";
-    return api<DevicesView>(`/api/clients${q}`)
+    if (!deviceName) return Promise.resolve();
+    inventory.current?.abort();
+    const request = new AbortController();
+    inventory.current = request;
+    return api<DevicesView>(`/api/clients?device=${encodeURIComponent(deviceName)}`, request.signal)
       .then((next) => {
+        if (request.signal.aborted) return;
         setView(next);
         setError(null);
         // KPI trends: one point per inventory read (every 15 seconds).
@@ -842,7 +861,11 @@ export function ClientsView(): ReactNode {
         }));
       })
       .catch((e) => {
+        if (request.signal.aborted) return;
         setError(e instanceof Error ? e.message : String(e));
+      })
+      .finally(() => {
+        if (inventory.current === request) inventory.current = null;
       });
   }, [deviceName]);
 
@@ -853,12 +876,19 @@ export function ClientsView(): ReactNode {
     setView(null);
     setSelected(null);
     setDrawer(null);
+    setError(null);
+    setShowAll(false);
     setTrend({ total: [], down: [] });
   }
   useEffect(() => {
     void load();
-    const t = setInterval(() => void load(), 15_000);
-    return () => clearInterval(t);
+    const t = setInterval(() => {
+      if (!inventory.current && !document.hidden) void load();
+    }, 15_000);
+    return () => {
+      inventory.current?.abort();
+      clearInterval(t);
+    };
   }, [load]);
 
   const act = useCallback(
@@ -871,8 +901,10 @@ export function ClientsView(): ReactNode {
           device: deviceName,
           ...extra,
         });
-        if (r.view) setView(r.view);
-        else await load();
+        if (r.view) {
+          inventory.current?.abort();
+          setView(r.view);
+        } else await load();
         const label =
           path === "block"
             ? "Client blocked"
@@ -915,12 +947,14 @@ export function ClientsView(): ReactNode {
           d.host.toLowerCase().includes(q) ||
           d.comment.toLowerCase().includes(q)),
     );
+    // The router inventory is sorted by address. Keep that order stable while rates change.
+    if (order === "address") return list;
     return list
       .map((d, i) => ({ d, i, r: d.ip ? (trafficMap.get(d.ip)?.rxRate ?? -1) : -1 }))
       .sort((a, b) => b.r - a.r || a.i - b.i)
       .map((x) => x.d);
     // trafficMap changes every second; the order follows it.
-  }, [devices, filter, show, trafficMap]);
+  }, [devices, filter, show, order, trafficMap]);
 
   const limit = phone ? PHONE_ROWS : ROWS;
   const rows = showAll ? shown : shown.slice(0, limit);
@@ -989,7 +1023,7 @@ export function ClientsView(): ReactNode {
     });
   })();
 
-  const routerNames = routers?.devices.map((d) => d.name) ?? [];
+  const routerNames = routers?.devices.filter((d) => !d.disabled).map((d) => d.name) ?? [];
   const source = trafficSource === "kid-control" ? "Kid Control" : "IP accounting";
   const live = trafficSource !== "none" && !trafficNote;
 
@@ -1031,6 +1065,39 @@ export function ClientsView(): ReactNode {
   const usageSummary =
     usage.state === "ready" && usage.data.series.length > 0 ? summarize(usage.data) : null;
 
+  if (!deviceName)
+    return (
+      <div className="clients-page">
+        <PageIntro
+          heading="Connected clients"
+          lead="Read DHCP leases, ARP entries and device traffic from a router."
+        />
+        {routerNames.length > 0 ? (
+          <MonitorEmpty
+            icon={<Wifi />}
+            title="Choose a router"
+            action={<RouterPicker value="" onChange={setDeviceName} routers={routerNames} />}
+          >
+            The default router is unavailable. Select an enabled router to see its clients.
+          </MonitorEmpty>
+        ) : routerError || routers ? (
+          <MonitorEmpty
+            icon={<Wifi />}
+            title={routerError ? "Router list unavailable" : "No enabled routers"}
+            action={
+              <MonitorButton onClick={() => setRouterRevision((value) => value + 1)}>
+                Retry
+              </MonitorButton>
+            }
+          >
+            {routerError || "Enable a router in Devices to see connected clients."}
+          </MonitorEmpty>
+        ) : (
+          <LoadingState label="Loading routers" layout="cards" />
+        )}
+      </div>
+    );
+
   return (
     <div className="clients-page">
       <PageIntro
@@ -1071,7 +1138,7 @@ export function ClientsView(): ReactNode {
               onChange={setDeviceName}
               routers={routerNames}
               defaultRouter={routers?.defaultDevice}
-              disabled={routerNames.length < 2}
+              disabled={routerNames.length < 2 || busy !== null}
             />
             {search("clients-search clients-wide-flex")}
             <MonitorButton
@@ -1096,7 +1163,11 @@ export function ClientsView(): ReactNode {
             {talkers.length > 0 ? (
               <TalkerBars items={talkers} />
             ) : (
-              <p className="clients-hint">No client is moving traffic right now.</p>
+              <p className="clients-hint">
+                {live && hasCounters
+                  ? "No traffic in the latest sample."
+                  : "Waiting for device traffic measurements."}
+              </p>
             )}
             <span className="clients-hint">
               Device counters only. These are not WAN, tunnel or billing totals.
@@ -1190,12 +1261,49 @@ export function ClientsView(): ReactNode {
         flush
         extra={showSwitch}
       >
-        {!view ? (
+        {view && (
+          <DirectoryStatus
+            matches={shown.length}
+            total={devices.length}
+            noun="clients"
+            onReset={
+              filter || show !== "all"
+                ? () => {
+                    setFilter("");
+                    setShow("all");
+                    setShowAll(false);
+                  }
+                : undefined
+            }
+          >
+            <Segmented
+              label="Client order"
+              value={order}
+              onChange={setOrder}
+              options={[
+                { value: "traffic", label: "By traffic" },
+                { value: "address", label: "By IP" },
+              ]}
+            />
+          </DirectoryStatus>
+        )}
+        {!view && error ? (
+          <MonitorEmpty
+            icon={<Wifi />}
+            title="Client list unavailable"
+            action={<MonitorButton onClick={() => void load()}>Retry</MonitorButton>}
+          >
+            The next automatic read runs within 15 seconds.
+          </MonitorEmpty>
+        ) : !view ? (
           <div className="px-[18px] pb-4">
             <LoadingState label="Loading connected devices" />
           </div>
         ) : shown.length === 0 ? (
-          <MonitorEmpty icon={<Wifi />} title="No connected devices">
+          <MonitorEmpty
+            icon={<Wifi />}
+            title={devices.length ? "No clients match" : "No connected devices"}
+          >
             Nothing in this router's DHCP leases or ARP table
             {filter || show !== "all" ? " matches" : ""}.
           </MonitorEmpty>

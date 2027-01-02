@@ -1,3 +1,4 @@
+import { displayDateTime } from "../../lib/display-date";
 import { useId, useState } from "react";
 import {
   ArrowDownLeft,
@@ -386,7 +387,7 @@ export function RunBars({ runs, onOpen }: { runs: BandwidthRun[]; onOpen: (id: s
       <div className="bw-bars">
         {shown.map(({ run, tx, rx }, i) => {
           const date = new Date(run.startedAt);
-          const description = `${date.toLocaleString()} · ${run.status} · TX ${readout(tx, false)} Mbps · RX ${readout(rx, false)} Mbps`;
+          const description = `${displayDateTime(date)} · ${run.status} · TX ${readout(tx, false)} Mbps · RX ${readout(rx, false)} Mbps`;
           const failed = run.status === "failed" || run.status === "interrupted";
           return (
             <button

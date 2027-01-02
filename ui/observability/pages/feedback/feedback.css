@@ -46,7 +46,7 @@
       transparent
     ),
     var(--glass);
-  border: 1px solid var(--line-2);
+  box-shadow: var(--panel-depth);
   border-radius: 18px;
   color: var(--text-secondary);
   font-size: 12px;
@@ -226,7 +226,7 @@
   color: var(--text-emphasis);
 }
 .fb-stats :is(.fb-legend, .fb-ranking) button[aria-pressed="true"] {
-  box-shadow: inset 0 0 0 1px var(--brand);
+  box-shadow: var(--wash-shape) var(--brand);
 }
 .fb-ranking button {
   width: 100%;
@@ -430,21 +430,62 @@
   border: 1px solid var(--line-2);
   background: var(--glass);
   color: var(--foreground);
-  border-radius: 6px;
+  border-radius: 10px;
+  min-height: 36px;
   padding: 6px 12px;
   font: inherit;
   font-size: 13px;
   cursor: pointer;
+  transition:
+    background-color 160ms,
+    color 160ms;
 }
+.feedback-filter-toggle:hover,
 .feedback-filter-toggle[aria-expanded="true"] {
   background: var(--surface-3);
+}
+.feedback-filter-count {
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  background: var(--sig-fill);
+  color: var(--sig);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.feedback-tools .fb-filter-pill {
+  max-width: 100%;
+}
+.feedback-tools .fb-filter-pill > span {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+@media (pointer: coarse) {
+  .feedback-tools :is(.feedback-filter-toggle, button.fb-filter-pill) {
+    min-height: 42px;
+  }
 }
 .feedback-filters:not([hidden]) {
   display: grid;
   gap: 12px;
   padding: 16px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 16px;
+  background: var(--surface-2);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .feedback-filters:not([hidden]) {
+    animation: feedback-filter-enter 185ms ease-out;
+  }
+}
+@keyframes feedback-filter-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
 }
 .feedback-desk .monitor-dot,
 .feedback-actions .monitor-btn[data-variant="primary"] {
@@ -526,7 +567,7 @@
   flex-direction: column;
   min-width: 0;
   position: relative;
-  border: 1px solid var(--line);
+  box-shadow: var(--panel-depth);
   background: linear-gradient(180deg, var(--wash), transparent 158px), var(--glass);
   border-radius: 17px;
   height: clamp(470px, calc(100dvh - 544px), 830px);
@@ -626,7 +667,7 @@
   font-size: 12px;
   margin: 0 10px 10px;
   padding: 14px;
-  border: 1px dashed var(--line-2);
+  box-shadow: var(--panel-depth);
   background: radial-gradient(var(--line) 0.8px, transparent 1px) center / 12px 12px;
   border-radius: 12px;
   color: var(--muted-foreground);
@@ -667,7 +708,7 @@
   gap: 10px;
   height: 100%;
   min-width: 0;
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: 13px;
   padding: 13px 13px 8px;
   background: var(--surface-2);
@@ -688,10 +729,9 @@
   --impact: var(--success);
 }
 .fb-card:hover {
-  border-color: color-mix(in srgb, var(--stage) 43%, var(--line));
+  background-color: color-mix(in srgb, var(--stage) 7%, var(--card));
 }
 .fb-card[data-selected] {
-  border-color: var(--sig);
   background: linear-gradient(var(--sig-fill), var(--sig-fill)), var(--surface-2);
 }
 .fb-card[data-dragging] {

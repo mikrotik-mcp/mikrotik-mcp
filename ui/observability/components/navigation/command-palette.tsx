@@ -8,6 +8,9 @@ import type { ViewId } from "../../routing/navigation";
 import { readRecentPages } from "../../routing/recent-pages";
 import { motionAllowed, REDUCE_MOTION, shortcutLabel } from "../../app/dashboard-shell";
 import { PageScrollArea } from "../../app/dashboard-scroll";
+import { PalettePreview } from "./palette-preview";
+import type { PreviewData } from "./palette-preview";
+import { parseLocalQuery } from "./palette-query";
 
 export interface PaletteAction {
   id: string;
@@ -45,12 +48,14 @@ function sentence(sub: string): string {
 
 /** Ctrl/⌘ K: jump to any page or run one of a few shell actions. */
 export function CommandPalette({
+  devices,
+  stats,
   open,
   onOpenChange,
   onNavigate,
   renderIcon,
   actions,
-}: {
+}: PreviewData & {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onNavigate: (view: ViewId) => void;
@@ -60,6 +65,8 @@ export function CommandPalette({
   if (!open || typeof document === "undefined") return null;
   return createPortal(
     <PaletteDialog
+      devices={devices}
+      stats={stats}
       onClose={() => onOpenChange(false)}
       onNavigate={onNavigate}
       renderIcon={renderIcon}
@@ -70,11 +77,13 @@ export function CommandPalette({
 }
 
 function PaletteDialog({
+  devices,
+  stats,
   onClose,
   onNavigate,
   renderIcon,
   actions,
-}: {
+}: PreviewData & {
   onClose: () => void;
   onNavigate: (view: ViewId) => void;
   renderIcon: (view: ViewId) => ReactNode;
@@ -89,37 +98,41 @@ function PaletteDialog({
   const highlightRef = useRef<HTMLSpanElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const terms = words(query);
+  const local = useMemo(() => parseLocalQuery(query), [query]);
 
   const pages = useMemo(() => navigationGroups(query).flatMap((group) => group.items), [query]);
   const rows: Row[] = useMemo(
-    () => [
-      ...pages.map((page) => ({
-        key: `page-${page.id}`,
-        kind: "page" as const,
-        view: page.id,
-        section: "Pages",
-      })),
-      ...recent.map((id) => ({
-        key: `recent-${id}`,
-        kind: "recent" as const,
-        view: id,
-        section: "Recent",
-      })),
-      ...actions.map((action) => ({
-        key: `action-${action.id}`,
-        kind: "action" as const,
-        action,
-        section: "Actions",
-      })),
-    ],
-    [pages, recent, actions],
+    () =>
+      local
+        ? []
+        : [
+            ...pages.map((page) => ({
+              key: `page-${page.id}`,
+              kind: "page" as const,
+              view: page.id,
+              section: "Pages",
+            })),
+            ...recent.map((id) => ({
+              key: `recent-${id}`,
+              kind: "recent" as const,
+              view: id,
+              section: "Recent",
+            })),
+            ...actions.map((action) => ({
+              key: `action-${action.id}`,
+              kind: "action" as const,
+              action,
+              section: "Actions",
+            })),
+          ],
+    [pages, recent, actions, local],
   );
   const current = Math.min(active, rows.length - 1);
 
   // Focus goes back where it came from when the palette closes.
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
-    inputRef.current?.focus();
+    inputRef.current?.focus({ preventScroll: true });
     return () => opener?.focus?.({ preventScroll: true });
   }, []);
 
@@ -127,7 +140,8 @@ function PaletteDialog({
   useEffect(() => {
     const scope = createScope({ root: rootRef, mediaQueries: { reduceMotion: REDUCE_MOTION } }).add(
       (self) => {
-        if (self?.matches.reduceMotion) return;
+        if (self?.matches.reduceMotion || document.documentElement.dataset.motion === "minimal")
+          return;
         animate(".shell-scrim", { opacity: [0, 1], duration: 160, ease: "outQuad" });
         animate(".pal", { opacity: [0, 1], scale: [0.98, 1], duration: 180, ease: "outQuart" });
       },
@@ -144,15 +158,22 @@ function PaletteDialog({
     if (!list || !marker) return;
     if (!row) {
       marker.style.opacity = "0";
+      if (viewportRef.current) viewportRef.current.scrollTop = 0;
       return;
     }
     marker.style.opacity = "1";
     marker.style.height = `${row.offsetHeight}px`;
     const viewport = viewportRef.current ?? list;
-    if (row.offsetTop < viewport.scrollTop) viewport.scrollTop = row.offsetTop - 8;
-    else if (row.offsetTop + row.offsetHeight > viewport.scrollTop + viewport.clientHeight)
-      viewport.scrollTop = row.offsetTop + row.offsetHeight - viewport.clientHeight + 8;
-    if (!placed.current || !motionAllowed()) {
+    const top = row.offsetTop + (list.previousElementSibling?.clientHeight ?? 0);
+    if (current === 0) viewport.scrollTop = 0;
+    else if (top < viewport.scrollTop) viewport.scrollTop = top - 8;
+    else if (top + row.offsetHeight > viewport.scrollTop + viewport.clientHeight)
+      viewport.scrollTop = top + row.offsetHeight - viewport.clientHeight + 8;
+    if (
+      !placed.current ||
+      !motionAllowed() ||
+      document.documentElement.dataset.motion === "minimal"
+    ) {
       placed.current = true;
       marker.style.transform = `translateY(${row.offsetTop}px)`;
       return;
@@ -190,9 +211,15 @@ function PaletteDialog({
             event.stopPropagation();
             onClose();
           } else if (event.key === "Tab") {
-            // The search field is the only stop; arrows move through results.
-            event.preventDefault();
-            inputRef.current?.focus();
+            const stops = event.currentTarget.querySelectorAll<HTMLElement>(
+              "input,button:not(:disabled)",
+            );
+            const first = stops[0],
+              last = stops[stops.length - 1];
+            if (event.target === (event.shiftKey ? first : last)) {
+              event.preventDefault();
+              (event.shiftKey ? last : first)?.focus();
+            }
           }
         }}
       >
@@ -203,11 +230,13 @@ function PaletteDialog({
             ref={inputRef}
             role="combobox"
             aria-label="Search pages and actions"
-            aria-expanded="true"
+            aria-expanded={!local}
             aria-controls="shell-palette-list"
             aria-autocomplete="list"
             aria-activedescendant={rows[current] ? `shell-palette-${rows[current].key}` : undefined}
-            placeholder="Search pages and actions"
+            placeholder="Search pages, actions or CPU > 70%…"
+            name="dashboard-search"
+            maxLength={180}
             value={query}
             spellCheck={false}
             autoComplete="off"
@@ -216,6 +245,7 @@ function PaletteDialog({
               setActive(0);
             }}
             onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing || local) return;
               if (event.key === "ArrowDown" || event.key === "ArrowUp") {
                 event.preventDefault();
                 if (!rows.length) return;
@@ -230,9 +260,28 @@ function PaletteDialog({
           <kbd className="kbd2">Esc</kbd>
         </div>
         <PageScrollArea className="shell-palette-scroll" viewportProps={{ ref: viewportRef }}>
-          <div ref={listRef} id="shell-palette-list" className="pal-g" role="listbox">
+          {(local || !terms.length) && (
+            <PalettePreview
+              devices={devices}
+              stats={stats}
+              local={local}
+              change={(s) => {
+                setQuery(s);
+                setActive(0);
+                inputRef.current?.focus({ preventScroll: true });
+              }}
+            />
+          )}
+          <div
+            ref={listRef}
+            id="shell-palette-list"
+            className="pal-g"
+            role="listbox"
+            hidden={!!local}
+            style={local ? { display: "none" } : undefined}
+          >
             <span ref={highlightRef} className="pal-hl" aria-hidden="true" />
-            {pages.length === 0 && (
+            {!local && pages.length === 0 && (
               <div className="shell-nav-empty" role="status">
                 <strong>No matching pages</strong>
                 <span>Try “flows”, “backup” or “router”.</span>
@@ -292,28 +341,36 @@ function PaletteDialog({
             })}
           </div>
         </PageScrollArea>
-        <div className="pal-f" aria-hidden="true">
-          <span>
-            <kbd className="kbd2">↑</kbd>
-            <kbd className="kbd2">↓</kbd>
-            move
-          </span>
-          <span>
-            <kbd className="kbd2">↵</kbd>
-            open
-          </span>
-          <span>
-            <kbd className="kbd2">{shortcutLabel("↵")}</kbd>
-            new tab
-          </span>
-          <span className="pal-count">
-            {terms.length
-              ? `${pages.length} ${pages.length === 1 ? "page matches" : "pages match"}`
-              : `${pages.length} pages`}
-          </span>
-        </div>
+        {local ? (
+          <div className="pal-f">
+            Edit your query to update this preview. No router commands run.
+          </div>
+        ) : (
+          <div className="pal-f" aria-hidden="true">
+            <span>
+              <kbd className="kbd2">↑</kbd>
+              <kbd className="kbd2">↓</kbd>
+              move
+            </span>
+            <span>
+              <kbd className="kbd2">↵</kbd>
+              open
+            </span>
+            <span>
+              <kbd className="kbd2">{shortcutLabel("↵")}</kbd>
+              new tab
+            </span>
+            <span className="pal-count">
+              {terms.length
+                ? `${pages.length} ${pages.length === 1 ? "page matches" : "pages match"}`
+                : `${pages.length} pages`}
+            </span>
+          </div>
+        )}
         <span className="sr-only" role="status" aria-live="polite">
-          {terms.length ? `${pages.length} ${pages.length === 1 ? "page" : "pages"} found` : ""}
+          {!local && terms.length
+            ? `${pages.length} ${pages.length === 1 ? "page" : "pages"} found`
+            : ""}
         </span>
       </div>
     </div>

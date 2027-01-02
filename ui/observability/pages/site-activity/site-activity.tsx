@@ -1,3 +1,4 @@
+import { displayDateTime } from "../../lib/display-date";
 import { SiteAddressDialog } from "./site-address-dialog";
 import { LoadingState } from "../../components/loading-state";
 import { useEffect, useRef, useState } from "react";
@@ -208,7 +209,7 @@ function lastSeenLabel(ts: number): string {
     hour12: false,
   });
   if (d.toDateString() === new Date().toDateString()) return time;
-  return `${d.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${time}`;
+  return `${d.toLocaleDateString("en-GB", { month: "short", day: "numeric" })}, ${time}`;
 }
 
 /** The map's height, as on the board. */
@@ -353,8 +354,7 @@ function DestinationMap({
               top: `${t.y}%`,
               width: `calc(${t.w}% - 4px)`,
               height: `calc(${t.h}% - 4px)`,
-              background: tone.background,
-              boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${tone.edge} 45%, transparent)`,
+              background: `linear-gradient(120deg, color-mix(in srgb, ${tone.edge} 18%, transparent), transparent 80%), ${tone.background}`,
             }}
           >
             <span className="site-tile-name" style={{ fontSize: big ? 14 : 12 }}>
@@ -638,8 +638,8 @@ export function SiteActivityView() {
             { label: "Client IP", value: annotated(v.client), mono: true },
             { label: "Seen", value: num(v.connections) },
             { label: "Traffic", value: v.bytes ? rowBytes(v.bytes) : "—" },
-            { label: "First seen", value: new Date(v.firstSeen).toLocaleString() },
-            { label: "Last seen", value: new Date(v.lastSeen).toLocaleString() },
+            { label: "First seen", value: displayDateTime(new Date(v.firstSeen)) },
+            { label: "Last seen", value: displayDateTime(new Date(v.lastSeen)) },
           ]}
         />
         {[
@@ -752,7 +752,7 @@ export function SiteActivityView() {
         <dt>Schedule</dt>
         <dd>
           {policy.until
-            ? `Until ${new Date(policy.until).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`
+            ? `Until ${new Date(policy.until).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}`
             : "Until turned off"}
         </dd>
         <dt>Retention</dt>
@@ -1200,7 +1200,7 @@ export function SiteActivityView() {
                       },
                       seen: { value: num(v.connections) },
                       traffic: { value: v.bytes ? rowBytes(v.bytes) : "" },
-                      last: { value: new Date(v.lastSeen).toLocaleString(), kind: "time" },
+                      last: { value: displayDateTime(new Date(v.lastSeen)), kind: "time" },
                     }}
                     copies={[
                       ...(v.domain ? [{ label: "Site", value: v.domain }] : []),
@@ -1255,7 +1255,7 @@ export function SiteActivityView() {
                         data-col="last"
                         className="site-num site-last"
                         dateTime={new Date(v.lastSeen).toISOString()}
-                        title={new Date(v.lastSeen).toLocaleString()}
+                        title={displayDateTime(new Date(v.lastSeen))}
                       >
                         {lastSeenLabel(v.lastSeen)}
                       </time>

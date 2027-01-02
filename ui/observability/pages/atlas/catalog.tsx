@@ -1,3 +1,4 @@
+import { tabTrack } from "../../kit/tab-track";
 import { useEffectEvent, useEffect, useState, useRef } from "react";
 import { CircuitBoard, Search, ArrowRight, ArrowLeft } from "lucide-react";
 import { Reader, SourceLink } from "./reader";
@@ -61,6 +62,13 @@ const suggestions: Record<string, string[]> = {
 function Evidence({ data, open }: { data: Results; open: (id: string) => void }) {
   if (data.rows.length && ["page", "properties", "dude", "videos"].includes(data.section))
     return <Reader data={data} open={open} />;
+  if (data.section === "videos")
+    return (
+      <MonitorNote>
+        No matching transcript excerpts. Try another topic or check the Rosetta video index in
+        Connections.
+      </MonitorNote>
+    );
   if (data.section === "history")
     return (
       <div className="at-history">
@@ -332,7 +340,7 @@ export function Catalog({
           </>
         )}
         {view.collections.length > 1 && (
-          <div className="ax-tabs">
+          <div ref={tabTrack} className="ax-tabs">
             {view.collections.map((v) => (
               <button
                 key={v}
@@ -433,7 +441,9 @@ export function Catalog({
                   ? "Models or codes"
                   : section === "history" || section === "diff"
                     ? "Command path"
-                    : "Search terms"
+                    : section === "videos"
+                      ? "Search transcript excerpts"
+                      : "Search terms"
               }
               className="at-wide"
             >

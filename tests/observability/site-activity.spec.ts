@@ -71,6 +71,10 @@ test("proxy parser keeps host only and rejects unsafe/malformed hosts", () => {
     host: "example.org",
   });
   expect(proxyVisit("CONNECT example.org:443")).toBeNull();
+  expect(proxyVisit("192.168.77.102 GET http://media.lab.test/  action=allow cache=MISS")).toEqual({
+    client: "192.168.77.102",
+    host: "media.lab.test",
+  });
   expect(validSiteHost("bad..host")).toBeNull();
   expect(
     parseProxyLogRows(

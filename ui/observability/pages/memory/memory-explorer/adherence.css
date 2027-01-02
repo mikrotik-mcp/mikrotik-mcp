@@ -46,7 +46,7 @@
 .adh-summary,
 .adh-activity {
   border-radius: 18px;
-  border: 1px solid var(--line);
+  box-shadow: var(--panel-depth);
   overflow: clip;
   background: var(--card);
 }

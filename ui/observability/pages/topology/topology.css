@@ -35,3 +35,34 @@
     width: 100%;
   }
 }
+.topo-scene {
+  position: relative;
+  min-width: 0;
+  min-height: clamp(355px, 50vh, 625px);
+}
+.topo-scene > .network-scene {
+  position: absolute;
+  inset: 0;
+}
+.topo-caption {
+  padding: 14px 20px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.topo-body {
+  background: radial-gradient(ellipse at 50% 40%, var(--sig-soft), transparent 65%);
+}
+.topo-inspector {
+  background: var(--card);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .topo-inspector {
+    animation: topo-inspect 320ms var(--motion-ease);
+  }
+}
+@keyframes topo-inspect {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}

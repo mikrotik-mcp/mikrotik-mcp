@@ -24,6 +24,7 @@ const UI_DIR = join(PROJECT_ROOT, "ui", "observability");
 
 /** The dashboard's own React source — not the vendored shadcn primitives. */
 const sourceFiles: [string, string][] = readdirSync(UI_DIR, { recursive: true, encoding: "utf8" })
+  .map((file) => file.replaceAll("\\", "/"))
   .filter((f) => !/^(components\/(ui|beui)|kit|vendor)\//.test(f))
   // These two existing workspaces were separate from the flat page modules.
   .filter(

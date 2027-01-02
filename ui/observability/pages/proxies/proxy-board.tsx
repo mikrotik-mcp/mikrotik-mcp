@@ -2,6 +2,7 @@ import { Fragment, useEffect, useEffectEvent, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { api } from "../../services/api";
 import { MonitorEmpty, RouterPicker } from "../../components/monitoring-ui";
+import { LoadingState } from "../../components/loading-state";
 import type { DevicesPayload } from "../../types";
 
 export function useProxyRead<T>(
@@ -77,7 +78,20 @@ export function ProxyDevice({
   const device = names.includes(choice)
     ? choice
     : (names.find((n) => n === devices?.defaultDevice) ?? names[0]);
-  if (!device) return <MonitorEmpty title={devices ? "No enabled routers" : "Loading routers"} />;
+  if (!devices) return <LoadingState label="Loading routers" layout="cards" />;
+  if (!device)
+    return (
+      <MonitorEmpty
+        title="No enabled routers"
+        action={
+          <a className="monitor-btn" href="#/devices">
+            Open Devices
+          </a>
+        }
+      >
+        Enable a router to inspect its proxy settings and traffic.
+      </MonitorEmpty>
+    );
   const picker = (
     <RouterPicker
       routers={names}

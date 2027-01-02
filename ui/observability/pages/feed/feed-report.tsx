@@ -28,10 +28,14 @@ const groups: { value: Breakdown; label: string }[] = [
   { value: "device", label: "Devices" },
   { value: "risk", label: "Risk" },
 ];
-const periods: { value: FeedWindow; label: string }[] = [
-  { value: "30m", label: "30 min" },
-  { value: "24h", label: "24 h" },
-  { value: "all", label: "All" },
+const periods: { value: FeedWindow; label: string; scope: string }[] = [
+  { value: "5m", label: "5 min", scope: "Last 5 minutes" },
+  { value: "15m", label: "15 min", scope: "Last 15 minutes" },
+  { value: "30m", label: "30 min", scope: "Last 30 minutes" },
+  { value: "1h", label: "1 h", scope: "Last hour" },
+  { value: "6h", label: "6 h", scope: "Last 6 hours" },
+  { value: "24h", label: "24 h", scope: "Last 24 hours" },
+  { value: "all", label: "All", scope: "All loaded calls" },
 ];
 const pct = (v: number | null) => (v === null ? "—" : `${v.toFixed(2)}%`);
 const ms = (v: number | null) => (v === null ? "—" : formatMs(v));
@@ -213,7 +217,7 @@ export function FeedReport({
 }) {
   const [group, change] = useState<Breakdown>("tool");
   const [report, open] = useState<Snapshot>();
-  const scope = `${range === "all" ? "All loaded calls" : range === "30m" ? "Last 30 minutes" : "Last 24 hours"}${Object.values(filter).some(Boolean) ? " · Filtered" : ""}`;
+  const scope = `${periods.find((p) => p.value === range)?.scope}${Object.values(filter).some(Boolean) ? " · Filtered" : ""}`;
   return (
     <div className="fr-wrap">
       <section className="fr-main" aria-label="Call activity">

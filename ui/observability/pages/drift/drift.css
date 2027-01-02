@@ -35,9 +35,7 @@ button.drift-card {
   transition: box-shadow 150ms ease;
 }
 button.drift-card.glass:hover {
-  box-shadow:
-    inset 0 0 0 1px var(--line-2),
-    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 button.drift-card:focus-visible {
   outline: 2px solid var(--ring);
@@ -45,7 +43,7 @@ button.drift-card:focus-visible {
 }
 button.drift-card.glass[data-selected] {
   background: var(--sig-fill);
-  box-shadow: inset 0 0 0 1px var(--sig);
+  box-shadow: var(--wash-shape) var(--sig);
 }
 .drift-card-lines {
   color: var(--muted-foreground);

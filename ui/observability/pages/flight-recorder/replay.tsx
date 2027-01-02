@@ -1,3 +1,4 @@
+import { displayDateTime } from "../../lib/display-date";
 import { Slider, TextInput } from "../../kit";
 import { useState } from "react";
 import { history } from "../../../../src/flight-recorder/history";
@@ -31,7 +32,7 @@ export function Replay({ samples }: { samples: FlightSample[] }) {
     >
       <div className="rewind">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <time>{new Date(frame.at).toLocaleString()}</time>
+          <time>{displayDateTime(new Date(frame.at))}</time>
           <button type="button" onClick={() => seek(undefined)}>
             Latest ↗
           </button>

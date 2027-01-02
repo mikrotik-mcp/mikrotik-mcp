@@ -9,6 +9,7 @@ import {
   useSidebarCollapsed,
 } from "../../ui/observability/app/dashboard-shell";
 import { CommandPalette } from "../../ui/observability/components/navigation/command-palette";
+import { compareBuckets } from "../../ui/observability/components/navigation/palette-query";
 import { DashboardMain, PageScrollArea } from "../../ui/observability/app/dashboard-scroll";
 import { NAVIGATION_PINS_KEY } from "../../ui/observability/routing/navigation-pins";
 import {
@@ -349,6 +350,30 @@ test("arrows move the selection, Enter opens it and Ctrl Enter opens a new tab",
   expect(navigate).not.toHaveBeenCalled();
   await press("Enter");
   expect(navigate).toHaveBeenCalledWith(first.replace("page-", ""));
+});
+
+test("palette comparisons use equal halves of the selected series", () => {
+  const series = [
+    { t: 0, ok: 3, error: 1 },
+    { t: 1000, ok: 2, error: 5 },
+  ];
+  expect(compareBuckets(series, false)).toMatchObject({ first: 4, last: 7 });
+  expect(compareBuckets(series, true)).toMatchObject({ first: 1, last: 5 });
+  expect(compareBuckets(series.slice(0, 1), true)).toBeNull();
+});
+
+test("filter previews stay local and fall back to page search for ambiguous text", async () => {
+  await palette();
+  for (const query of ["CPU > 50%", "memory over 32", "Interfaces down", "Compare calls"]) {
+    await type(query);
+    expect(document.querySelector(".pal-preview")).toBeTruthy();
+    expect(options()).toEqual([]);
+    await press("Enter");
+  }
+  expect(collapse).not.toHaveBeenCalled();
+  expect(navigate).not.toHaveBeenCalled();
+  await type("CPU > 105%");
+  expect(document.querySelector(".pal-preview")).toBeNull();
 });
 
 test("actions run from the palette, and Escape closes without navigating", async () => {

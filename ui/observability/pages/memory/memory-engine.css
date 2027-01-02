@@ -62,7 +62,7 @@
   .me-card {
     display: flex;
     flex-direction: column;
-    border: 1px solid var(--line);
+    box-shadow: var(--panel-depth);
     border-radius: 12px;
     padding: 15px;
     gap: 10px;
@@ -135,7 +135,7 @@
     align-content: start;
     padding: 14px 16px 17px;
     min-width: 0;
-    border: 1px solid var(--line);
+    box-shadow: var(--panel-depth);
     border-radius: 14px;
     background:
       radial-gradient(

@@ -1,3 +1,4 @@
+import { displayDateTime } from "../lib/display-date";
 import { useEffect, useState } from "react";
 import { Asterisk, Orbit, RefreshCw, ChartNoAxesColumn, Terminal } from "lucide-react";
 import type { Account } from "../../../src/observability/subscriptions";
@@ -78,7 +79,7 @@ export function SubscriptionCard({
               <strong>{+left.toFixed(1)}%</strong> {label} left{" "}
               <span
                 className="sub-reset"
-                title={reset ? new Date(reset * 1000).toLocaleString() : undefined}
+                title={reset ? displayDateTime(new Date(reset * 1000)) : undefined}
               >
                 {countdown(reset, now)}
               </span>
@@ -101,7 +102,7 @@ export function SubscriptionCard({
             {details && (
               <small>
                 {+(100 - left).toFixed(1)}% used{" "}
-                {reset ? ` · ${new Date(reset * 1000).toLocaleString()}` : ""}
+                {reset ? ` · ${displayDateTime(new Date(reset * 1000))}` : ""}
               </small>
             )}
           </div>

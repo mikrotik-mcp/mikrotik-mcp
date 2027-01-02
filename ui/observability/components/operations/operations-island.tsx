@@ -1,3 +1,5 @@
+import { tabTrack } from "../../kit/tab-track";
+import { useActivity } from "./activity";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type {
   KeyboardEvent as ReactKeyboardEvent,
@@ -117,6 +119,7 @@ export function OperationsIsland(props: OperationsIslandProps): ReactNode {
   }, [open]);
 
   const signal = islandSignal({ ...props, now });
+  const task = useActivity();
   const connected = props.mode !== "off" && !props.paused;
   const statsFresh = connected && isFreshSample(props.statsAt, now);
   const events = useMemo(() => islandRecentEvents(props.events, now), [props.events, now]);
@@ -330,7 +333,7 @@ export function OperationsIsland(props: OperationsIslandProps): ReactNode {
       }}
     >
       <span className="sr-only" role="status" aria-live="polite">
-        {signal.label}
+        {task ? `${signal.label} · ${task} in progress` : signal.label}
       </span>
       <button
         ref={capsuleRef}
@@ -348,11 +351,25 @@ export function OperationsIsland(props: OperationsIslandProps): ReactNode {
           data-live={connected || undefined}
           aria-hidden="true"
         />
-        <b>{props.mode === "off" ? "Offline" : props.paused ? "Paused" : "Live"}</b>
+        <b key={signal.kind} className="island-state">
+          {props.mode === "off"
+            ? "Offline"
+            : props.paused
+              ? "Paused"
+              : signal.kind === "alerts"
+                ? `${signal.count ?? ""} alerts`
+                : signal.kind === "error"
+                  ? "Failed"
+                  : signal.kind === "busy"
+                    ? "Busy"
+                    : task || "Live"}
+        </b>
         {!props.compact && (
           <>
             {spark}
-            <span className="num mut">{perMinute}</span>
+            <span className="num mut island-rate">
+              {signal.kind === "error" ? signal.detail : task ? "In progress" : perMinute}
+            </span>
             {open ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
           </>
         )}
@@ -373,7 +390,7 @@ export function OperationsIsland(props: OperationsIslandProps): ReactNode {
               {signal.detail}
             </span>
           </div>
-          <div className="seg isl-tabs" role="tablist" aria-label="Operations views">
+          <div ref={tabTrack} className="seg isl-tabs" role="tablist" aria-label="Operations views">
             {TABS.map((item) => (
               <button
                 key={item.id}

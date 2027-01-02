@@ -116,8 +116,7 @@ export function ServiceProbesEditor({ cfg, onChange }: { cfg: Cfg; onChange: (cf
               role="listitem"
               className={cn(
                 "glass flex min-w-0 flex-col gap-1.5 rounded-[14px] px-4 py-3.5",
-                edit?.original === alias &&
-                  "shadow-[inset_0_0_0_1px_var(--sig),0_0_24px_var(--sig-soft)]",
+                edit?.original === alias && "bg-sig-soft shadow-[0_0_24px_var(--sig-soft)]",
               )}
             >
               <div className="flex min-w-0 items-center gap-2">

@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { api, postJson } from "../../ui/observability/services/api";
 import { Atlas, atlasRoutes } from "../../ui/observability/pages/atlas/atlas";
+import { videoSource } from "../../ui/observability/pages/atlas/video";
 import { buildQuery } from "../../ui/observability/pages/atlas/fleet";
 import { atlasPages } from "../../ui/observability/routing/atlas-pages";
 import { parseViewHash, viewGroup } from "../../ui/observability/routing/navigation";
@@ -568,6 +569,91 @@ test("transcript matches pair timestamps with safe source links", async () => {
   await choose(".ax-reel button", 1);
   expect(host.querySelector(".ax-reader h3")?.textContent).toBe("Other");
   expect(host.querySelector(".ax-reader a, .ax-reader img")).toBeNull();
+});
+test("each Atlas tool has an independent touch illustration and keeps its direct link", async () => {
+  await act(async () => root.render(h(Atlas, {})));
+  const drawings = host.querySelectorAll(".ax-directory a .ax-touch-scene svg.ax-art");
+  expect([...drawings].map((el) => el.getAttribute("data-scene"))).toEqual(
+    atlasPages.map((page) => page.id),
+  );
+  for (const drawing of drawings) {
+    expect(drawing.getAttribute("aria-hidden")).toBe("true");
+    expect(drawing.closest("a")?.getAttribute("href")).toBe(
+      `#/${drawing.getAttribute("data-scene")}`,
+    );
+  }
+});
+
+test("video chapters stay within one source, preview is opt-in and missing text has guidance", async () => {
+  vi.mocked(postJson).mockResolvedValue({
+    section: "videos",
+    offset: 0,
+    more: false,
+    rows: [
+      {
+        title: "Clip",
+        chapter: "WiFi",
+        seconds: 27,
+        url: "https://www.youtube.com/watch?v=abc12345678&t=27s",
+        excerpt: "Use /interface/wifi here.",
+      },
+      {
+        title: "Clip",
+        chapter: "Intro",
+        seconds: 0,
+        url: "https://youtu.be/abc12345678",
+        excerpt: null,
+      },
+      {
+        title: "Other",
+        chapter: "Other",
+        seconds: 2,
+        url: "https://example.test/movie?t=2",
+        excerpt: "Other",
+      },
+    ],
+  });
+  await renderPage("video-library");
+  expect(host.querySelector(".ax-screen iframe")).toBeNull();
+  expect(host.querySelector(".ax-chapters code")?.textContent).toBe("/interface/wifi");
+  expect(host.querySelectorAll(".ax-chapters button")).toHaveLength(2);
+  expect(host.querySelector(".ax-poster")?.getAttribute("aria-label")).toContain("0:27");
+  expect(videoSource({ url: "https://youtu.be/abc12345678&t=27s", seconds: 27 })?.embed).toContain(
+    "youtube-nocookie.com/embed/abc12345678?start=27&autoplay=1&mute=1",
+  );
+  await choose(".ax-chapters button");
+  expect(host.querySelector("iframe")).toBeNull();
+  expect(host.textContent).toContain("No transcript is available");
+  expect(host.querySelector(".ax-sources a")?.getAttribute("href")).toContain("t=0s");
+});
+
+test("native player can float and retains a source link if playback fails", async () => {
+  vi.mocked(postJson).mockResolvedValue({
+    section: "videos",
+    offset: 0,
+    more: false,
+    rows: [
+      {
+        title: "Archive",
+        seconds: 61,
+        url: "https://example.test/archive.mp4?t=61s",
+        excerpt: "Recorded excerpt",
+      },
+    ],
+  });
+  await renderPage("video-library");
+  await choose(".ax-poster");
+  await click("Float player");
+  const video = host.querySelector<HTMLVideoElement>(".ax-screen[data-floating] video")!;
+  expect(video).toBeTruthy();
+  await act(async () => {
+    video.dispatchEvent(new Event("error"));
+  });
+  expect(host.querySelector("video")).toBeNull();
+  expect(host.querySelector(".ax-sources a")?.getAttribute("href")).toBe(
+    "https://example.test/archive.mp4#t=61",
+  );
+  expect(host.textContent).toContain("Recorded excerpt");
 });
 test("sample interface preview applies the actual query without network reads", async () => {
   await renderPage("query-builder");

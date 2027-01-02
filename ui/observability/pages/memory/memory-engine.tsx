@@ -1,3 +1,4 @@
+import { displayDate, displayDateTime } from "../../lib/display-date";
 import type { Provider } from "./memory-providers";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -1097,11 +1098,11 @@ function RevisionInfo({
       )}
       {!loading && result && (
         <details>
-          <summary>Checked {new Date(result.checkedAt).toLocaleString()}</summary>
+          <summary>Checked {displayDateTime(new Date(result.checkedAt))}</summary>
           <small>Pinned</small>
           <code>{model.revision}</code>
           <small>
-            Latest {result.modifiedAt && `· ${new Date(result.modifiedAt).toLocaleDateString()}`}
+            Latest {result.modifiedAt && `· ${displayDate(new Date(result.modifiedAt))}`}
           </small>
           <code>{latest}</code>
         </details>

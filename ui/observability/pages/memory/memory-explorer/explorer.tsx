@@ -1,3 +1,4 @@
+import { displayDatesInText } from "../../../lib/display-date";
 import { useState } from "react";
 import { Archive, BookOpen, Clock3, Layers, Pin, PinOff, Trash2 } from "lucide-react";
 import {
@@ -79,7 +80,7 @@ function EventDetails({ event }: { event: Detail }) {
         </time>
       </div>
       <p dir="auto" className="whitespace-pre-wrap text-sm leading-6">
-        {event.content}
+        {displayDatesInText(event.content)}
       </p>
       <dl className="grid grid-cols-2 gap-3 rounded-xl border bg-card px-4 py-3 sm:grid-cols-4">
         {metrics.map(([label, value]) => (

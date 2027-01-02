@@ -49,7 +49,7 @@
   display: flex;
   gap: 10px;
   padding: 14px 18px;
-  border: 1px solid var(--border);
+  box-shadow: var(--panel-depth);
   border-radius: 12px;
   background: var(--card);
   font-size: 12px;
@@ -81,15 +81,14 @@
   gap: 10px;
   padding: 18px;
   background: var(--card);
-  border: 1px solid var(--border);
+  box-shadow: var(--panel-depth);
   border-radius: 12px;
   cursor: pointer;
   min-width: 0;
   transition: border-color 0.15s;
 }
 .ops-list-item[aria-pressed="true"] {
-  border-color: var(--primary);
-  box-shadow: inset 3px 0 var(--primary);
+  box-shadow: var(--wash-shape) color-mix(in srgb, var(--primary) 20%, transparent);
 }
 .ops-list-item strong {
   font-size: 14px;
@@ -128,7 +127,7 @@
   color: var(--ops-amber);
 }
 .ops-panel {
-  border: 1px solid var(--border);
+  box-shadow: var(--panel-depth);
   border-radius: 16px;
   background: var(--card);
   padding: 24px;
@@ -177,7 +176,7 @@
   gap: 12px;
   padding: 16px;
   background: var(--background);
-  border: 1px solid var(--border);
+  box-shadow: var(--panel-depth);
   border-radius: 12px;
 }
 .ops-lane[data-active="true"] {

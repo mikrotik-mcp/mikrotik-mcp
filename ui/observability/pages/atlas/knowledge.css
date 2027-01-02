@@ -13,7 +13,7 @@
   overflow: hidden;
   padding: var(--inset);
   border-radius: 20px;
-  border: 1px solid var(--line);
+  box-shadow: var(--panel-depth);
   background:
     radial-gradient(
       ellipse 32% 80% at 93% 60%,
@@ -29,11 +29,11 @@
 }
 .kb-book {
   position: absolute;
-  right: -2%;
-  top: 43%;
+  right: 0;
+  top: 50%;
   transform: translateY(-50%);
   z-index: -1;
-  width: 46%;
+  width: 42%;
   max-height: 100%;
   mask-image: radial-gradient(ellipse 58% 60%, black 70%, transparent);
 }
@@ -138,7 +138,7 @@
 }
 .kb-cover .at-controls:focus-within {
   border-color: var(--sig);
-  box-shadow: 0 0 0 3px var(--sig-soft);
+  box-shadow: 0 3px 14px -5px var(--sig-soft);
 }
 .kb-cover .at-controls > .at-wide {
   flex: 1;
@@ -233,7 +233,7 @@
   padding: 16px;
   margin-top: 14px;
   background: var(--glass);
-  border: 1px solid var(--line);
+  box-shadow: var(--panel-depth);
   border-radius: 12px;
 }
 .kb-delta summary {
@@ -269,7 +269,7 @@
 .kb-reader {
   display: grid;
   grid-template-columns: minmax(265px, 31%) minmax(0, 1fr);
-  border: 1px solid var(--line);
+  box-shadow: var(--panel-depth);
   background: var(--card);
   border-radius: 18px;
   overflow: hidden;
@@ -321,7 +321,7 @@
   height: 28px;
   width: 28px;
   border-radius: 7px;
-  border: 1px solid var(--line);
+  box-shadow: var(--panel-depth);
   background: var(--surface-3);
 }
 .kb-reader header button:disabled {
@@ -434,7 +434,11 @@
   background: var(--glass);
 }
 .kb-paper .sc-markdown blockquote {
-  border-inline-start: 3px solid var(--ink);
+  background-image: linear-gradient(
+    105deg,
+    color-mix(in srgb, var(--ink) 10%, transparent),
+    transparent 85%
+  );
   border-radius: 0 10px 10px 0;
   background: color-mix(in srgb, var(--ink) 6%, transparent);
   padding: 14px 18px;
@@ -518,9 +522,7 @@
     grid-template-columns: minmax(0, 68%) 1fr;
   }
   .kb-book {
-    width: 41%;
-    right: -5%;
-    top: 38%;
+    width: 35%;
   }
   .kb-reader {
     grid-template-columns: 230px minmax(0, 1fr);
@@ -552,9 +554,8 @@
     margin-top: 24px;
   }
   .kb-book {
-    top: 57px;
-    width: min(43%, 208px);
-    right: -2%;
+    top: 62px;
+    width: min(38%, 208px);
   }
 }
 @container (max-width: 599px) {

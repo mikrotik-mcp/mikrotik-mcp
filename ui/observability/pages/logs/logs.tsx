@@ -1,3 +1,4 @@
+import { displayDateTime, displayDatesInText } from "../../lib/display-date";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownWideNarrow,
@@ -863,13 +864,13 @@ export function LogsView() {
           </p>
           <DetailList
             items={[
-              { label: "Router time", value: current.time },
+              { label: "Router time", value: displayDatesInText(current.time) },
               {
                 label: "Local time",
                 value:
                   current.timestamp === null
                     ? "Unavailable"
-                    : new Date(current.timestamp).toLocaleString(),
+                    : displayDateTime(new Date(current.timestamp)),
               },
               { label: "Entry ID", value: current.id, mono: true },
               { label: "Level", value: current.level },
@@ -982,8 +983,8 @@ function LogList({
             data-selected={current === row || undefined}
             onClick={() => selectRow(row.key)}
           >
-            <span className="log-time" title={row.time}>
-              {row.timestamp === null ? row.time : clock.format(row.timestamp)}
+            <span className="log-time" title={displayDatesInText(row.time)}>
+              {row.timestamp === null ? displayDatesInText(row.time) : clock.format(row.timestamp)}
               <small>{row.timestamp === null ? "Router time" : date.format(row.timestamp)}</small>
             </span>
             <span className="log-device" title={row.device}>

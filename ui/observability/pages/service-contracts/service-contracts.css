@@ -163,7 +163,7 @@
   align-items: center;
   border-radius: 10px;
   background: var(--glass);
-  box-shadow: inset 0 0 0 1px var(--line);
+  box-shadow: none;
   padding: 8px 12px;
 }
 .sc-target > span {

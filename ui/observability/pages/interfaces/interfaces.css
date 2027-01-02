@@ -59,7 +59,7 @@
   padding: 0 1rem 1rem;
 }
 .ifaces-protocol {
-  border: 1px solid var(--line);
+  box-shadow: var(--panel-depth);
   border-radius: 10px;
   overflow: hidden;
 }

@@ -6,6 +6,9 @@
  * drawer holds the command history and the favourites, and can run any of them
  * on any router.
  */
+import { tabTrack } from "../../kit/tab-track";
+import { dockMotion } from "../../kit/tab-motion";
+import { displayDate } from "../../lib/display-date";
 import { PanelScrollArea } from "../../app/dashboard-scroll";
 import { isLetterKey } from "../../kit/keys";
 import type {
@@ -96,7 +99,7 @@ function ago(ts: number): string {
   if (seconds < 60) return "just now";
   if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
   if (seconds < 86_400) return `${Math.floor(seconds / 3600)} h ago`;
-  return new Date(ts).toLocaleDateString();
+  return displayDate(new Date(ts));
 }
 const took = (ms: number): string => (ms < 10_000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`);
 
@@ -960,7 +963,7 @@ function TerminalWorkspace(): ReactNode {
 
       {phone && (
         <PanelScrollArea className="shrink-0" orientation="horizontal">
-          <div className="term-phone-tabs" role="tablist" aria-label="Routers">
+          <div ref={tabTrack} className="term-phone-tabs" role="tablist" aria-label="Routers">
             {devices.devices.map((device) => {
               const active = consoles.find((c) => c.id === activeId)?.device === device.name;
               return (
@@ -988,7 +991,7 @@ function TerminalWorkspace(): ReactNode {
       )}
 
       <div className="term-body" ref={body}>
-        <div className="term-dock">
+        <div className="term-dock" ref={dockMotion}>
           <DockviewReact
             components={components}
             defaultTabComponent={PaneTab}

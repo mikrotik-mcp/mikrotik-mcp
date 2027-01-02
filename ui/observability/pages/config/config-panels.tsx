@@ -35,7 +35,7 @@ function fmtBytes(n: number): string {
 }
 function fmtWhen(ts: number): string {
   const d = new Date(ts);
-  return d.toLocaleString(undefined, {
+  return d.toLocaleString("en-GB", {
     month: "short",
     day: "numeric",
     hour: "2-digit",

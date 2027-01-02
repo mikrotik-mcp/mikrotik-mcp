@@ -13,6 +13,7 @@ import {
   Network,
   Cable,
   History,
+  RefreshCw,
   RotateCcw,
   ScanSearch,
   ShieldCheck,
@@ -382,6 +383,7 @@ type Props = {
   initialPage?: SettingsPage;
   config: MemoryConfig;
   revision: number;
+  refreshing?: boolean;
   onSaved: () => void;
   onModels: () => void;
 };
@@ -389,6 +391,7 @@ export function MemorySettings({
   initialPage = "general",
   config,
   revision,
+  refreshing,
   onSaved,
   onModels,
 }: Props) {
@@ -540,9 +543,20 @@ export function MemorySettings({
                 : "Balance indexing speed with available CPU and memory."}
           </p>
         </div>
-        <MonitorButton disabled={dirty || busy} variant="ghost" onClick={onModels}>
-          Models &amp; indexes <ArrowUpRight />
-        </MonitorButton>
+        <div className="mset-actions">
+          {!config.enabled && (
+            <MonitorButton
+              aria-label="Refresh"
+              title="Refresh"
+              disabled={refreshing || busy || dirty}
+              onClick={onSaved}
+              icon={<RefreshCw aria-hidden="true" className={refreshing ? "animate-spin" : ""} />}
+            />
+          )}
+          <MonitorButton disabled={dirty || busy} variant="ghost" onClick={onModels}>
+            Models &amp; indexes <ArrowUpRight aria-hidden="true" />
+          </MonitorButton>
+        </div>
       </header>
       <div className="mset-nav">
         <Segmented<SettingsPage>
@@ -596,6 +610,13 @@ export function MemorySettings({
               Knowledge memory <span>{config.enabled ? "Enabled" : "Disabled"}</span>
             </h3>
             <code dir="ltr">{config.dbPath}</code>
+            {!config.enabled && (
+              <p className="mset-offline">
+                Knowledge memory is disabled. Your stored data is preserved. Open{" "}
+                <b>Manage storage</b>, turn on <b>Enable knowledge memory</b> and save. Reconnect
+                your MCP clients to use memory.
+              </p>
+            )}
             {data && config.enabled && (
               <div className="mset-facts">
                 <span>
@@ -615,6 +636,7 @@ export function MemorySettings({
                 title={dirty ? "Save or discard engine changes first" : undefined}
                 icon={<FolderCog />}
                 onClick={() => editStorage(true)}
+                variant={config.enabled ? "glass" : "primary"}
               >
                 Manage storage
               </MonitorButton>

@@ -1,3 +1,4 @@
+import { displayDateTime } from "../../lib/display-date";
 import { LoadingState } from "../../components/loading-state";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -385,14 +386,8 @@ export function AccessView(): ReactNode {
     <div className="access-workspace flex min-w-0 flex-col gap-[18px]">
       <PageIntro
         eyebrow="MCP permission boundary"
-        verdict={
-          <>
-            Give your agent room.
-            <br />
-            <span className="s">Keep the boundaries yours.</span>
-          </>
-        }
-        lead="Choose which routers and tools this server may use. Preview the decision, then apply it with a 60-second safety window. No JSON needed."
+        verdict="Access scope"
+        lead="Choose which routers and tools the server can use. Preview the policy before applying it. You have 60 seconds to confirm the change."
         aside={
           <div className="glass access-current" aria-label="Current enforcement">
             <div className="flex items-center gap-2">
@@ -464,10 +459,10 @@ export function AccessView(): ReactNode {
 
       {data && access && draft && (
         <>
-          <MetricStrip label="Access summary" minCell={200}>
+          <MetricStrip label="Access summary" minCell={148}>
             <Metric
               label="Tools allowed"
-              tone="good"
+              tone={preview ? "good" : "default"}
               value={
                 <>
                   {preview?.allowed ?? "—"}
@@ -974,7 +969,7 @@ export function AccessView(): ReactNode {
                   </dd>
                   <dt>Session expiry</dt>
                   <dd>
-                    {scope?.expiresAt ? new Date(scope.expiresAt).toLocaleString() : "Not set"}
+                    {scope?.expiresAt ? displayDateTime(new Date(scope.expiresAt)) : "Not set"}
                   </dd>
                   <dt>Allowed routers</dt>
                   <dd className="font-mono">
@@ -1130,7 +1125,7 @@ export function AccessView(): ReactNode {
             title={denialRow?.tool ?? ""}
             meta={
               denialRow
-                ? `${new Date(denialRow.ts).toLocaleString()} · ${denialRow.device ?? "No device"}`
+                ? `${displayDateTime(new Date(denialRow.ts))} · ${denialRow.device ?? "No device"}`
                 : undefined
             }
             nav={
@@ -1152,7 +1147,7 @@ export function AccessView(): ReactNode {
             {denialRow && (
               <DetailList
                 items={[
-                  { label: "Time", value: new Date(denialRow.ts).toLocaleString(), mono: true },
+                  { label: "Time", value: displayDateTime(new Date(denialRow.ts)), mono: true },
                   { label: "Tool", value: denialRow.tool, mono: true },
                   { label: "Reason", value: denialRow.reason },
                   { label: "Router", value: denialRow.device ?? "No device", mono: true },

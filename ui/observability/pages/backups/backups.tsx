@@ -1,3 +1,4 @@
+import { beginActivity } from "../../components/operations/activity";
 /**
  * Backups (the Rec-Backups board): the host-side vault of `.rsc` exports.
  * Create, upload, view, download, rename, delete, and restore through Safe
@@ -290,6 +291,7 @@ export function BackupsView(): ReactNode {
 
   const create = async (): Promise<void> => {
     setBusy(true);
+    const finish = beginActivity("Backup");
     const r = await postJson<{ ok?: boolean; name?: string; bytes?: number; error?: string }>(
       "/api/backups/create",
       {
@@ -301,9 +303,11 @@ export function BackupsView(): ReactNode {
         compact: opts.verbose ? false : opts.compact,
         terse: opts.terse,
       },
-    ).catch((): { ok?: boolean; name?: string; bytes?: number; error?: string } => ({
-      error: "request failed",
-    }));
+    )
+      .finally(finish)
+      .catch((): { ok?: boolean; name?: string; bytes?: number; error?: string } => ({
+        error: "request failed",
+      }));
     setBusy(false);
     if (r.ok) {
       toast.success("Backup created");

@@ -209,8 +209,8 @@
     gap: 15px;
   }
   .pc-art {
-    right: -2%;
-    width: 36%;
+    right: 0;
+    width: 33%;
   }
   .monitor-dialog-head:has(.pc-kicker) p:last-child {
     max-width: 67%;

@@ -50,6 +50,7 @@
 }
 .kb-orbit {
   position: absolute;
+  max-height: 100%;
   right: 3%;
   top: 50%;
   transform: translateY(-50%);
@@ -170,7 +171,7 @@
   background: currentColor;
   border-color: var(--surface-2);
   box-shadow:
-    0 0 0 1px currentColor,
+    0 3px 14px -5px currentColor,
     0 0 0 5px var(--sig-fill),
     0 0 15px color-mix(in srgb, var(--sig) 42%, transparent);
 }

@@ -15,7 +15,7 @@ export function NetworkBook({ topic, collection }: { topic: ReactNode; collectio
   const paint = (name: string) => `url(#${id}-${name})`;
   return (
     <svg
-      viewBox="0 0 512 294"
+      viewBox="-36 -10 584 314"
       aria-hidden="true"
       className="kb-book"
       fill="none"

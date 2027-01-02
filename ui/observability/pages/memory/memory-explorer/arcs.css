@@ -59,7 +59,7 @@
 .ma-index,
 .ma-empty {
   min-width: 0;
-  border: 1px solid var(--line);
+  box-shadow: var(--panel-depth);
   border-radius: 18px;
   overflow: hidden;
   background: var(--card);
@@ -144,7 +144,7 @@
     color-mix(in srgb, var(--ink) 15%, transparent),
     color-mix(in srgb, var(--ink) 4%, transparent)
   );
-  box-shadow: inset 3px 0 var(--ink);
+  box-shadow: var(--wash-shape) color-mix(in srgb, var(--ink) 20%, transparent);
 }
 .ma-option[aria-pressed="true"] b {
   color: var(--ink);
@@ -347,7 +347,7 @@
   border-radius: 50%;
   background: var(--arc-color);
   box-shadow:
-    0 0 0 3px var(--surface-2),
+    0 3px 14px -5px var(--surface-2),
     0 0 0 5px color-mix(in srgb, var(--arc-color) 25%, transparent),
     0 0 18px var(--arc-color);
 }
@@ -437,7 +437,11 @@
   border-radius: 50%;
   font: 500 11px var(--font-mt);
   background: color-mix(in srgb, var(--arc-color) 9%, transparent);
-  border: 1px solid color-mix(in srgb, var(--arc-color) 30%, transparent);
+  background-image: linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--arc-color) 9%, transparent),
+    transparent
+  );
   color: var(--arc-color);
 }
 .ma-event > svg {

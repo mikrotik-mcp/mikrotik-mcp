@@ -74,7 +74,7 @@ export function Sparkline({
 }): ReactNode {
   const root = useRef<SVGSVGElement>(null);
   const scope = useRef<Scope | null>(null);
-  const key = values.join(",");
+  const key = values.length;
   useEffect(() => {
     if (!root.current) return;
     scope.current = createScope({ root, mediaQueries: { reduceMotion: REDUCE } }).add((self) => {
@@ -216,7 +216,7 @@ export function Ring({
 }): ReactNode {
   const root = useRef<SVGSVGElement>(null);
   const pct = Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0));
-  useSweep(root, String(pct));
+  useSweep(root, label);
   const r = (size - stroke) / 2;
   const c = size / 2;
   const circ = 2 * Math.PI * r;
@@ -295,7 +295,7 @@ export function Donut({
   partAction?: (p: DonutPart) => { label: string; onClick: () => void } | undefined;
 }): ReactNode {
   const root = useRef<SVGSVGElement>(null);
-  useSweep(root, parts.map((p) => p.value).join(","));
+  useSweep(root, parts.map((p) => p.label).join(","));
   const r = (size - stroke) / 2;
   const c = size / 2;
   const circ = 2 * Math.PI * r;

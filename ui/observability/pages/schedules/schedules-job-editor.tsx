@@ -42,8 +42,8 @@ export function runTime(ms: number, now: number): string {
   if (d.toDateString() === day(0)) return `today ${time}`;
   if (d.toDateString() === day(1)) return `tomorrow ${time}`;
   if (Math.abs(ms - now) < 6 * 86_400_000)
-    return `${d.toLocaleDateString(undefined, { weekday: "short" })} ${time}`;
-  return `${d.toLocaleDateString(undefined, { month: "short", day: "numeric" })} ${time}`;
+    return `${d.toLocaleDateString("en-GB", { weekday: "short" })} ${time}`;
+  return `${d.toLocaleDateString("en-GB", { month: "short", day: "numeric" })} ${time}`;
 }
 
 function capitalize(s: string): string {

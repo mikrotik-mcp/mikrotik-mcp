@@ -51,7 +51,7 @@
 }
 .mp-chart {
   background: var(--surface-2);
-  border: 1px solid var(--line);
+  box-shadow: var(--panel-depth);
   padding: 18px;
   border-radius: 14px;
   min-width: 0;

@@ -1,3 +1,4 @@
+import { AnalysisNav } from "./analysis-nav";
 import { JsonView } from "../../components/highlight";
 import { origin, progress } from "./evidence";
 import { LocalFile } from "./import";
@@ -18,6 +19,7 @@ import { labs } from "../../../../src/network-lab";
 import type { Lab, Report } from "../../../../src/network-lab/model";
 import {
   MonitorButton,
+  MonitorNote,
   MonitorSelect,
   MonitorSearch,
   MonitorDialog,
@@ -56,7 +58,6 @@ export function NetworkLab() {
   const [preferred, remember] = useState("");
   const [active, select] = useState(labs[0].id);
   const lab = labs.find((l) => l.id === active)!;
-  const groups = [...new Set(labs.map((l) => l.group))];
   return (
     <div className="nl-page">
       <div className="nl-nav">
@@ -71,30 +72,7 @@ export function NetworkLab() {
           options={labs.map((l) => ({ label: l.title, value: l.id, description: l.group }))}
         />
       </div>
-      {groups.length > 1 && (
-        <div className="nl-groups">
-          {groups.map((g) => (
-            <MonitorButton
-              key={g}
-              size="sm"
-              variant="ghost"
-              aria-pressed={lab.group === g}
-              onClick={() => select(labs.find((l) => l.group === g)!.id)}
-            >
-              {g}
-            </MonitorButton>
-          ))}
-        </div>
-      )}
-      <div className="nl-tabs">
-        {labs
-          .filter((l) => l.group === lab.group)
-          .map((l) => (
-            <button type="button" key={l.id} aria-pressed={l === lab} onClick={() => select(l.id)}>
-              {l.title}
-            </button>
-          ))}
-      </div>
+      <AnalysisNav lab={lab} select={select} />
       <Workspace key={active} lab={lab} preferred={preferred} remember={remember} />
     </div>
   );
@@ -235,6 +213,7 @@ function Workspace({
           {source && (
             <MonitorButton
               icon={<RefreshCw />}
+              aria-busy={busy}
               disabled={busy || (!!source.router && !device)}
               onClick={() => void load()}
             >
@@ -263,7 +242,11 @@ function Workspace({
           </MonitorButton>
         </div>
       </header>
-      {error && !editing && <p role="alert">{error}</p>}
+      {error && !editing && (
+        <MonitorNote role="alert" tone="warn">
+          {error}
+        </MonitorNote>
+      )}
       {!state && (
         <article className="nl-board" role="status">
           <div className="nl-caption">
@@ -296,7 +279,13 @@ function Workspace({
           <p className="nl-note">
             {busy
               ? "Reading the selected source. No configuration changes are made."
-              : "Refresh the source or import measurements using Edit inputs."}
+              : error && source && !device && source.router
+                ? "Check enabled routers or use Edit inputs to import measurements."
+                : error && source
+                  ? `Select “${source.label}” to retry. You can also import measurements using Edit inputs.`
+                  : source
+                    ? "Refresh the source or import measurements using Edit inputs."
+                    : "Use Edit inputs to enter measurements or view the example below."}
           </p>
         </article>
       )}
@@ -364,7 +353,7 @@ function Workspace({
         />
       )}
       {state && Array.isArray(data.offline) && report?.chart && (
-        <section className="nl-tabs nl-toggle" aria-label="Toggle simulated outages">
+        <section className="nl-toggle" aria-label="Toggle simulated outages">
           {report.chart.labels.map((name) => {
             const down = data.offline as string[],
               off = down.includes(name);
@@ -400,7 +389,7 @@ function Workspace({
                 {report.title}
               </h3>
               <div className="nl-actions">
-                <span className="nl-tag" data-example={state.label === "Example"}>
+                <span className="nl-tag" role="status" data-example={state.label === "Example"}>
                   {state.label === "Example" ? "Example data" : state.label}
                 </span>
                 {Object.entries(lab.schema.shape).map(([field, raw]) => {

@@ -1,3 +1,4 @@
+import { displayDateTime } from "../../lib/display-date";
 import { Replay } from "./replay";
 import { RefreshCw, ListChecks, Trash2 } from "lucide-react";
 import { Field, TextInput, NumberInput, Select } from "../../kit";
@@ -208,7 +209,7 @@ function Checks({
                     key={k}
                     data-state={values[i].status}
                     data-selected={k === pos}
-                    title={`${new Date(samples[k].finishedAt).toLocaleString()} · ${values[i].actual ?? "Unknown"} · ${values[i].status}`}
+                    title={`${displayDateTime(new Date(samples[k].finishedAt))} · ${values[i].actual ?? "Unknown"} · ${values[i].status}`}
                   />
                 ))}
               </div>

@@ -2,10 +2,10 @@
  * Choices (Kit-Choices): checkbox, switch, radio cards, segmented control and
  * slider. Built on Radix for keyboard and screen reader behaviour.
  */
+import { tabTrack } from "./tab-track";
 import { PanelScrollArea } from "../app/dashboard-scroll";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ComponentProps, ReactNode } from "react";
-import { animate } from "animejs";
 import {
   Checkbox as CheckboxPrimitive,
   RadioGroup as RadioPrimitive,
@@ -14,7 +14,7 @@ import {
   ToggleGroup as TogglePrimitive,
 } from "radix-ui";
 import { cn } from "@/lib/utils";
-import { drawCheck, reducedMotion } from "./motion";
+import { drawCheck } from "./motion";
 
 /* ----------------------------------------------------------------- Checkbox */
 
@@ -229,46 +229,10 @@ export function Segmented<V extends string>({
   size?: "md" | "sm";
   className?: string;
 }): ReactNode {
-  const root = useRef<HTMLDivElement>(null);
-  const pill = useRef<HTMLSpanElement>(null);
-  const placed = useRef(false);
-  useLayoutEffect(() => {
-    const el = root.current?.querySelector<HTMLElement>('[data-state="on"]');
-    const p = pill.current;
-    if (!p) return;
-    if (!el) {
-      p.style.opacity = "0";
-      return;
-    }
-    const to = { translateX: el.offsetLeft, width: el.offsetWidth };
-    if (!placed.current || reducedMotion()) {
-      p.style.transform = `translateX(${to.translateX}px)`;
-      p.style.width = `${to.width}px`;
-      p.style.opacity = "1";
-      placed.current = true;
-      return;
-    }
-    p.style.opacity = "1";
-    animate(p, { ...to, duration: 260, ease: "outBack(1.2)" });
-  }, [value, options]);
-  // Labels change width when fonts load or counts change.
-  useEffect(() => {
-    const r = root.current;
-    if (!r || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => {
-      const el = r.querySelector<HTMLElement>('[data-state="on"]');
-      if (el && pill.current) {
-        pill.current.style.transform = `translateX(${el.offsetLeft}px)`;
-        pill.current.style.width = `${el.offsetWidth}px`;
-      }
-    });
-    ro.observe(r);
-    return () => ro.disconnect();
-  }, []);
   return (
     <PanelScrollArea className="w-fit max-w-full shrink-0" orientation="horizontal">
       <TogglePrimitive.Root
-        ref={root}
+        ref={tabTrack}
         type="single"
         value={value}
         onValueChange={(v) => {
@@ -278,7 +242,6 @@ export function Segmented<V extends string>({
         data-size={size}
         className={cn("kit-seg", className)}
       >
-        <span ref={pill} className="kit-seg-pill" aria-hidden="true" />
         {options.map((o) => (
           <TogglePrimitive.Item key={o.value} value={o.value} disabled={o.disabled}>
             {o.icon}

@@ -76,7 +76,7 @@ function TrafficChange({
 
 /** "Nov 14, 09:50" in local time. */
 const timestamp = (at: number) =>
-  new Date(at).toLocaleString(undefined, {
+  new Date(at).toLocaleString("en-GB", {
     month: "short",
     day: "numeric",
     hour: "2-digit",
@@ -84,7 +84,7 @@ const timestamp = (at: number) =>
     hour12: false,
   });
 const day = (at: number) =>
-  new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  new Date(at).toLocaleDateString("en-GB", { month: "short", day: "numeric" });
 const clock = (at: number) => new Date(at).toLocaleTimeString(undefined, { hour12: false });
 
 type TreemapView = "person" | "ip" | "asn" | "country";

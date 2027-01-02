@@ -14,6 +14,19 @@
  * non-matching nodes. Nodes settle into place when the map first draws.
  */
 import "./topology.css";
+import { NetworkScene } from "../overview/network-scene";
+import {
+  Segmented,
+  MonitorSelect,
+  Metric,
+  MetricStrip,
+  MonitorButton,
+  MonitorEmpty,
+  MonitorSearch,
+  PageIntro,
+  StatusBadge,
+  StatusDot,
+} from "../../components/monitoring-ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   CSSProperties,
@@ -28,16 +41,7 @@ import { cn } from "@/lib/utils";
 import { tipProps } from "../../kit";
 import type { TipCard, TipRow } from "../../kit";
 import { LoadingState } from "../../components/loading-state";
-import {
-  Metric,
-  MetricStrip,
-  MonitorButton,
-  MonitorEmpty,
-  MonitorSearch,
-  PageIntro,
-  StatusBadge,
-  StatusDot,
-} from "../../components/monitoring-ui";
+
 import { toast } from "../../lib/toast-action";
 import { CX, CY, H, HUB_ID, INNER_Y, layout, OUTER_Y, W } from "./topology-layout";
 import type { TopoEdge, TopoNode, TopologyPayload } from "../../types";
@@ -210,7 +214,9 @@ export function TopologyView({
               hint={
                 offline.length > 0
                   ? offline.map((n) => n.label || n.id).join(", ")
-                  : "every router answers"
+                  : topo.nodes.some((n) => n.kind === "device" && n.reachable == null)
+                    ? "checks pending"
+                    : "no failed checks"
               }
             />
           </MetricStrip>
@@ -235,6 +241,8 @@ export function TopologyMap({
   topo: TopologyPayload;
   onOnboard?: Onboard;
 }): ReactNode {
+  const [mode, setMode] = useState<"diagram" | "3D" | "Iso" | "2D">("diagram");
+  const [paused, setPaused] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const [hover, setHover] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -319,7 +327,7 @@ export function TopologyMap({
       },
     );
     return () => scope.current?.revert();
-  }, [settleKey]);
+  }, [settleKey, mode]);
 
   // ── pan / zoom ────────────────────────────────────────────────────────────
   const onWheel = (e: WheelEvent<SVGSVGElement>): void => {
@@ -363,365 +371,410 @@ export function TopologyMap({
     <section className="monitor-panel" aria-label="Topology map">
       {/* ── toolbar ─────────────────────────────────────────────────────── */}
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
-        <MonitorSearch
-          className="topo-search"
-          label="Filter the map"
-          placeholder="Filter by name, identity, IP, MAC or board"
-          value={query}
-          onChange={setQuery}
+        <Segmented
+          label="Map style"
+          options={[
+            { value: "diagram", label: "Diagram" },
+            { value: "3D", label: "3D" },
+            { value: "Iso", label: "Iso" },
+            { value: "2D", label: "2D" },
+          ]}
+          value={mode}
+          onChange={setMode}
         />
-        <MonitorButton
-          size="sm"
-          className="aria-pressed:bg-acc-soft aria-pressed:text-brand aria-pressed:shadow-[inset_0_0_0_1px_var(--brand)]"
-          aria-pressed={onlyNew}
-          icon={<Plus aria-hidden="true" />}
-          onClick={() => setOnlyNew((v) => !v)}
-        >
-          Can be added ({topo.stats.onboardable})
-        </MonitorButton>
-        <span className="flex-1" />
-        <span className="monitor-seg items-center gap-0.5">
-          <button
-            type="button"
-            className="monitor-seg-item"
-            aria-label="Zoom out"
-            onClick={() => zoom(1 / 1.25)}
-          >
-            −
-          </button>
-          <span className="px-1.5 font-mono text-[12px] text-fg-secondary tabular-nums">
-            {Math.round(view.k * 100)}%
-          </span>
-          <button
-            type="button"
-            className="monitor-seg-item"
-            aria-label="Zoom in"
-            onClick={() => zoom(1.25)}
-          >
-            +
-          </button>
-        </span>
-        <MonitorButton size="sm" variant="ghost" onClick={() => setView({ x: 0, y: 0, k: 1 })}>
-          Reset view
-        </MonitorButton>
+        {mode === "diagram" ? (
+          <>
+            <MonitorSearch
+              className="topo-search"
+              label="Filter the map"
+              placeholder="Filter by name, identity, IP, MAC or board"
+              value={query}
+              onChange={setQuery}
+            />
+            <MonitorButton
+              size="sm"
+              className="aria-pressed:bg-acc-soft aria-pressed:text-brand"
+              aria-pressed={onlyNew}
+              icon={<Plus aria-hidden="true" />}
+              onClick={() => setOnlyNew((v) => !v)}
+            >
+              Can be added ({topo.stats.onboardable})
+            </MonitorButton>
+            <span className="flex-1" />
+            <span className="monitor-seg items-center gap-0.5">
+              <button
+                type="button"
+                className="monitor-seg-item"
+                aria-label="Zoom out"
+                onClick={() => zoom(1 / 1.25)}
+              >
+                −
+              </button>
+              <span className="px-1.5 font-mono text-[12px] text-fg-secondary tabular-nums">
+                {Math.round(view.k * 100)}%
+              </span>
+              <button
+                type="button"
+                className="monitor-seg-item"
+                aria-label="Zoom in"
+                onClick={() => zoom(1.25)}
+              >
+                +
+              </button>
+            </span>
+            <MonitorButton size="sm" variant="ghost" onClick={() => setView({ x: 0, y: 0, k: 1 })}>
+              Reset view
+            </MonitorButton>
+          </>
+        ) : (
+          <>
+            <MonitorSelect
+              label="Inspect a device"
+              value={pickedNode?.id ?? ""}
+              options={[
+                { label: "All devices", value: "" },
+                ...topo.nodes.map((n) => ({ label: n.label || n.id, value: n.id })),
+              ]}
+              onChange={(id) => setPicked(id || null)}
+            />
+            <MonitorButton size="sm" onClick={() => setPaused((v) => !v)}>
+              {paused ? "Resume motion" : "Pause motion"}
+            </MonitorButton>
+          </>
+        )}
       </div>
 
       <div className="topo-body" data-inspector={pickedNode ? true : undefined}>
         {/* ── map ─────────────────────────────────────────────────────────── */}
-        <div className="min-w-0 px-2 py-1.5">
-          <svg
-            ref={svgRef}
-            viewBox={`0 0 ${W} ${H}`}
-            width="100%"
-            role="img"
-            aria-label={`Map of ${devices.length} managed routers and the ${neighbors.length} neighbours they report`}
-            className={cn(
-              "block aspect-[800/650] max-h-[650px] w-full touch-none select-none",
-              panning ? "cursor-grabbing" : "cursor-grab",
-            )}
-            onWheel={onWheel}
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={endDrag}
-            onPointerLeave={endDrag}
-            onClick={() => setPicked(null)}
-          >
-            <g transform={`translate(${view.x},${view.y}) scale(${view.k})`}>
-              {[
-                [rInner, INNER_Y],
-                [rOuter, OUTER_Y],
-              ].map(([r, f]) => (
-                <ellipse
-                  key={r}
-                  cx={CX}
-                  cy={CY}
-                  rx={r}
-                  ry={r * f}
-                  fill="none"
-                  stroke="var(--line)"
-                  strokeDasharray="1 5"
-                />
-              ))}
-
-              {/* links: hub → router, then router → neighbour */}
-              {devices.map((d) => {
-                const b = pos.get(d.id);
-                if (!b) return null;
-                const down = d.reachable === false;
-                return (
-                  <line
-                    key={`h-${d.id}`}
-                    x1={CX}
-                    y1={CY}
-                    x2={b.x}
-                    y2={b.y}
-                    stroke={down ? "var(--destructive)" : "var(--sig)"}
-                    strokeOpacity={0.45}
-                    strokeWidth={1.5}
-                    strokeDasharray={down ? "4 4" : undefined}
-                    className={cn("transition-opacity", dimmed(d.id) && "opacity-15")}
-                    {...tipProps((): TipCard => ({
-                      title: `${topo.server} → ${d.label || d.id}`,
-                      sub: "polled",
-                      led: down ? "bad" : d.reachable === true ? "ok" : "off",
-                      rows: [
-                        { label: "From", value: topo.server },
-                        { label: "To", value: d.label || d.id },
-                        ...(d.ip ? [{ label: "IP", value: d.ip }] : []),
-                      ],
-                      foot: {
-                        label: "State",
-                        value: down ? "Offline" : d.reachable === true ? "Online" : "Not checked",
-                      },
-                    }))}
+        {mode !== "diagram" ? (
+          <div className="topo-scene">
+            <NetworkScene
+              mode={mode}
+              topology={topo}
+              selectedId={pickedNode?.id ?? null}
+              onSelect={setPicked}
+              paused={paused}
+            />
+          </div>
+        ) : (
+          <div className="min-w-0 px-2 py-1.5">
+            <svg
+              ref={svgRef}
+              viewBox={`0 0 ${W} ${H}`}
+              width="100%"
+              role="img"
+              aria-label={`Map of ${devices.length} managed routers and the ${neighbors.length} neighbours they report`}
+              className={cn(
+                "block aspect-[800/650] max-h-[650px] w-full touch-none select-none",
+                panning ? "cursor-grabbing" : "cursor-grab",
+              )}
+              onWheel={onWheel}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={endDrag}
+              onPointerLeave={endDrag}
+              onClick={() => setPicked(null)}
+            >
+              <g transform={`translate(${view.x},${view.y}) scale(${view.k})`}>
+                {[
+                  [rInner, INNER_Y],
+                  [rOuter, OUTER_Y],
+                ].map(([r, f]) => (
+                  <ellipse
+                    key={r}
+                    cx={CX}
+                    cy={CY}
+                    rx={r}
+                    ry={r * f}
+                    fill="none"
+                    stroke="var(--line)"
+                    strokeDasharray="1 5"
                   />
-                );
-              })}
-              {topo.edges.map((e, i) => {
-                const a = pos.get(e.from);
-                const b = pos.get(e.to);
-                if (!a || !b) return null;
-                const lit = e === pickedEdge;
-                const faded = dimmed(e.from) || dimmed(e.to);
-                const mx = (a.x + b.x) / 2;
-                const my = (a.y + b.y) / 2;
-                return (
-                  <g key={`e-${i}`} className={cn("transition-opacity", faded && "opacity-15")}>
-                    <path
-                      d={curve(a, b, 0.12)}
-                      fill="none"
-                      stroke={lit ? "var(--sig)" : "var(--line-2)"}
-                      strokeWidth={lit ? 2 : 1.2}
+                ))}
+
+                {/* links: hub → router, then router → neighbour */}
+                {devices.map((d) => {
+                  const b = pos.get(d.id);
+                  if (!b) return null;
+                  const down = d.reachable === false;
+                  return (
+                    <line
+                      key={`h-${d.id}`}
+                      x1={CX}
+                      y1={CY}
+                      x2={b.x}
+                      y2={b.y}
+                      stroke={down ? "var(--destructive)" : "var(--sig)"}
+                      strokeOpacity={0.45}
+                      strokeWidth={1.5}
+                      strokeDasharray={down ? "4 4" : undefined}
+                      className={cn("transition-opacity", dimmed(d.id) && "opacity-15")}
                       {...tipProps((): TipCard => ({
-                        title: `${byId.get(e.from)?.label || e.from} → ${byId.get(e.to)?.label || e.to}`,
-                        sub: "layer-2 link",
+                        title: `${topo.server} → ${d.label || d.id}`,
+                        sub: "polled",
+                        led: down ? "bad" : d.reachable === true ? "ok" : "off",
                         rows: [
-                          { label: "Router", value: byId.get(e.from)?.label || e.from },
-                          { label: "Neighbour", value: byId.get(e.to)?.label || e.to },
-                          { label: "Interface", value: e.interface ?? "Not reported" },
+                          { label: "From", value: topo.server },
+                          { label: "To", value: d.label || d.id },
+                          ...(d.ip ? [{ label: "IP", value: d.ip }] : []),
                         ],
+                        foot: {
+                          label: "State",
+                          value: down ? "Offline" : d.reachable === true ? "Online" : "Not checked",
+                        },
                       }))}
                     />
-                    {lit && e.interface && (
-                      <text
-                        x={(mx - 46).toFixed(0)}
-                        y={(my + 14).toFixed(0)}
-                        fontSize={10}
-                        fill="var(--success)"
-                        className="pointer-events-none font-mono"
-                        {...HALO}
-                      >
-                        {e.interface}
-                      </text>
-                    )}
-                  </g>
-                );
-              })}
+                  );
+                })}
+                {topo.edges.map((e, i) => {
+                  const a = pos.get(e.from);
+                  const b = pos.get(e.to);
+                  if (!a || !b) return null;
+                  const lit = e === pickedEdge;
+                  const faded = dimmed(e.from) || dimmed(e.to);
+                  const mx = (a.x + b.x) / 2;
+                  const my = (a.y + b.y) / 2;
+                  return (
+                    <g key={`e-${i}`} className={cn("transition-opacity", faded && "opacity-15")}>
+                      <path
+                        d={curve(a, b, 0.12)}
+                        fill="none"
+                        stroke={lit ? "var(--sig)" : "var(--line-2)"}
+                        strokeWidth={lit ? 2 : 1.2}
+                        {...tipProps((): TipCard => ({
+                          title: `${byId.get(e.from)?.label || e.from} → ${byId.get(e.to)?.label || e.to}`,
+                          sub: "layer-2 link",
+                          rows: [
+                            { label: "Router", value: byId.get(e.from)?.label || e.from },
+                            { label: "Neighbour", value: byId.get(e.to)?.label || e.to },
+                            { label: "Interface", value: e.interface ?? "Not reported" },
+                          ],
+                        }))}
+                      />
+                      {lit && e.interface && (
+                        <text
+                          x={(mx - 46).toFixed(0)}
+                          y={(my + 14).toFixed(0)}
+                          fontSize={10}
+                          fill="var(--success)"
+                          className="pointer-events-none font-mono"
+                          {...HALO}
+                        >
+                          {e.interface}
+                        </text>
+                      )}
+                    </g>
+                  );
+                })}
 
-              {/* hub: the MCP server every managed router is polled from */}
-              <g
-                className={cn("transition-opacity", focus && !focus.has(HUB_ID) && "opacity-15")}
-                onMouseEnter={() => setHover(HUB_ID)}
-                onMouseLeave={() => setHover(null)}
-                {...tipProps((): TipCard => ({
-                  title: topo.server,
-                  sub: "MCP server",
-                  rows: [
-                    { label: "Routers", value: String(topo.stats.devices) },
-                    { label: "Neighbours", value: String(topo.stats.neighbors) },
-                    { label: "Can be added", value: String(topo.stats.onboardable) },
-                  ],
-                }))}
-              >
-                <circle cx={CX} cy={CY} r={46} fill="var(--sig)" opacity={0.06} />
-                <circle
-                  cx={CX}
-                  cy={CY}
-                  r={30}
-                  fill="var(--glass-2)"
-                  stroke="var(--sig)"
-                  strokeOpacity={0.6}
-                />
-                <text
-                  x={CX}
-                  y={CY + 4}
-                  textAnchor="middle"
-                  fontSize={11}
-                  fontWeight={600}
-                  letterSpacing="0.08em"
-                  fill="var(--foreground)"
-                  className="pointer-events-none"
+                {/* hub: the MCP server every managed router is polled from */}
+                <g
+                  className={cn("transition-opacity", focus && !focus.has(HUB_ID) && "opacity-15")}
+                  onMouseEnter={() => setHover(HUB_ID)}
+                  onMouseLeave={() => setHover(null)}
+                  {...tipProps((): TipCard => ({
+                    title: topo.server,
+                    sub: "MCP server",
+                    rows: [
+                      { label: "Routers", value: String(topo.stats.devices) },
+                      { label: "Neighbours", value: String(topo.stats.neighbors) },
+                      { label: "Can be added", value: String(topo.stats.onboardable) },
+                    ],
+                  }))}
                 >
-                  MCP
-                </text>
-              </g>
+                  <circle cx={CX} cy={CY} r={46} fill="var(--sig)" opacity={0.06} />
+                  <circle
+                    cx={CX}
+                    cy={CY}
+                    r={30}
+                    fill="var(--glass-2)"
+                    stroke="var(--sig)"
+                    strokeOpacity={0.6}
+                  />
+                  <text
+                    x={CX}
+                    y={CY + 4}
+                    textAnchor="middle"
+                    fontSize={11}
+                    fontWeight={600}
+                    letterSpacing="0.08em"
+                    fill="var(--foreground)"
+                    className="pointer-events-none"
+                  >
+                    MCP
+                  </text>
+                </g>
 
-              {/* nodes */}
-              {topo.nodes.map((n) => {
-                const p = pos.get(n.id);
-                if (!p) return null;
-                const sel = picked === n.id;
-                const name = (n.label || n.id).slice(0, 22);
-                const select = (ev: { stopPropagation: () => void }): void => {
-                  ev.stopPropagation();
-                  setPicked((cur) => (cur === n.id ? null : n.id));
-                };
-                const common = {
-                  transform: `translate(${p.x},${p.y})`,
-                  className: cn("cursor-pointer transition-opacity", dimmed(n.id) && "opacity-15"),
-                  onMouseEnter: () => setHover(n.id),
-                  onMouseLeave: () => setHover(null),
-                  onClick: select,
-                  onKeyDown: (ev: {
-                    key: string;
-                    preventDefault: () => void;
-                    stopPropagation: () => void;
-                  }) => {
-                    if (ev.key !== "Enter" && ev.key !== " ") return;
-                    ev.preventDefault();
-                    select(ev);
-                  },
-                  ...tipProps(() =>
-                    nodeCard(
-                      n,
-                      topo.edges.find((e) => e.to === n.id),
+                {/* nodes */}
+                {topo.nodes.map((n) => {
+                  const p = pos.get(n.id);
+                  if (!p) return null;
+                  const sel = picked === n.id;
+                  const name = (n.label || n.id).slice(0, 22);
+                  const select = (ev: { stopPropagation: () => void }): void => {
+                    ev.stopPropagation();
+                    setPicked((cur) => (cur === n.id ? null : n.id));
+                  };
+                  const common = {
+                    transform: `translate(${p.x},${p.y})`,
+                    className: cn(
+                      "cursor-pointer transition-opacity",
+                      dimmed(n.id) && "opacity-15",
                     ),
-                  ),
-                };
+                    onMouseEnter: () => setHover(n.id),
+                    onMouseLeave: () => setHover(null),
+                    onClick: select,
+                    onKeyDown: (ev: {
+                      key: string;
+                      preventDefault: () => void;
+                      stopPropagation: () => void;
+                    }) => {
+                      if (ev.key !== "Enter" && ev.key !== " ") return;
+                      ev.preventDefault();
+                      select(ev);
+                    },
+                    ...tipProps(() =>
+                      nodeCard(
+                        n,
+                        topo.edges.find((e) => e.to === n.id),
+                      ),
+                    ),
+                  };
 
-                if (n.kind === "device") {
-                  const down = n.reachable === false;
-                  // The top router's label sits to its right, so it stays clear of its neighbours.
-                  const right = p.y < CY - 1;
-                  const lx = right ? 38 : 0;
-                  const ly = right ? -2 : 46;
-                  const anchor = right ? "start" : "middle";
+                  if (n.kind === "device") {
+                    const down = n.reachable === false;
+                    // The top router's label sits to its right, so it stays clear of its neighbours.
+                    const right = p.y < CY - 1;
+                    const lx = right ? 38 : 0;
+                    const ly = right ? -2 : 46;
+                    const anchor = right ? "start" : "middle";
+                    return (
+                      <g key={n.id} {...common}>
+                        <g data-settle>
+                          {sel && (
+                            <>
+                              <circle r={33} fill="var(--sig)" opacity={0.14} />
+                              <circle r={33} fill="none" stroke="var(--sig)" />
+                            </>
+                          )}
+                          <circle r={27} fill="var(--surface-2)" stroke="var(--line-2)" />
+                          {(
+                            [
+                              [24, n.cpuLoad],
+                              [17.5, n.memUsedPct],
+                            ] as const
+                          ).map(([r, v]) => (
+                            <g key={r}>
+                              <circle r={r} fill="none" stroke="var(--line)" strokeWidth={3.5} />
+                              {v != null && (
+                                <circle
+                                  r={r}
+                                  fill="none"
+                                  stroke={metricColor(v)}
+                                  strokeWidth={3.5}
+                                  strokeLinecap="round"
+                                  strokeDasharray={ringDash(r, v)}
+                                  transform="rotate(-90)"
+                                />
+                              )}
+                            </g>
+                          ))}
+                          <circle r={5} fill={down ? "var(--destructive)" : "var(--sig)"} />
+                          <text
+                            x={lx}
+                            y={ly}
+                            textAnchor={anchor}
+                            fontSize={12}
+                            fontWeight={600}
+                            fill="var(--foreground)"
+                            className="pointer-events-none font-mono"
+                            {...HALO}
+                          >
+                            {name}
+                          </text>
+                          <text
+                            x={lx}
+                            y={ly + 14}
+                            textAnchor={anchor}
+                            fontSize={10}
+                            fill={down ? "var(--destructive)" : "var(--muted-foreground)"}
+                            className="pointer-events-none font-mono"
+                            {...HALO}
+                          >
+                            {down ? "offline" : n.ip || n.board || ""}
+                          </text>
+                        </g>
+                      </g>
+                    );
+                  }
+
+                  const parentDown = byId.get(parentOf.get(n.id) ?? "")?.reachable === false;
+                  const above = p.y < CY;
+                  const ty = above ? -36 : 28;
                   return (
                     <g key={n.id} {...common}>
                       <g data-settle>
                         {sel && (
                           <>
-                            <circle r={33} fill="var(--sig)" opacity={0.14} />
-                            <circle r={33} fill="none" stroke="var(--sig)" />
+                            <circle r={17} fill="var(--sig)" opacity={0.14} />
+                            <circle r={17} fill="none" stroke="var(--sig)" />
                           </>
                         )}
-                        <circle r={27} fill="var(--surface-2)" stroke="var(--line-2)" />
-                        {(
-                          [
-                            [24, n.cpuLoad],
-                            [17.5, n.memUsedPct],
-                          ] as const
-                        ).map(([r, v]) => (
-                          <g key={r}>
-                            <circle r={r} fill="none" stroke="var(--line)" strokeWidth={3.5} />
-                            {v != null && (
-                              <circle
-                                r={r}
-                                fill="none"
-                                stroke={metricColor(v)}
-                                strokeWidth={3.5}
-                                strokeLinecap="round"
-                                strokeDasharray={ringDash(r, v)}
-                                transform="rotate(-90)"
-                              />
-                            )}
-                          </g>
-                        ))}
-                        <circle r={5} fill={down ? "var(--destructive)" : "var(--sig)"} />
+                        {/* a diamond, so a neighbour never reads as a managed router */}
+                        <rect
+                          x={-7}
+                          y={-7}
+                          width={14}
+                          height={14}
+                          rx={2.5}
+                          transform="rotate(45)"
+                          fill="var(--surface-2)"
+                          stroke={
+                            n.onboardable
+                              ? "var(--brand)"
+                              : parentDown
+                                ? "var(--destructive)"
+                                : "var(--muted-foreground)"
+                          }
+                          strokeWidth={1.4}
+                          strokeDasharray={n.onboardable ? "3 2" : undefined}
+                        />
+                        {n.onboardable && (
+                          <path
+                            d="M-3.5 0h7M0 -3.5v7"
+                            stroke="var(--brand)"
+                            strokeWidth={1.5}
+                            strokeLinecap="round"
+                          />
+                        )}
                         <text
-                          x={lx}
-                          y={ly}
-                          textAnchor={anchor}
-                          fontSize={12}
-                          fontWeight={600}
-                          fill="var(--foreground)"
+                          y={ty}
+                          textAnchor="middle"
+                          fontSize={11}
+                          fill={sel ? "var(--foreground)" : "var(--text-secondary)"}
                           className="pointer-events-none font-mono"
                           {...HALO}
                         >
                           {name}
                         </text>
                         <text
-                          x={lx}
-                          y={ly + 14}
-                          textAnchor={anchor}
+                          y={ty + 13}
+                          textAnchor="middle"
                           fontSize={10}
-                          fill={down ? "var(--destructive)" : "var(--muted-foreground)"}
+                          fill="var(--text-faint)"
                           className="pointer-events-none font-mono"
                           {...HALO}
                         >
-                          {down ? "offline" : n.ip || n.board || ""}
+                          {n.ip || n.board || n.platform || ""}
                         </text>
                       </g>
                     </g>
                   );
-                }
-
-                const parentDown = byId.get(parentOf.get(n.id) ?? "")?.reachable === false;
-                const above = p.y < CY;
-                const ty = above ? -36 : 28;
-                return (
-                  <g key={n.id} {...common}>
-                    <g data-settle>
-                      {sel && (
-                        <>
-                          <circle r={17} fill="var(--sig)" opacity={0.14} />
-                          <circle r={17} fill="none" stroke="var(--sig)" />
-                        </>
-                      )}
-                      {/* a diamond, so a neighbour never reads as a managed router */}
-                      <rect
-                        x={-7}
-                        y={-7}
-                        width={14}
-                        height={14}
-                        rx={2.5}
-                        transform="rotate(45)"
-                        fill="var(--surface-2)"
-                        stroke={
-                          n.onboardable
-                            ? "var(--brand)"
-                            : parentDown
-                              ? "var(--destructive)"
-                              : "var(--muted-foreground)"
-                        }
-                        strokeWidth={1.4}
-                        strokeDasharray={n.onboardable ? "3 2" : undefined}
-                      />
-                      {n.onboardable && (
-                        <path
-                          d="M-3.5 0h7M0 -3.5v7"
-                          stroke="var(--brand)"
-                          strokeWidth={1.5}
-                          strokeLinecap="round"
-                        />
-                      )}
-                      <text
-                        y={ty}
-                        textAnchor="middle"
-                        fontSize={11}
-                        fill={sel ? "var(--foreground)" : "var(--text-secondary)"}
-                        className="pointer-events-none font-mono"
-                        {...HALO}
-                      >
-                        {name}
-                      </text>
-                      <text
-                        y={ty + 13}
-                        textAnchor="middle"
-                        fontSize={10}
-                        fill="var(--text-faint)"
-                        className="pointer-events-none font-mono"
-                        {...HALO}
-                      >
-                        {n.ip || n.board || n.platform || ""}
-                      </text>
-                    </g>
-                  </g>
-                );
-              })}
-            </g>
-          </svg>
-        </div>
+                })}
+              </g>
+            </svg>
+          </div>
+        )}
 
         {/* ── inspector ───────────────────────────────────────────────────── */}
         {pickedNode && (
@@ -736,35 +789,44 @@ export function TopologyMap({
       </div>
 
       {/* ── legend ──────────────────────────────────────────────────────────── */}
-      <div className="flex flex-wrap items-center gap-x-[18px] gap-y-2 border-t border-line px-4 py-2.5 text-[12px] text-muted-foreground">
-        <span className="inline-flex items-center gap-1.5">
-          <StatusDot tone="good" />
-          Online
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <StatusDot tone="bad" />
-          Offline
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span
-            aria-hidden="true"
-            className="size-[9px] rotate-45 rounded-[2px] shadow-[inset_0_0_0_1.25px_var(--muted-foreground)]"
-          />
-          Neighbour
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span
-            aria-hidden="true"
-            className="size-[9px] rotate-45 rounded-[2px] border-[1.25px] border-dashed border-brand"
-          />
-          Can be added
-        </span>
-        <span>Outer ring CPU · inner ring memory</span>
-        <span className="flex-1" />
-        <span className="text-faint">
-          Drag to move · scroll to zoom · hover a node to see its links
-        </span>
-      </div>
+      {mode !== "diagram" ? (
+        <p className="topo-caption">
+          {topo.nodes.length > 4
+            ? "Showing four devices. Choose any device above to bring it into view."
+            : "Select a device to inspect its connections."}{" "}
+          Light traces show discovery links.
+        </p>
+      ) : (
+        <div className="flex flex-wrap items-center gap-x-[18px] gap-y-2 border-t border-line px-4 py-2.5 text-[12px] text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5">
+            <StatusDot tone="good" />
+            Online
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <StatusDot tone="bad" />
+            Offline
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="size-[9px] rotate-45 rounded-[2px] shadow-[inset_0_0_0_1.25px_var(--muted-foreground)]"
+            />
+            Neighbour
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="size-[9px] rotate-45 rounded-[2px] border-[1.25px] border-dashed border-brand"
+            />
+            Can be added
+          </span>
+          <span>Outer ring CPU · inner ring memory</span>
+          <span className="flex-1" />
+          <span className="text-faint">
+            Drag to move · scroll to zoom · hover a node to see its links
+          </span>
+        </div>
+      )}
     </section>
   );
 }
@@ -904,7 +966,12 @@ function Inspector({
 function CopyStub({ text }: { text: string }): ReactNode {
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
   const copy = (): void => {
     if (!navigator.clipboard) {
       toast.error("Clipboard unavailable. Select the text and copy it manually.");

@@ -99,7 +99,7 @@
 .addr-overview {
   display: grid;
   grid-template-columns: 1.13fr 1fr;
-  border: 1px solid var(--border);
+  box-shadow: var(--panel-depth);
   border-radius: 16px;
   overflow: hidden;
   background: var(--card);
@@ -202,7 +202,7 @@
 }
 .addr-lists,
 .addr-entries {
-  border: 1px solid var(--border);
+  box-shadow: var(--panel-depth);
   border-radius: 14px;
   background: var(--card);
 }
@@ -233,7 +233,7 @@
 .addr-list[aria-pressed="true"] {
   background: color-mix(in srgb, var(--atlas-blue) 13%, var(--card));
   color: var(--atlas-blue);
-  box-shadow: inset 2px 0 var(--atlas-blue);
+  box-shadow: var(--wash-shape) color-mix(in srgb, var(--atlas-blue) 20%, transparent);
 }
 .addr-names {
   border-block: 1px solid var(--border);
@@ -299,7 +299,7 @@
   background: color-mix(in srgb, var(--destructive) 21%, var(--card));
 }
 .addr-entries tbody tr[data-disabled="true"] > td:first-child {
-  box-shadow: inset 3px 0 var(--destructive);
+  box-shadow: var(--wash-destructive);
 }
 .addr-entries code {
   font-size: 12px;
@@ -384,7 +384,7 @@
 .addr-copy-panel {
   --wire: color-mix(in srgb, var(--atlas-blue) 45%, var(--border));
   --signal: var(--success);
-  border: 1px solid var(--wire);
+  box-shadow: var(--panel-depth);
   border-radius: 18px;
   overflow: hidden;
   background: var(--card);
@@ -460,7 +460,7 @@
 }
 .patch-source {
   background: var(--card);
-  box-shadow: 0 0 0 1px var(--wire);
+  box-shadow: 0 3px 14px -5px var(--wire);
   border-radius: 10px;
 }
 .patch-source legend {

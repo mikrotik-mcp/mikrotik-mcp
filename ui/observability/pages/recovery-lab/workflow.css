@@ -1,0 +1,51 @@
+.recovery-workflow {
+  container-type: inline-size;
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+}
+.recovery-workflow [role="status"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted-foreground);
+}
+.recovery-workflow [role="status"] strong {
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+}
+.recovery-workflow [role="status"] span {
+  flex: 1 1 260px;
+}
+@container (max-width: 740px) {
+  .recovery-workflow .cfg-steps {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  .recovery-workflow .cfg-step {
+    padding: 10px;
+    gap: 7px;
+  }
+  .recovery-workflow .cfg-step-arrow {
+    display: none;
+  }
+  .recovery-workflow .cfg-step b {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .recovery-workflow .cfg-step[aria-current="step"] .cfg-step-n {
+    animation: workflow-mark 240ms ease-out;
+  }
+  @keyframes workflow-mark {
+    from {
+      opacity: 0.3;
+      transform: translateY(3px);
+    }
+  }
+}

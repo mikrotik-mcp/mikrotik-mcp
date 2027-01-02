@@ -36,7 +36,7 @@
 }
 .lab-run.glass[aria-pressed="true"] {
   background: var(--sig-fill);
-  box-shadow: inset 0 0 0 1px var(--sig);
+  box-shadow: var(--wash-shape) var(--sig);
 }
 .lab-run:focus-visible {
   outline: 2px solid var(--ring);

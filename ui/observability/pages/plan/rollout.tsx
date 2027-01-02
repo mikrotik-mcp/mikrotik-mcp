@@ -1,3 +1,4 @@
+import { displayDateTime } from "../../lib/display-date";
 import { RouterOSCode } from "../../components/routeros-code";
 /**
  * Rollout (the Cfg-Plan-Rollout board): the wave board for a staged fleet
@@ -527,7 +528,7 @@ export function RolloutView({ switcher }: { switcher?: ReactNode }): ReactNode {
                   },
                   rollout: { value: row.label ?? row.id },
                   devices: { value: `${row.devices.length} · ${plural(row.waves.length, "wave")}` },
-                  started: { value: new Date(row.ts).toLocaleString(), kind: "time" },
+                  started: { value: displayDateTime(new Date(row.ts)), kind: "time" },
                 }}
                 copies={[
                   { label: "Rollout ID", value: row.id },
@@ -655,8 +656,8 @@ export function RolloutView({ switcher }: { switcher?: ReactNode }): ReactNode {
               { label: "Phase", value: dRow.phase },
               { label: "Devices", value: String(dRow.devices.length) },
               { label: "Waves", value: String(dRow.waves.length) },
-              { label: "Started", value: new Date(dRow.ts).toLocaleString(), mono: true },
-              { label: "Updated", value: new Date(dRow.updated).toLocaleString(), mono: true },
+              { label: "Started", value: displayDateTime(new Date(dRow.ts)), mono: true },
+              { label: "Updated", value: displayDateTime(new Date(dRow.updated)), mono: true },
               {
                 label: "Commands",
                 value: (

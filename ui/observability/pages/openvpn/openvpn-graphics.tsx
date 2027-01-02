@@ -216,7 +216,7 @@ const BAR_H = 200;
 const BAR_GAP = 3;
 
 const dayLabel = (day: string) =>
-  new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, {
+  new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", {
     month: "short",
     day: "numeric",
     timeZone: "UTC",

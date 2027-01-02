@@ -1,18 +1,11 @@
-/**
- * Charts for the Overview board: the calls line and the router map around the
- * MCP server. Plain SVG coloured by tokens. The line draws in from the left and
- * the map's nodes settle into place; nothing moves with reduced motion.
- */
+import { displayDateTime } from "../../lib/display-date";
 import { smoothPath } from "../../kit/curve";
-import { useEffect, useId, useRef } from "react";
+import { useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { animate, createScope, stagger, svg } from "animejs";
-import type { Scope } from "animejs";
-import { LineHover, tipProps } from "../../kit";
+import { LineHover } from "../../kit";
 import type { TipCard } from "../../kit";
-import { useLineDraw } from "../../components/monitoring-ui";
-
-const REDUCE = "(prefers-reduced-motion: reduce)";
+import { MonitorButton, useLineDraw } from "../../components/monitoring-ui";
+import { chartBuckets } from "./chart-buckets";
 
 const W = 720;
 const H = 190;
@@ -27,7 +20,12 @@ export function CallsLine({
   labels,
   times,
   bucketMs,
+  formatValue,
+  cursorAt,
+  onCursor,
 }: {
+  cursorAt?: number | null;
+  onCursor?: (at: number) => void;
   values: number[];
   /** Failed calls per bucket, same length as `values`. */
   failed: number[];
@@ -36,51 +34,131 @@ export function CallsLine({
   /** Start of each bucket (ms), for the tooltip. */
   times?: number[];
   bucketMs?: number;
+  formatValue?: (value: number) => string;
 }): ReactNode {
   const root = useRef<HTMLDivElement>(null);
   const areaId = useId();
-  useLineDraw(root, values.join(","));
-  const n = values.length;
-  const max = Math.max(1, ...values);
-  const points = values.map((v, i): [number, number] => [
-    Math.round((n > 1 ? (i * W) / (n - 1) : 0) * 10) / 10,
-    Math.round((H - 8 - (v / max) * (H - 20)) * 10) / 10,
-  ]);
-  const d = smoothPath(points);
-  const card = (i: number): TipCard => {
+  useLineDraw(root, bucketMs);
+  const [recent, setRecent] = useState(false);
+  const [compare, setCompare] = useState(false);
+  const [focus, setFocus] = useState(false);
+  const half = recent && values.length >= 4;
+  const { rows, step, span, comparable } = chartBuckets(values, times, bucketMs, half);
+  const n = rows.length;
+  const overlay = half && compare && comparable;
+  const peak = Math.max(0, ...rows.map((r) => r.value));
+  const max = Math.max(1, peak, ...rows.map((r) => (overlay ? (r.previous ?? 0) : 0)));
+  const y = (value: number) => H - 8 - (value / max) * (H - 20);
+  const points = rows.map((r): [number, number] => [r.fraction * W, y(r.value)]);
+  const runs: [number, number][][] = [];
+  rows.forEach((r, i) => {
+    if (!i || r.at - rows[i - 1].at > step * 1.5) runs.push([]);
+    runs[runs.length - 1].push(points[i]);
+  });
+  const active =
+    times && cursorAt != null
+      ? rows.findIndex((r) => r.at <= cursorAt && r.at + step > cursorAt)
+      : -1;
+  const format = formatValue ?? ((v: number) => v.toLocaleString("en-US"));
+  const card = (index: number): TipCard => {
+    const { i, previous } = rows[index];
     const t = times?.[i];
+    if (t != null && active !== index) onCursor?.(t);
     const span =
       t != null && bucketMs ? `${clock(t)} – ${clock(t + bucketMs)}` : `Interval ${i + 1} of ${n}`;
-    const prev = i > 0 ? values[i]! - values[i - 1]! : null;
+    const prev =
+      index > 0 && rows[index].at - rows[index - 1].at <= step * 1.5
+        ? values[i]! - rows[index - 1].value
+        : null;
     return {
       title: span,
       sub: t != null ? dayWord(t) : undefined,
-      rows: [
-        { label: "Calls", value: values[i]!.toLocaleString("en-US"), color: "var(--sig)" },
-        { label: "Failed", value: failed[i]!.toLocaleString("en-US"), color: "var(--destructive)" },
-      ],
-      ...(prev != null
-        ? {
-            foot: {
-              label: "vs the interval before",
-              value: `${prev >= 0 ? "+" : ""}${prev.toLocaleString("en-US")}`,
-              tone: prev >= 0 ? ("up" as const) : ("down" as const),
+      rows: formatValue
+        ? [{ label: "Traffic", value: formatValue(values[i]!), color: "var(--sig)" }]
+        : [
+            { label: "Calls", value: values[i]!.toLocaleString("en-US"), color: "var(--sig)" },
+            {
+              label: "Failed",
+              value: failed[i]!.toLocaleString("en-US"),
+              color: "var(--destructive)",
             },
-          }
-        : {}),
+          ],
+      ...(overlay && previous != null
+        ? { foot: { label: "Previous half", value: format(previous) } }
+        : !formatValue && prev != null
+          ? {
+              foot: {
+                label: "vs the interval before",
+                value: `${prev >= 0 ? "+" : ""}${prev.toLocaleString("en-US")}`,
+                tone: prev >= 0 ? ("up" as const) : ("down" as const),
+              },
+            }
+          : {}),
     };
   };
   return (
     <div ref={root}>
+      <div className="mb-2 flex flex-wrap items-center gap-1 text-xs tabular-nums">
+        {values.length >= 4 && times && bucketMs ? (
+          <>
+            <MonitorButton
+              size="sm"
+              variant="ghost"
+              aria-pressed={half}
+              onClick={() => {
+                setRecent(!half);
+                setCompare(false);
+              }}
+            >
+              {half ? "Show all" : "Last half"}
+            </MonitorButton>
+            <MonitorButton
+              size="sm"
+              variant="ghost"
+              aria-pressed={compare}
+              onClick={() => {
+                setRecent(true);
+                setCompare(!compare);
+              }}
+            >
+              {compare ? "End comparison" : "Compare halves"}
+            </MonitorButton>
+          </>
+        ) : null}
+        <MonitorButton
+          size="sm"
+          variant="ghost"
+          aria-pressed={focus}
+          onClick={() => setFocus(!focus)}
+        >
+          {focus ? "Collapse" : "Expand"}
+        </MonitorButton>
+        <span className="ml-auto text-muted-foreground">
+          {active >= 0
+            ? `${clock(rows[active].at)} · ${format(rows[active].value)}`
+            : `Peak ${format(peak)}`}
+        </span>
+      </div>
+      {half && compare && (
+        <div className="text-xs text-muted-foreground" role="status">
+          {overlay
+            ? `Dashed line · previous half from ${displayDateTime(new Date(rows[0].at - span))}`
+            : "Comparison unavailable. Both halves need complete samples."}
+        </div>
+      )}
       <svg
         viewBox={`0 0 ${W} ${H}`}
         width="100%"
-        height={H}
+        height={focus ? 320 : H}
         preserveAspectRatio="none"
         // Inline like the board's chart: the baseline gap under it keeps the panel's height.
         className="inline"
         role="img"
-        aria-label={`Calls per interval, peaking at ${max}`}
+        aria-label={
+          formatValue
+            ? `Traffic per interval, peaking at ${formatValue(peak)}`
+            : `Calls per interval, peaking at ${peak}`
+        }
       >
         {[1, 2, 3].map((i) => (
           <line
@@ -93,7 +171,7 @@ export function CallsLine({
             strokeDasharray="2 5"
           />
         ))}
-        {n > 1 && (
+        {n > 0 && (
           <>
             <defs>
               <linearGradient id={areaId} x1="0" x2="0" y1="0" y2="1">
@@ -101,18 +179,53 @@ export function CallsLine({
                 <stop offset="1" stopColor="var(--sig)" stopOpacity={0.015} />
               </linearGradient>
             </defs>
-            <path d={`${d} L${W},${H} L0,${H} Z`} fill={`url(#${areaId})`} />
-            <path
-              data-draw
-              d={d}
-              fill="none"
-              stroke="var(--sig)"
-              strokeWidth="2"
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            />
+            {overlay && (
+              <path
+                d={smoothPath(rows.map((r) => [W * r.fraction, y(r.previous!)]))}
+                stroke="var(--muted-foreground)"
+                strokeWidth={2}
+                strokeDasharray="5 6"
+                fill="none"
+              />
+            )}
+            {runs.map((run) =>
+              run.length === 1 ? (
+                <circle key={run[0][0]} cx={run[0][0]} cy={run[0][1]} r="3" fill="var(--sig)" />
+              ) : (
+                <g key={run[0][0]}>
+                  <path
+                    d={`${smoothPath(run)} L${run[run.length - 1][0]},${H} L${run[0][0]},${H} Z`}
+                    fill={`url(#${areaId})`}
+                  />
+                  <path
+                    data-draw={
+                      typeof document === "undefined" ||
+                      document.documentElement.dataset.motion !== "minimal"
+                        ? true
+                        : undefined
+                    }
+                    d={smoothPath(run)}
+                    fill="none"
+                    stroke="var(--sig)"
+                    strokeWidth="2"
+                    strokeLinejoin="round"
+                    strokeLinecap="round"
+                  />
+                </g>
+              ),
+            )}
+            {active >= 0 && (
+              <line
+                x1={points[active][0]}
+                x2={points[active][0]}
+                y1="0"
+                y2={H}
+                stroke="var(--sig)"
+                opacity=".6"
+              />
+            )}
             {points.map(([x, y], i) =>
-              failed[i] > 0 ? (
+              failed[rows[i].i] > 0 ? (
                 <circle
                   key={x}
                   cx={x}
@@ -125,18 +238,24 @@ export function CallsLine({
               ) : null,
             )}
             <LineHover
+              key={n}
               width={W}
               height={H}
               points={points}
               card={card}
-              label="Calls over time. Use the arrow keys to read each interval."
+              label={`${formatValue ? "Traffic" : "Calls"} over time. Use the arrow keys to read each interval.`}
               band={Math.max(12, W / n)}
             />
           </>
         )}
       </svg>
       <div className="text-faint mt-1.5 flex justify-between text-[11px] leading-[21px]">
-        {labels.map((l) => (
+        {(half
+          ? rows
+              .filter((_, i) => i === 0 || i === Math.floor(n / 2) || i === n - 1)
+              .map((r) => ({ at: r.at, text: clock(r.at) }))
+          : labels
+        ).map((l) => (
           <span key={l.at}>{l.text}</span>
         ))}
       </div>
@@ -159,164 +278,3 @@ function dayWord(t: number): string | undefined {
 }
 
 export type RadarTone = "good" | "warn" | "bad" | "unknown";
-
-/** What a radar node's hover card shows, and its one action. */
-export interface RadarDetail {
-  state: string;
-  rows: { label: string; value: string }[];
-  onOpen?: () => void;
-}
-
-const RADAR_LED = { good: "ok", warn: "warn", bad: "bad", unknown: "off" } as const;
-const RADAR_WORD: Record<RadarTone, string> = {
-  good: "Healthy",
-  warn: "Strain",
-  bad: "Offline",
-  unknown: "Not checked",
-};
-
-const RADAR_COLOR: Record<RadarTone, string> = {
-  good: "var(--sig)",
-  warn: "var(--warning)",
-  bad: "var(--destructive)",
-  unknown: "var(--text-faint)",
-};
-
-/**
- * The MCP server in the middle and one node per router around it. A dashed
- * spoke means the router is offline or not checked yet.
- */
-export function RouterRadar({
-  nodes,
-}: {
-  nodes: { name: string; tone: RadarTone; detail?: RadarDetail }[];
-}): ReactNode {
-  const root = useRef<SVGSVGElement>(null);
-  const scope = useRef<Scope | null>(null);
-  const key = nodes.map((n) => `${n.name}:${n.tone}`).join(",");
-  useEffect(() => {
-    if (!root.current || !key) return;
-    scope.current = createScope({ root, mediaQueries: { reduceMotion: REDUCE } }).add((self) => {
-      if (self?.matches.reduceMotion) return;
-      const spokes = root.current?.querySelectorAll<SVGLineElement>("line[data-spoke]");
-      if (spokes?.length)
-        animate(svg.createDrawable(spokes), {
-          draw: ["0 0", "0 1"],
-          duration: 600,
-          delay: stagger(60),
-          ease: "outQuart",
-        });
-      animate("[data-dot]", {
-        opacity: [0, 1],
-        scale: [0.6, 1],
-        duration: 520,
-        delay: stagger(60, { start: 120 }),
-        ease: "outBack(1.4)",
-      });
-    });
-    return () => scope.current?.revert();
-  }, [key]);
-
-  const cx = 210;
-  const cy = 150;
-  const placed = nodes.map((node, i) => {
-    const a = ((-90 + (i * 360) / Math.max(nodes.length, 1)) * Math.PI) / 180;
-    return {
-      ...node,
-      x: Math.round((cx + 120 * Math.cos(a)) * 10) / 10,
-      y: Math.round((cy + 115 * Math.sin(a)) * 10) / 10,
-    };
-  });
-  return (
-    <svg
-      ref={root}
-      className="overview-radar kit-tips block"
-      viewBox="0 0 420 300"
-      width="100%"
-      height="300"
-      role="img"
-      aria-label={`Routers around the MCP server: ${nodes.map((n) => `${n.name} ${n.tone === "unknown" ? "not checked" : n.tone}`).join(", ") || "none"}`}
-    >
-      {[70, 115, 145].map((r) => (
-        <circle
-          key={r}
-          cx={cx}
-          cy={cy}
-          r={r}
-          fill="none"
-          stroke="var(--line)"
-          strokeDasharray="1 5"
-        />
-      ))}
-      {placed.map((n) => (
-        <line
-          key={n.name}
-          data-spoke
-          x1={cx}
-          y1={cy}
-          x2={n.x}
-          y2={n.y}
-          stroke={RADAR_COLOR[n.tone]}
-          strokeOpacity=".55"
-          strokeWidth="1.5"
-          strokeDasharray={n.tone === "bad" || n.tone === "unknown" ? "4 4" : undefined}
-        />
-      ))}
-      <circle cx={cx} cy={cy} r="26" fill="var(--glass-2)" stroke="var(--sig)" strokeOpacity=".6" />
-      <text
-        x={cx}
-        y={cy + 4}
-        textAnchor="middle"
-        fontSize="11"
-        fontWeight="600"
-        fill="var(--foreground)"
-        letterSpacing=".08em"
-      >
-        MCP
-      </text>
-      {placed.map((n) => (
-        <g
-          key={n.name}
-          data-node
-          {...tipProps((): TipCard => ({
-            title: n.name,
-            led: RADAR_LED[n.tone],
-            rows: [
-              {
-                label: "State",
-                value: n.detail?.state ?? RADAR_WORD[n.tone],
-                color: RADAR_COLOR[n.tone],
-              },
-              ...(n.detail?.rows ?? []),
-            ],
-            action: n.detail?.onOpen
-              ? { label: "Open router", onClick: n.detail.onOpen }
-              : undefined,
-          }))}
-        >
-          <g data-dot className="overview-radar-dot">
-            <circle
-              cx={n.x}
-              cy={n.y}
-              r="15"
-              fill="var(--surface-2)"
-              stroke={RADAR_COLOR[n.tone]}
-              strokeWidth="1.5"
-            />
-            <circle cx={n.x} cy={n.y} r="4" fill={RADAR_COLOR[n.tone]} />
-          </g>
-          <text
-            x={n.x}
-            y={n.y + 30}
-            textAnchor="middle"
-            fontSize="11"
-            fill="var(--muted-foreground)"
-            fontFamily="var(--font-mt)"
-          >
-            {n.name}
-          </text>
-        </g>
-      ))}
-    </svg>
-  );
-}

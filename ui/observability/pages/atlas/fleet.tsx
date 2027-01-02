@@ -24,6 +24,14 @@ import type { Status } from "./shared";
 type FleetResult = {
   results: { device: string; ok: boolean; skipped?: boolean; error?: string; value?: unknown }[];
 };
+function outcome(row: FleetResult["results"][number]) {
+  return row.skipped ? "Skipped" : row.ok ? "Received" : "Failed";
+}
+function ReadState({ row }: { row: FleetResult["results"][number] }) {
+  return (
+    <StatusBadge tone={row.skipped ? "warn" : row.ok ? "good" : "bad"}>{outcome(row)}</StatusBadge>
+  );
+}
 function Receipt({ value }: { value: unknown }) {
   const rows = Array.isArray(value)
     ? value
@@ -109,22 +117,18 @@ export function ResultExplorer() {
         </a>
       </section>
     );
-  const received = batch.results.filter((r) => r.ok).length;
-  const counts = {
-    All: batch.results.length,
-    Received: received,
-    Failed: batch.results.length - received,
-  };
+  const counts = { All: batch.results.length, Received: 0, Failed: 0, Skipped: 0 };
+  for (const row of batch.results) counts[outcome(row)]++;
   const matches = batch.results.filter(
     (r) =>
-      (state === "All" || r.ok === (state === "Received")) &&
+      (state === "All" || outcome(r) === state) &&
       JSON.stringify(r).toLowerCase().includes(search.trim().toLowerCase()),
   );
   return (
     <>
       <div className="ax-summary">
         <b>{batch.tool}</b>
-        <span>
+        <span role="status">
           {batch.time
             ? new Date(batch.time).toLocaleTimeString()
             : "Sample data · no devices contacted"}{" "}
@@ -135,16 +139,19 @@ export function ResultExplorer() {
           onClick={() => {
             latest = undefined;
             setBatch(undefined);
+            setState("All");
+            setSearch("");
           }}
         >
           Clear results
         </MonitorButton>
       </div>
-      <div className="ax-counts">
+      <div className="ax-counts" role="group" aria-label="Filter by read status">
         {Object.entries(counts).map(([label, count]) => (
           <button
             type="button"
             key={label}
+            data-outcome={label}
             aria-pressed={state === label}
             onClick={() => setState(label)}
           >
@@ -152,7 +159,7 @@ export function ResultExplorer() {
             <b>{count}</b>
             <div aria-hidden="true">
               {batch.results.map((r) => (
-                <i key={r.device} data-on={label === "All" || r.ok === (label === "Received")} />
+                <i key={r.device} data-on={label === "All" || outcome(r) === label} />
               ))}
             </div>
           </button>
@@ -166,13 +173,29 @@ export function ResultExplorer() {
           {raw ? "Table view" : "JSON view"}
         </MonitorButton>
       </div>
-      {!matches.length && <MonitorEmpty compact title="No results match these filters" />}
+      {!matches.length && (
+        <MonitorEmpty
+          compact
+          title="No results match these filters"
+          action={
+            <MonitorButton
+              size="sm"
+              onClick={() => {
+                setSearch("");
+                setState("All");
+              }}
+            >
+              Clear filters
+            </MonitorButton>
+          }
+        />
+      )}
       <div className="at-fleet">
         {matches.map((r) => (
           <article key={r.device}>
             <div className="ax-summary">
               <h3>{r.device}</h3>
-              <StatusBadge tone={r.ok ? "good" : "bad"}>{r.ok ? "Received" : "Failed"}</StatusBadge>
+              <ReadState row={r} />
             </div>
             <Receipt value={raw ? JSON.stringify(r, null, 2) : (r.error ?? r.value)} />
           </article>
@@ -527,7 +550,8 @@ export function Fleet({ status, builder = false }: { status: Status; builder?: b
                     key={name}
                     aria-pressed={i >= 0}
                     disabled={busy || (i < 0 && targets.length >= 64)}
-                    data-failed={outcome && !outcome.ok}
+                    data-failed={outcome && !outcome.ok && !outcome.skipped}
+                    data-skipped={outcome?.skipped}
                     data-running={busy && i >= 0}
                     onClick={() =>
                       selectTargets(i < 0 ? [...targets, name] : targets.filter((v) => v !== name))
@@ -637,7 +661,12 @@ export function Fleet({ status, builder = false }: { status: Status; builder?: b
             {result.results.filter((r) => r.ok).length} of {result.results.length} received
           </span>
           {result.results.map((item) => (
-            <i key={item.device} data-ok={item.ok} title={item.device} />
+            <i
+              key={item.device}
+              data-ok={item.ok}
+              data-skipped={item.skipped}
+              title={`${item.device} · ${outcome(item)}`}
+            />
           ))}
         </div>
       )}
@@ -654,11 +683,20 @@ export function Fleet({ status, builder = false }: { status: Status; builder?: b
             <article key={name}>
               <h3>
                 {name}
-                <StatusBadge tone={response ? (response.ok ? "good" : "bad") : "default"}>
-                  {response ? (response.ok ? "Received" : "Failed") : busy ? "Reading" : "Ready"}
-                </StatusBadge>
+                {response ? (
+                  <ReadState row={response} />
+                ) : (
+                  <StatusBadge tone="default">{busy ? "Reading" : "Ready"}</StatusBadge>
+                )}
               </h3>
-              {response && <Receipt value={response.error ?? response.value} />}
+              {response && (
+                <Receipt
+                  value={
+                    response.error ??
+                    (response.skipped ? "This router was not queried." : response.value)
+                  }
+                />
+              )}
             </article>
           );
         })}

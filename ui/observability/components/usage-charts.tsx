@@ -50,7 +50,7 @@ function todayUtc(): number {
 }
 /** Friendly full date for a `YYYY-MM-DD` UTC day, e.g. "Mon, Jan 6 2026". */
 function fmtFullDate(day: string): string {
-  return new Date(`${day}T00:00:00Z`).toLocaleDateString(undefined, {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", {
     weekday: "short",
     month: "short",
     day: "numeric",

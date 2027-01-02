@@ -1,15 +1,22 @@
 import { RISK_COLOR } from "../../lib/format";
+import { periods } from "../../routing/overview-context";
+import type { OverviewPeriod } from "../../routing/overview-context";
 import type { Legend } from "../memory/memory-explorer/journal";
 import type { ToolEvent } from "../../types";
 
-export type FeedWindow = "30m" | "24h" | "all";
+export type FeedWindow = OverviewPeriod | "30m" | "all";
 export type Breakdown = "tool" | "device" | "risk";
 const minute = 60_000;
 export const ranges: Record<FeedWindow, number> = {
+  ...periods,
   "30m": 30 * minute,
-  "24h": 1440 * minute,
   all: Infinity,
 };
+
+export function feedWindowStart(range: FeedWindow, now: number): number {
+  const end = range === "30m" ? (Math.floor(now / minute) + 1) * minute : now;
+  return end - ranges[range];
+}
 
 /** A slow history response must not erase calls that arrived through the stream while it loaded. */
 export function mergeFeed(incoming: ToolEvent[], history: ToolEvent[], cap: number) {
@@ -66,10 +73,11 @@ export type FeedSummary = ReturnType<typeof summarizeCalls>;
 
 /** Align the 30-minute view to clock minutes. Keep longer histories legible without smoothing out individual failures. */
 export function callBuckets(events: ToolEvent[], range: FeedWindow, now: number) {
-  const end = (Math.floor(now / minute) + 1) * minute;
-  const count = range === "30m" ? 30 : 96;
+  const startAt = feedWindowStart(range, now);
+  const end = range === "all" ? (Math.floor(now / minute) + 1) * minute : startAt + ranges[range];
   const span = range === "all" ? end - (events.at(-1)?.ts ?? end) : ranges[range];
-  const step = Math.max(1, Math.ceil(span / (count * minute))) * minute;
+  const step = range === "6h" ? 5 * minute : Math.max(1, Math.ceil(span / (96 * minute))) * minute;
+  const count = range === "all" ? 96 : span / step;
   const start = end - step * count;
   const bins = Array.from({ length: count }, (_, i) => ({
     at: start + i * step,
@@ -77,7 +85,7 @@ export function callBuckets(events: ToolEvent[], range: FeedWindow, now: number)
     failed: 0,
   }));
   for (const event of events) {
-    const bin = bins[Math.floor((event.ts - start) / step)];
+    const bin = event.ts === now ? bins.at(-1) : bins[Math.floor((event.ts - start) / step)];
     if (bin) bin[event.isError ? "failed" : "ok"]++;
   }
   return { bins, step, start, end };

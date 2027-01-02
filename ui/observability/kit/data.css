@@ -13,18 +13,14 @@
     padding: 10px 12px 11px;
     border-radius: 12px;
     background: var(--surface-2);
-    box-shadow:
-      inset 0 0 0 1px var(--line-2),
-      0 14px 36px rgba(0, 0, 0, 0.4);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.4);
     font-size: 12px;
     line-height: 17px;
     color: var(--text-secondary);
     will-change: transform;
   }
   :root:not(.dark) .kit-ctip {
-    box-shadow:
-      inset 0 0 0 1px var(--line-2),
-      0 14px 36px rgba(9, 9, 11, 0.16);
+    box-shadow: 0 14px 36px rgba(9, 9, 11, 0.16);
   }
   /* Recharts positions its own tooltip; the card keeps the kit look. */
   .kit-ctip.kit-ctip-static {
@@ -250,9 +246,7 @@
     padding: 8px 10px 8px 14px;
     border-radius: 12px;
     background: var(--surface-2);
-    box-shadow:
-      inset 0 0 0 1px var(--line-2),
-      0 14px 36px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
     font-size: 13px;
     line-height: 21px;
     color: var(--foreground);
@@ -536,7 +530,7 @@
     padding: 12px 14px;
     border-radius: 12px;
     background: var(--background);
-    box-shadow: inset 0 0 0 1px var(--line);
+    box-shadow: none;
     font: 400 12px/19px var(--font-mt);
     color: var(--foreground);
     white-space: pre-wrap;
@@ -549,7 +543,7 @@
     padding: 12px 14px;
     border-radius: 12px;
     background: var(--glass);
-    box-shadow: inset 0 0 0 1px var(--line);
+    box-shadow: none;
   }
   .kit-dur .t {
     display: flex;
@@ -570,7 +564,7 @@
     height: 6px;
     border-radius: 6px;
     background: var(--glass-3);
-    box-shadow: inset 0 0 0 1px var(--line);
+    box-shadow: none;
   }
   .kit-dur .tr i {
     position: absolute;
@@ -600,9 +594,7 @@
   }
   .kit-lift:hover {
     transform: translateY(-1px);
-    box-shadow:
-      inset 0 0 0 1px var(--line-2),
-      0 10px 28px rgba(0, 0, 0, 0.22);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
   }
   .monitor-row {
     transition: background-color 140ms;

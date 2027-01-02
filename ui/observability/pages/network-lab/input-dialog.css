@@ -301,7 +301,7 @@
 }
 .nli-jump[aria-pressed="true"] {
   background: color-mix(in srgb, var(--ink) 7%, transparent);
-  box-shadow: inset 2px 0 var(--ink);
+  box-shadow: var(--wash-shape) color-mix(in srgb, var(--ink) 20%, transparent);
 }
 @media (min-width: 821px) {
   .nli-preview ~ .nli-items {

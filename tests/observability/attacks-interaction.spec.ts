@@ -3,6 +3,7 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { AttacksView } from "../../ui/observability/pages/security/attacks";
+import { incidentLocation } from "../../ui/observability/pages/security/incident-trace";
 import { api, postJson } from "../../ui/observability/services/api";
 import type { AttacksPayload } from "../../ui/observability/types";
 
@@ -90,6 +91,26 @@ test("shows detect-only posture and incident evidence before a response is offer
   );
   expect(drawer?.textContent).toContain("login failure");
   expect(postJson).not.toHaveBeenCalled();
+});
+
+test("the incident map rejects missing or invalid coordinates without guessing from a country", () => {
+  expect(incidentLocation({ countryCode: "gb" })).toBeNull();
+  expect(incidentLocation({ latitude: 92, longitude: 10 })).toBeNull();
+  expect(incidentLocation({ latitude: 12, longitude: Number.NaN })).toBeNull();
+  expect(incidentLocation({ latitude: 0, longitude: 10 })).toEqual([0, 10]);
+});
+
+test("replay passes only the selected evidence time and router without a write", async () => {
+  await act(async () => root.render(createElement(AttacksView)));
+  const replay = vi.fn();
+  window.addEventListener("dashboard-replay", replay, { once: true });
+  await click(
+    [...host.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Replay ")),
+  );
+  expect(replay).toHaveBeenCalledOnce();
+  expect(replay.mock.calls[0][0].detail).toEqual({ device: "edge", at: observed });
+  expect(postJson).not.toHaveBeenCalled();
+  expect(host.querySelector(".trace-map")).toBeNull();
 });
 
 test("block uses a dry-run plan and requires a second explicit confirmation", async () => {

@@ -1,3 +1,4 @@
+import { displayDateTime } from "../../lib/display-date";
 import { useEffect, useRef } from "react";
 import type { ReactNode, RefObject } from "react";
 import { animate, createScope, stagger } from "animejs";
@@ -93,8 +94,7 @@ export function RelationGraph({
         width={96}
         height={32}
         rx={16}
-        fill="var(--background)"
-        stroke="var(--sig)"
+        fill="color-mix(in srgb, var(--sig) 18%, var(--card))"
       />
       <text
         x={CX}
@@ -126,7 +126,7 @@ export function RelationGraph({
             rows: [
               { label: "Relation", value: n.type, color: n.out ? "var(--brand)" : "var(--sig)" },
               { label: n.out ? "From" : "To", value: label(entity) },
-              { label: "Added", value: new Date(n.at).toLocaleString("en-US") },
+              { label: "Added", value: displayDateTime(new Date(n.at)) },
             ],
             action: { label: `Open ${short(label(n.name), 20)}`, onClick: () => onSelect(n.name) },
           }))}

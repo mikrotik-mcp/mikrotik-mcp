@@ -54,6 +54,7 @@ import {
   RouterPicker,
   StatusBadge,
 } from "../../components/monitoring-ui";
+import { DirectoryStatus } from "../clients/directory-status";
 import type { Tone } from "../../components/monitoring-ui";
 import {
   DetailBlock,
@@ -838,9 +839,12 @@ function EntityManager({
             <MonitorSearch
               className="aaa-filter"
               label={`Filter ${plural}`}
-              placeholder="Filter"
+              placeholder={`Find ${plural}…`}
               value={filter}
-              onChange={setFilter}
+              onChange={(value) => {
+                setFilter(value);
+                setShowAll(false);
+              }}
             />
             <MonitorButton
               icon={<RefreshCw aria-hidden="true" />}
@@ -854,6 +858,21 @@ function EntityManager({
           </>
         }
       >
+        {data && (
+          <DirectoryStatus
+            matches={rows.length}
+            total={total}
+            noun={plural}
+            onReset={
+              filter
+                ? () => {
+                    setFilter("");
+                    setShowAll(false);
+                  }
+                : undefined
+            }
+          />
+        )}
         {!data ? (
           !error && (
             <div className="aaa-loading">

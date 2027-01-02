@@ -1,3 +1,4 @@
+import { displayDateTime, displayDatesInText } from "../../lib/display-date";
 import "./memory-explorer/memory.css";
 import "./memory-explorer/workspace.css";
 import { MemoryExplorer, isExplorerView } from "./memory-explorer/explorer";
@@ -65,7 +66,7 @@ import { toast } from "../../lib/toast-action";
 import "../../styles/monitoring.css";
 import "./memory-workspace.css";
 
-const date = (value: number | null) => (value ? new Date(value).toLocaleString() : "Not verified");
+const date = (value: number | null) => (value ? displayDateTime(new Date(value)) : "Not verified");
 const message = (e: unknown) => (e instanceof Error ? e.message : "Memory request failed");
 const DAY = 86_400_000;
 
@@ -189,7 +190,9 @@ function FactCard({
           onClick={onOpen}
         >
           <span dir="auto">
-            {fact.content.length > 360 ? `${fact.content.slice(0, 360)}…` : fact.content}
+            {displayDatesInText(
+              fact.content.length > 360 ? `${fact.content.slice(0, 360)}…` : fact.content,
+            )}
           </span>
           <span className="sr-only">Open memory {fact.id}</span>
         </MonitorButton>
@@ -352,7 +355,7 @@ function FactDetail({
           </p>
         )}
         <p ref={contentRef} tabIndex={-1} className="memory-detail-content" dir="auto">
-          {fact.content}
+          {displayDatesInText(fact.content)}
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <KindBadge kind={fact.kind} />
@@ -424,7 +427,7 @@ function FactDetail({
                   </span>
                   <time>{date(entry.changedAt)}</time>
                 </header>
-                <p dir="auto">{entry.fact.content}</p>
+                <p dir="auto">{displayDatesInText(entry.fact.content)}</p>
                 <small>
                   {entry.fact.source} · {Math.round(entry.fact.confidence * 100)}%
                 </small>
@@ -1023,7 +1026,7 @@ export function MemoryView({
                 },
                 copies: [
                   { label: "Memory ID", value: String(fact.id) },
-                  { label: "Content", value: fact.content, hint: "" },
+                  { label: "Content", value: displayDatesInText(fact.content), hint: "" },
                 ],
                 row: fact,
                 actions: [
@@ -1096,38 +1099,41 @@ export function MemoryView({
 
   return (
     <div ref={shell} className="memory-workspace flex min-w-0 flex-col gap-[18px]">
-      <div className="memory-tools">
-        {enabled && (
-          <MonitorSearch
-            label="Search memory"
-            placeholder="Search memory…"
-            value={mapQuery}
-            onChange={(text) => {
-              setMapQuery(text.slice(0, 500));
-              if (text && tab !== "explorer") changeTab("explorer");
-            }}
-          />
-        )}
-        <MonitorButton
-          aria-label="Refresh"
-          title="Refresh"
-          disabled={loading}
-          onClick={refresh}
-          icon={<RefreshCw className={loading ? "animate-spin" : ""} />}
-        >
-          <span className="sr-only">Refresh</span>
-        </MonitorButton>
-        <MonitorButton
-          variant="primary"
-          disabled={!enabled}
-          onClick={() => setEditor("new")}
-          icon={<Plus />}
-          aria-label="Add memory"
-          title="Add memory"
-        >
-          <span>Add memory</span>
-        </MonitorButton>
-      </div>
+      {!(config?.enabled === false && tab === "settings") && (
+        <div className="memory-tools">
+          {enabled && (
+            <MonitorSearch
+              label="Search memory"
+              placeholder="Search memory…"
+              value={mapQuery}
+              onChange={(text) => {
+                setMapQuery(text.slice(0, 500));
+                if (text && tab !== "explorer") changeTab("explorer");
+              }}
+            />
+          )}
+          <MonitorButton
+            aria-label="Refresh"
+            title="Refresh"
+            disabled={loading}
+            onClick={refresh}
+            icon={<RefreshCw className={loading ? "animate-spin" : ""} />}
+          >
+            <span className="sr-only">Refresh</span>
+          </MonitorButton>
+          {enabled && (
+            <MonitorButton
+              variant="primary"
+              onClick={() => setEditor("new")}
+              icon={<Plus />}
+              aria-label="Add memory"
+              title="Add memory"
+            >
+              <span>Add memory</span>
+            </MonitorButton>
+          )}
+        </div>
+      )}
       {!exploring && entity && ["sharing", "journal"].includes(tab) && <strong>{entity}</strong>}
       {error && (
         <MonitorNote tone="bad" role="alert">
@@ -1139,10 +1145,14 @@ export function MemoryView({
           </span>
         </MonitorNote>
       )}
-      {config && !config.enabled && (
-        <MonitorNote tone="warn">
-          Knowledge memory is disabled. Your stored data is preserved. Enable memory in Settings to
-          continue.
+      {config && !config.enabled && tab !== "settings" && (
+        <MonitorNote>
+          <span className="flex flex-wrap items-center gap-3">
+            Knowledge memory is disabled. Your stored data is preserved.
+            <MonitorButton size="sm" onClick={() => changeTab("settings")}>
+              Memory settings
+            </MonitorButton>
+          </span>
         </MonitorNote>
       )}
       {tab === "library" && (
@@ -1386,6 +1396,7 @@ export function MemoryView({
             initialPage={settingsPage}
             key={`${config.dbPath}:${config.enabled}`}
             config={config}
+            refreshing={loading}
             revision={version}
             onModels={() => setTab("models")}
             onSaved={refresh}

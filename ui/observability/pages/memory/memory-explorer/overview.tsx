@@ -1,3 +1,4 @@
+import { displayDatesInText } from "../../../lib/display-date";
 import { useId, useState } from "react";
 import type { CSSProperties } from "react";
 import {
@@ -282,7 +283,7 @@ function Recent() {
                   </time>
                 </span>
                 <span className="ov-snippet" dir="auto">
-                  {event.content.replace(/\*\*|`/g, "")}
+                  {displayDatesInText(event.content).replace(/\*\*|`/g, "")}
                 </span>
                 <ChevronRight size={16} />
               </button>

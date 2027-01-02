@@ -1,3 +1,4 @@
+import { displayDatesInText } from "../../../lib/display-date";
 import { useId, useRef, useState } from "react";
 import { ArrowDown, ArrowRight, ChartColumn, Check, CircleMinus, Info, X } from "lucide-react";
 import type { adherence } from "../../../../../src/observability/memory-metrics";
@@ -268,7 +269,7 @@ function DailyChart({ days }: { days: Day[] }) {
           >
             {days.map((d) => {
               const total = d.read + d.write;
-              const label = `${d.day} · ${count(d.read, "read")} · ${count(d.write, "write")} · ${d.prepare} prepare()`;
+              const label = `${displayDatesInText(d.day)} · ${count(d.read, "read")} · ${count(d.write, "write")} · ${d.prepare} prepare()`;
               return (
                 <button
                   key={d.day}
@@ -277,7 +278,7 @@ function DailyChart({ days }: { days: Day[] }) {
                   aria-pressed={current.day === d.day}
                   onClick={() => select(d.day)}
                   {...tipProps({
-                    title: d.day,
+                    title: displayDatesInText(d.day),
                     sub: count(total, "call"),
                     rows: [
                       { label: "Reads", value: d.read, color: "var(--chart-1)" },

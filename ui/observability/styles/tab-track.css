@@ -1,0 +1,202 @@
+/* Full page navigation and the compact variant for toolbars share a single indicator. */
+:root {
+  --tab-fill: linear-gradient(
+    110deg,
+    var(--sig),
+    color-mix(in srgb, var(--sig) 83%, var(--chart-1))
+  );
+}
+body [data-tab-track] {
+  --tab-pad: 5px;
+  --tab-radius: 11px;
+  --tab-size: 38px;
+  --tab-space: 15px;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: max-content;
+  padding: var(--tab-pad);
+  border-radius: calc(var(--tab-pad) + var(--tab-radius));
+  background: linear-gradient(110deg, var(--overlay-03), transparent), var(--card);
+  box-shadow: var(--panel-depth);
+}
+body
+  [data-tab-track]:is(.kit-seg, .monitor-seg, .kit-drawer-tabs, .fl-phone-tabs, .term-phone-tabs) {
+  --tab-pad: 3px;
+  --tab-radius: 9px;
+  --tab-size: 30px;
+  --tab-space: 11px;
+  gap: 3px;
+  max-width: none;
+}
+body
+  [data-tab-track]:is(
+    .ax-tabs,
+    .isl-tabs,
+    .fl-phone-tabs,
+    .term-phone-tabs,
+    nav,
+    .lt-mode,
+    .ts-scopes,
+    .ma-types,
+    .ls-outcomes,
+    .err-sources
+  ) {
+  min-width: 0;
+  width: fit-content;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.ax-directory > .ax-finder {
+  min-width: 0;
+}
+body [data-tab-track]:is(.lt-mode, .ts-scopes, .ma-types, .ls-outcomes, .err-sources) {
+  --tab-size: 30px;
+  --tab-space: 9px;
+  --tab-radius: 9px;
+  --tab-pad: 3px;
+}
+body [data-tab-track]::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  width: var(--tab-width, 0px);
+  height: var(--tab-height, 0px);
+  transform: translate3d(var(--tab-x, 0px), var(--tab-y, 0px), 0);
+  border-radius: var(--tab-radius);
+  background: var(--tab-fill);
+  box-shadow: 0 4px 14px -5px var(--sig);
+}
+body [data-tab-track] > button:is([aria-selected], [aria-pressed], [aria-checked], [data-state]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: var(--tab-size);
+  height: auto;
+  padding: 5px var(--tab-space);
+  border-radius: var(--tab-radius);
+  margin: 0;
+  font-size: 13px;
+  font-weight: 560;
+  line-height: 1.3;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  background: transparent;
+  box-shadow: none;
+}
+body [data-tab-track] > button:hover:not(:disabled) {
+  color: var(--foreground);
+  background: var(--overlay-03);
+}
+body
+  [data-tab-track]
+  > button:is(
+    [aria-selected="true"],
+    [aria-pressed="true"],
+    [aria-checked="true"],
+    [data-state="on"]
+  ) {
+  color: var(--on-sig) !important;
+  background: transparent !important;
+  box-shadow: none;
+  animation: none !important;
+  font-weight: 650;
+}
+body
+  [data-tab-track]
+  > button:is(
+    [aria-selected="true"],
+    [aria-pressed="true"],
+    [aria-checked="true"],
+    [data-state="on"]
+  )
+  :is(svg, .c, .monitor-tab-n) {
+  color: inherit;
+}
+body [data-tab-track].nl-groups {
+  background: transparent;
+  box-shadow: none;
+}
+body [data-tab-track].nl-groups::before {
+  background: var(--selection-fill), var(--sig-soft);
+  box-shadow: none;
+}
+body [data-tab-track].nl-groups > button[aria-pressed="true"] {
+  color: var(--sig) !important;
+}
+body [data-tab-track].kit-drawer-tabs button[data-on="true"]::after {
+  content: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="minimal"])
+    :is(.fl-dock-theme, .term-dock)
+    .dv-active-tab
+    :is(.fp-tab, .term-tab) {
+    animation: dock-tab-in 280ms var(--motion-ease);
+  }
+  html:not([data-motion="minimal"]) [data-tab-track]::before {
+    transition:
+      transform 390ms cubic-bezier(0.22, 1, 0.32, 1),
+      width 300ms var(--motion-ease),
+      height 300ms var(--motion-ease);
+  }
+}
+@keyframes dock-tab-in {
+  from {
+    opacity: 0.76;
+    transform: translateY(2px);
+  }
+}
+@media (pointer: coarse) {
+  body [data-tab-track] > button {
+    min-height: 44px !important;
+  }
+}
+@media (forced-colors: active) {
+  [data-tab-track]
+    > button:is(
+      [aria-selected="true"],
+      [aria-pressed="true"],
+      [aria-checked="true"],
+      [data-state="on"]
+    ) {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  html:not([data-motion="minimal"]) :is([data-tab-track], .dv-tabs-container)[data-beam]::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 2;
+    pointer-events: none;
+    width: var(--beam-width);
+    height: var(--beam-height);
+    transform: var(--beam-offset);
+    border-radius: var(--tab-radius, 10px);
+    background:
+      radial-gradient(
+        ellipse 96px 46px at var(--beam-center),
+        color-mix(in srgb, var(--sig) 22%, transparent),
+        transparent 82%
+      ),
+      linear-gradient(110deg, var(--sig-soft), transparent);
+    opacity: 1;
+    transition: opacity 400ms ease;
+  }
+  html:not([data-motion="minimal"])
+    :is([data-tab-track], .dv-tabs-container)[data-beam="home"]::after {
+    opacity: 0.24;
+  }
+  .dv-tabs-container[data-beam] {
+    position: relative;
+  }
+}

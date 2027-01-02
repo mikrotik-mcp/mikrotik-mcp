@@ -235,7 +235,7 @@
     padding: 1px 6px;
     border-radius: 6px;
     background: var(--glass-2);
-    box-shadow: inset 0 0 0 1px var(--line);
+    box-shadow: none;
     color: var(--foreground);
     overflow-wrap: anywhere;
   }
@@ -244,9 +244,7 @@
     padding: 1px 6px;
     border-radius: 5px;
     background: var(--surface-3);
-    box-shadow:
-      inset 0 -1px 0 var(--line-2),
-      inset 0 0 0 1px var(--line);
+    box-shadow: inset 0 -1px 0 var(--line-2);
     color: var(--text-emphasis);
   }
   .rn-md a {
@@ -259,12 +257,16 @@
   .rn-md img {
     max-width: 100%;
     border-radius: 10px;
-    box-shadow: inset 0 0 0 1px var(--line);
+    box-shadow: none;
   }
   .rn-md blockquote {
     margin: 8px 0;
     padding: 4px 14px;
-    border-left: 2px solid var(--line-2);
+    background-image: linear-gradient(
+      105deg,
+      color-mix(in srgb, var(--line-2) 10%, transparent),
+      transparent 85%
+    );
     color: var(--text-secondary);
   }
   .rn-md hr {
@@ -286,7 +288,7 @@
     padding: 16px 20px;
     border-radius: 14px;
     background: var(--warn-soft);
-    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--warning) 30%, transparent);
+    box-shadow: var(--wash-shape) color-mix(in oklab, var(--warning) 30%, transparent);
   }
   .rn-md .rn-callout-hd {
     display: flex;
@@ -310,7 +312,7 @@
   .rn-set {
     margin: 0;
     border-radius: 12px;
-    box-shadow: inset 0 0 0 1px var(--line);
+    box-shadow: none;
     overflow-wrap: anywhere;
   }
   .rn-set table {
@@ -352,7 +354,7 @@
     padding: 12px 12px 12px 16px;
     border-radius: 12px;
     background: var(--background);
-    box-shadow: inset 0 0 0 1px var(--line-2);
+    box-shadow: none;
     font: 500 13px/20px var(--font-mt);
     color: var(--text-emphasis);
   }

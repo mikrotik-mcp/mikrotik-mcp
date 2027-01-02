@@ -1,3 +1,4 @@
+import { displayDate, displayDateTime } from "../../lib/display-date";
 import { useEffect, useState } from "react";
 import { History } from "lucide-react";
 import type { RelationVersion } from "../../../../src/memory/temporal";
@@ -211,7 +212,7 @@ function Timeline({ entity, refresh }: { entity: string; refresh: () => void }) 
             }}
           />
           <div className="flex justify-between monitor-hint">
-            <span>{new Date(min).toLocaleDateString()}</span>
+            <span>{displayDate(new Date(min))}</span>
             <MonitorButton
               variant="ghost"
               onClick={() => {
@@ -264,14 +265,16 @@ function Timeline({ entity, refresh }: { entity: string; refresh: () => void }) 
                 {edge(r)}
               </strong>
               <p className="monitor-hint">
-                #{r.id} · {stamp(r.validFrom)} → {r.validTo === null ? "Active" : stamp(r.validTo)}
+                #{r.id} · {displayDateTime(r.validFrom)} →{" "}
+                {r.validTo === null ? "Active" : displayDateTime(r.validTo)}
               </p>
               <p>
-                Recorded {stamp(r.createdAt)} {[r.changeRef, r.reason].filter(Boolean).join(" · ")}
+                Recorded {displayDateTime(r.createdAt)}{" "}
+                {[r.changeRef, r.reason].filter(Boolean).join(" · ")}
               </p>
               {r.closedAt !== null && (
                 <p>
-                  Closed {stamp(r.closedAt)}{" "}
+                  Closed {displayDateTime(r.closedAt)}{" "}
                   {[r.endChangeRef, r.endReason].filter(Boolean).join(" · ")}
                 </p>
               )}
@@ -490,7 +493,7 @@ function Drift({ entity }: { entity: string }) {
             <>
               <strong>
                 {result.status === "match" ? "Targets match" : "Drift detected"} ·{" "}
-                {stamp(result.observedAt)}
+                {displayDateTime(result.observedAt)}
               </strong>
               <p>Expected · {result.expected.join(", ") || "None"}</p>
               <p>Observed · {result.observed.join(", ") || "None"}</p>

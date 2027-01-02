@@ -1,3 +1,4 @@
+import { displayDatesInText } from "../../lib/display-date";
 import { LoadingState } from "../../components/loading-state";
 import { SessionFilter } from "../sessions/task-sessions";
 import { Check, Copy, Download, Pause, Play, Radio, Search, Trash2 } from "lucide-react";
@@ -239,6 +240,9 @@ export function FeedRoute() {
                 onChange={(device) => setFilter((f) => ({ ...f, device }))}
                 options={[
                   { value: "", label: "All devices" },
+                  ...(filter.device && !meta?.devices.includes(filter.device)
+                    ? [{ value: filter.device, label: filter.device }]
+                    : []),
                   ...(meta?.devices ?? []).map((d) => ({ value: d, label: d })),
                 ]}
               />
@@ -341,7 +345,9 @@ export function FeedRoute() {
                           kind: "duration",
                         },
                         result: {
-                          value: e.isError ? (e.error ?? "Failed") : e.reason || e.output || "OK",
+                          value: displayDatesInText(
+                            e.isError ? (e.error ?? "Failed") : e.reason || e.output || "OK",
+                          ),
                           filter: () =>
                             setFilter((f) => ({
                               ...f,
@@ -474,7 +480,9 @@ export function FeedRoute() {
                               e.isError ? "text-destructive" : "text-fg-secondary",
                             )}
                           >
-                            {e.isError ? (e.error ?? "Failed") : e.reason || e.output || "OK"}
+                            {displayDatesInText(
+                              e.isError ? (e.error ?? "Failed") : e.reason || e.output || "OK",
+                            )}
                           </span>
                         </span>
                         <RowMore />

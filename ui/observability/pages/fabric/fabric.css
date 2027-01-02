@@ -39,7 +39,7 @@
 }
 .fabric-host[data-selected] {
   background: linear-gradient(90deg, var(--sig-soft), transparent 70%);
-  box-shadow: inset 2px 0 0 var(--sig);
+  box-shadow: var(--wash-sig);
 }
 .fabric-host:is(:hover, :focus-within) .kit-row-more {
   opacity: 1;

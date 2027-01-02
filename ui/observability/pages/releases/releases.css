@@ -46,7 +46,7 @@
     place-items: center;
     border-radius: 99px;
     background: var(--surface-2);
-    box-shadow: inset 0 0 0 2px var(--text-faint);
+    box-shadow: var(--wash-shape) var(--text-faint);
     color: var(--on-sig);
   }
   .release-timeline-node svg {
@@ -54,17 +54,17 @@
     height: 12px;
   }
   .release-timeline-node[data-relation="newer"] {
-    box-shadow: inset 0 0 0 2px var(--sig);
+    box-shadow: var(--wash-shape) var(--sig);
   }
   .release-timeline-node[data-relation="current"] {
     background: var(--sig);
     box-shadow:
-      inset 0 0 0 2px var(--sig),
+      var(--wash-shape) var(--sig),
       0 0 14px var(--sig);
   }
   .release-timeline-node[data-latest] {
     box-shadow:
-      inset 0 0 0 2px var(--sig),
+      var(--wash-shape) var(--sig),
       0 0 14px var(--sig);
   }
   .release-timeline-line {
@@ -79,11 +79,9 @@
     margin-bottom: 12px;
     border-radius: 14px;
   }
-  .release-card[data-current] {
-    box-shadow: inset 0 0 0 1px var(--sig);
-  }
+  .release-card[data-current],
   .release-card[data-latest] {
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sig) 45%, transparent);
+    box-shadow: var(--wash-sig), var(--panel-depth);
   }
   .release-row-header {
     display: flex;
@@ -94,6 +92,9 @@
   }
   .release-version {
     display: inline-flex;
+    flex-wrap: wrap;
+    min-width: 0;
+    overflow-wrap: anywhere;
     align-items: baseline;
     gap: 10px;
     border: 0;
@@ -108,6 +109,42 @@
     font-size: 18px;
     font-weight: 600;
     letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+    transition: color 140ms;
+  }
+  .release-version:is(:hover, :focus-visible) b {
+    color: var(--sig);
+  }
+  @media (max-width: 640px) {
+    .release-timeline > li {
+      gap: 8px;
+    }
+    .release-row-header {
+      gap: 8px;
+      padding: 12px;
+    }
+    .release-version {
+      width: 100%;
+      justify-content: space-between;
+    }
+    .release-card .release-notes-wrap {
+      padding: 12px;
+      overflow-wrap: anywhere;
+    }
+    .release-swap b {
+      overflow-wrap: anywhere;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .release-notes-wrap {
+      animation: release-reveal 175ms ease-out;
+    }
+  }
+  @keyframes release-reveal {
+    from {
+      transform: translateY(-4px);
+      opacity: 0;
+    }
   }
   .release-version span {
     color: var(--muted-foreground);
@@ -143,7 +180,7 @@
     font-weight: 600;
   }
   .release-swap > div[data-tone="bad"] {
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--destructive) 45%, transparent);
+    box-shadow: var(--wash-shape) color-mix(in srgb, var(--destructive) 45%, transparent);
   }
   .release-swap > div[data-tone="bad"] b {
     color: var(--destructive);

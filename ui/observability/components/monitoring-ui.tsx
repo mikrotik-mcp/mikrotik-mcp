@@ -15,6 +15,7 @@
  *   `MonitorSearch`, `MonitorSwitch`, `MonitorDialog` (dialog or drawer).
  * - Charts: `Sparkline`, `Ring`, `Donut` in signal-charts.tsx.
  */
+import { tabTrack } from "../kit/tab-track";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { PanelScrollArea, PageScrollArea } from "../app/dashboard-scroll";
 import type {
@@ -367,6 +368,7 @@ export function MetricStrip({
  * the bottom-right corner. Put a unit in `<small>` inside `value`: `412<small>ms</small>`.
  */
 export function Metric({
+  icon,
   label,
   value,
   hint,
@@ -376,6 +378,7 @@ export function Metric({
   sparkLabels,
   sparkFormat,
 }: {
+  icon?: ReactNode;
   label: string;
   value: ReactNode;
   hint?: ReactNode;
@@ -396,7 +399,14 @@ export function Metric({
       data-primary={primary || undefined}
       data-spark={showSpark || undefined}
     >
-      <p className="monitor-metric-label">{label}</p>
+      <p className="monitor-metric-label">
+        {icon && (
+          <span className="metric-symbol" aria-hidden="true">
+            {icon}
+          </span>
+        )}
+        {label}
+      </p>
       <p className="monitor-metric-value">{value}</p>
       {hint != null && <p className="monitor-metric-hint">{hint}</p>}
       {showSpark && (
@@ -616,7 +626,12 @@ export function Segmented<T extends string | number>({
   };
   return (
     <PanelScrollArea className="w-fit max-w-full" orientation="horizontal">
-      <div className={cn("monitor-seg", className)} role="radiogroup" aria-label={label}>
+      <div
+        ref={tabTrack}
+        className={cn("monitor-seg", className)}
+        role="radiogroup"
+        aria-label={label}
+      >
         {options.map((o) => {
           const on = o.value === value;
           return (
@@ -734,7 +749,13 @@ export function MonitorTabs<T extends string>({
   };
   return (
     <PageScrollArea orientation="horizontal" className="page-tabs-scroll">
-      <div className="monitor-tabs" role="tablist" aria-label={label} onKeyDown={move}>
+      <div
+        ref={tabTrack}
+        className="monitor-tabs"
+        role="tablist"
+        aria-label={label}
+        onKeyDown={move}
+      >
         {tabs.map((t) => (
           <button
             key={t.value}

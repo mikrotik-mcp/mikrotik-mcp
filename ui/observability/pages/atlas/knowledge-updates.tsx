@@ -1,3 +1,4 @@
+import { beginActivity } from "../../components/operations/activity";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import {
   ArrowUpRight,
@@ -274,6 +275,8 @@ function Changelog({ data }: { data: Managed }) {
 
 export function KnowledgeSync({ reload, onUpdate }: { reload: number; onUpdate: () => void }) {
   const [data, setData] = useState<KnowledgeUpdates>();
+  const syncing = data?.managed && data.syncing;
+  useEffect(() => (syncing ? beginActivity("Sync") : undefined), [syncing]);
   const [offline, setOffline] = useState(false);
   const [open, setOpen] = useState(false);
   const previous = useRef("");

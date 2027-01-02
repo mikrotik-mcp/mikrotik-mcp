@@ -1,3 +1,4 @@
+import { displayDateTime } from "../../lib/display-date";
 import { useState } from "react";
 import { BlockMarkdown } from "../../components/markdown";
 import {
@@ -147,7 +148,7 @@ function Message({
         <strong>{label}</strong>
         {exchange && <span className="sc-qnum">Q{String(exchange.number).padStart(2, "0")}</span>}
         {note.kind !== "summary" && (
-          <time dateTime={date.toISOString()} title={date.toLocaleString()}>
+          <time dateTime={date.toISOString()} title={displayDateTime(date)}>
             {date.toLocaleTimeString("en-GB")}
           </time>
         )}

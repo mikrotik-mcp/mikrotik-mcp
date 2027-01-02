@@ -20,6 +20,7 @@ import {
   formatBytes,
   useStaggerIn,
 } from "../../components/monitoring-ui";
+import { DirectoryStatus } from "../clients/directory-status";
 import { Checkbox, DetailBlock, DetailList, RowDrawer, RowMenu, RowMore } from "../../kit";
 import { OpenVpnRadar } from "./openvpn-graphics";
 import type { OvpnRadarStatus } from "./openvpn-graphics";
@@ -139,7 +140,7 @@ function shortDuration(seconds: number) {
 const roundCount = (n: number) => String(Math.round(n));
 
 const shortDate = (at: number) =>
-  new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  new Date(at).toLocaleDateString("en-GB", { month: "short", day: "numeric" });
 
 function RouterControls({
   view,
@@ -517,11 +518,21 @@ export function OpenVpnConnections({
           <MonitorButton
             disabled={loading || busy || !!selected}
             onClick={() => setRevision((v) => v + 1)}
-            icon={<RefreshCw aria-hidden="true" className={loading ? "animate-spin" : ""} />}
+            icon={
+              <RefreshCw aria-hidden="true" className={loading ? "motion-safe:animate-spin" : ""} />
+            }
           >
             Refresh
           </MonitorButton>
         </div>
+        {data && (
+          <DirectoryStatus
+            matches={matching.length}
+            total={sessions.length}
+            noun="sessions"
+            onReset={query ? () => setQuery("") : undefined}
+          />
+        )}
         {!data && !error ? (
           <LoadingState label="Reading active connections" layout="cards" />
         ) : !data ? (

@@ -1,5 +1,3 @@
-/* Overview, from the "Mon-Overview" board. Shared parts live in monitoring.css. */
-
 .overview-row {
   display: grid;
   gap: 14px;
@@ -21,18 +19,6 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-/* Router map: nodes scale from their own centre; hovering one dims the rest. */
-.overview-radar-dot {
-  transform-box: fill-box;
-  transform-origin: center;
-}
-.overview-radar [data-node] {
-  transition: opacity 150ms ease;
-}
-.overview-radar:has([data-node]:hover) [data-node]:not(:hover) {
-  opacity: 0.35;
-}
-
 @media (max-width: 1100px) {
   .overview-row-chart,
   .overview-row-lists {
@@ -47,17 +33,610 @@
   .overview-risk {
     flex-wrap: wrap;
   }
-  /* Two narrow KPI cells: the hint gets the spark's room. */
+}
+
+.overview {
+  min-width: 0;
+  container: overview / inline-size;
+}
+.overview .monitor-head {
+  align-items: center;
+  gap: 12px;
+}
+.overview .monitor-head .monitor-eyebrow {
+  display: none;
+}
+.overview .monitor-head-main {
+  flex: 1 1 270px;
+  gap: 4px;
+}
+.overview .monitor-head .monitor-icon-btn {
+  position: static;
+}
+.overview .monitor-title {
+  font-size: clamp(24px, 3cqi, 32px);
+  line-height: 1.2;
+  padding: 0;
+  letter-spacing: -0.045em;
+  overflow-wrap: anywhere;
+}
+.overview-heading {
+  display: inline-block;
+}
+.overview .monitor-lead {
+  font-size: 13px;
+  line-height: 20px;
+}
+.overview-byline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 10px;
+}
+.overview-byline span::before {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  border-radius: 50%;
+  width: 3px;
+  height: 3px;
+  background: var(--text-faint);
+  margin-right: 10px;
+}
+.overview-byline strong {
+  color: var(--warning);
+  font-weight: 550;
+}
+.overview .overview-refresh {
+  padding: 0;
+  width: 36px;
+  border-radius: 10px;
+}
+.overview-summary {
+  min-width: 0;
+}
+.overview .monitor-metric {
+  padding: 16px 18px;
+  gap: 4px;
+}
+.overview .monitor-metric-value {
+  font-size: 30px;
+  letter-spacing: -0.045em;
+  line-height: 1.15;
+}
+.overview .monitor-metric-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-weight: 500;
+  margin-bottom: 5px;
+  font-size: 13px;
+}
+.metric-symbol {
+  display: inline-grid;
+  place-items: center;
+  color: var(--sig);
+}
+.metric-symbol svg {
+  width: 16px;
+  height: 16px;
+}
+.overview .monitor-metric:nth-child(2) .metric-symbol {
+  color: var(--warning);
+}
+.overview .monitor-metric[data-tone="bad"] .metric-symbol {
+  color: var(--destructive);
+}
+.overview .monitor-metric:nth-child(3) .metric-symbol {
+  color: var(--chart-3);
+}
+.overview .monitor-metric:nth-child(4) .metric-symbol {
+  color: var(--chart-1);
+}
+.overview .monitor-metric:first-child {
+  background: linear-gradient(112deg, var(--sig-soft), transparent 90%), var(--card);
+}
+.overview .monitor-metric .monitor-spark {
+  bottom: 19px;
+  right: 17px;
+}
+.overview .monitor-metric-hint {
+  font-size: 12px;
+}
+.network-board {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+  grid-template-columns: minmax(0, 2.1fr) minmax(295px, 1fr);
+}
+.network-title,
+.network-title > div,
+.network-title h2,
+.network-back,
+.network-link,
+.network-pairs li,
+.device-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.network-title {
+  height: 54px;
+  padding: 0 16px 0 20px;
+  justify-content: space-between;
+  flex: none;
+}
+.network-title > div {
+  gap: 4px;
+}
+.network-title h2,
+.network-details h2 {
+  color: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.3;
+}
+.network-title h2 span {
+  background: var(--glass-2);
+  color: var(--text-secondary);
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.network-title h2 svg {
+  color: var(--sig);
+}
+.network-map,
+.network-directory {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  position: relative;
+  overflow: clip;
+  border-radius: var(--surface-radius);
+  background: var(--card);
+  box-shadow: var(--panel-depth);
+}
+.network-map {
+  background: var(--map-base);
+  color: var(--map-text);
+  --sig: var(--map-accent);
+  --muted-foreground: var(--map-muted);
+  --glass-2: #ffffff12;
+  --line: #ffffff1a;
+  --ring: var(--sig);
+}
+.network-map .network-title {
+  flex-wrap: wrap;
+  min-height: 54px;
+  height: auto;
+  padding-block: 8px;
+  background: linear-gradient(var(--map-header), transparent);
+}
+.network-details {
+  font-variant-numeric: tabular-nums;
+}
+.network-details .device-state {
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="minimal"]) .network-details {
+    transform: perspective(860px) rotateX(var(--pitch, 0deg)) rotateY(var(--yaw, 0deg));
+    transition: transform 170ms ease-out;
+  }
+}
+.network-stage {
+  height: clamp(315px, 30cqi, 380px);
+  flex: auto;
+  position: relative;
+  isolation: isolate;
+}
+.network-stage > .network-scene {
+  position: absolute;
+  inset: 0;
+}
+.network-icon,
+.network-find button {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.network-icon svg {
+  width: 16px;
+  height: 16px;
+}
+.network-icon:hover,
+.network-find button:hover {
+  background: var(--glass-2);
+  color: inherit;
+}
+.network-list {
+  flex: 1 1 0;
+  min-height: 0;
+  margin-inline: 8px;
+}
+.network-device {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 10px;
+  text-align: start;
+  min-height: 62px;
+  border-radius: 10px;
+  cursor: pointer;
+  position: relative;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 66px;
+}
+.network-device + .network-device::before {
+  position: absolute;
+  content: "";
+  inset: 0 12px auto;
+  height: 1px;
+  background: var(--line);
+}
+.network-device:is(:hover, :focus-visible) {
+  background-color: var(--glass-2);
+}
+.device-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  color: var(--text-secondary);
+  background: var(--overlay-04);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+}
+.network-device[data-router="true"] .device-icon {
+  background: var(--sig-soft);
+  border-color: transparent;
+  color: var(--sig);
+}
+.network-name {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
+.network-name strong,
+.network-name small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.45;
+}
+.network-name strong {
+  font-weight: 550;
+  font-size: 13px;
+}
+.network-name small,
+.network-details dd,
+.network-pairs code {
+  font: 11.5px/1.5 var(--font-mt);
+  color: var(--muted-foreground);
+}
+.device-next,
+.device-state {
+  flex: none;
+  color: var(--muted-foreground);
+  font-weight: 500;
+  font-size: 11px;
+}
+.network-link {
+  font-size: 12px;
+  font-weight: 550;
+  justify-content: center;
+  min-height: 47px;
+  border-top: 1px solid var(--line);
+  color: var(--sig);
+  margin-top: 5px;
+}
+.network-link:hover {
+  background: var(--sig-soft);
+}
+.network-note {
+  padding: 14px 20px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.network-find {
+  display: flex;
+  align-items: center;
+  margin: 0 15px 6px;
+  box-shadow: var(--shadow-button);
+  border-radius: 8px;
+}
+.network-find .kit-input {
+  min-width: 0;
+  flex: 1;
+  box-shadow: none;
+  background: transparent;
+}
+.network-find input {
+  min-width: 0;
+  flex: 1;
+  line-height: 32px;
+  padding: 0 8px;
+  font-size: 13px;
+}
+.network-find[data-large="false"][data-filled="false"]:not(:focus-within) {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: clip;
+}
+.network-details {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 20px;
+  flex: 1;
+  min-width: 0;
+}
+.network-details h2 {
+  font-size: 23px;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+.network-back {
+  align-self: flex-start;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  padding: 4px 0;
+  cursor: pointer;
+}
+.network-back:hover {
+  color: var(--sig);
+}
+.network-details dl {
+  flex: auto;
+  font-size: 13px;
+}
+.network-details dl > div,
+.network-pairs li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  justify-content: space-between;
+  padding: 8px 0;
+}
+.network-details dl > div + div,
+.network-pairs li + li {
+  border-top: 1px solid var(--line);
+}
+.network-details dt {
+  color: var(--muted-foreground);
+}
+.network-details dd {
+  overflow-wrap: anywhere;
+  text-align: end;
+  color: var(--foreground);
+}
+.network-pairs li {
+  align-items: center;
+  padding: 11px 0;
+}
+.network-pairs li svg {
+  color: var(--sig);
+}
+.network-pairs code {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.network-pairs strong {
+  font-size: 12px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+@container overview (width < 925px) {
+  .network-board {
+    grid-template-columns: minmax(0, 1.8fr) minmax(260px, 1fr);
+    gap: 12px;
+  }
+  .overview .overview-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .overview-row-chart,
+  .overview-row-lists {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container overview (width < 730px) {
+  .network-board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .network-list {
+    height: 260px;
+    flex: none;
+  }
+  .overview .monitor-head .monitor-icon-btn {
+    position: absolute;
+  }
+  .overview .monitor-title {
+    padding-right: 34px;
+  }
+  .overview .monitor-head-main {
+    flex-basis: 100%;
+  }
+  .overview .monitor-head-controls {
+    flex-wrap: wrap;
+  }
+  .overview .monitor-metric {
+    padding: 12px;
+    gap: 2px;
+  }
+  .overview .monitor-metric-label {
+    gap: 5px;
+    font-size: 12px;
+  }
+  .overview .monitor-metric-value {
+    font-size: 24px;
+  }
+
+  .overview .network-icon {
+    width: 40px;
+    height: 40px;
+  }
+  .overview .monitor-seg-item {
+    min-width: 35px;
+  }
+}
+@container overview (width < 460px) {
   .overview .monitor-metric .monitor-spark {
     display: none;
   }
-  .overview .monitor-metric .monitor-metric-hint {
-    padding-right: 0;
+  .overview .monitor-metric[data-spark] .monitor-metric-hint {
+    padding: 0;
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .overview-radar [data-node] {
-    transition: none;
+@media (prefers-reduced-motion: no-preference) {
+  .overview-heading,
+  .network-details {
+    animation: device-enter 350ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  .overview-summary .monitor-metric,
+  .overview .overview-row > .monitor-panel {
+    animation: report-enter 740ms cubic-bezier(0.19, 0.8, 0.2, 1) backwards;
+    transform-origin: center bottom;
+  }
+  .overview .overview-row > .monitor-panel:nth-child(2) {
+    animation-delay: 90ms;
+  }
+  .overview-summary .monitor-metric-value {
+    animation: value-enter 620ms cubic-bezier(0.2, 0.82, 0.22, 1) 95ms backwards;
+  }
+  .overview .overview-row-chart path[fill^="url"] {
+    animation: area-fill 680ms cubic-bezier(0.22, 0.7, 0.21, 1) backwards;
+    transform-origin: bottom;
+    transform-box: fill-box;
+  }
+  .overview .network-pairs li {
+    animation: device-enter 580ms ease 160ms backwards;
+  }
+  .overview-summary .monitor-metric:nth-child(2) {
+    animation-delay: 35ms;
+  }
+  .overview-summary .monitor-metric:nth-child(3) {
+    animation-delay: 70ms;
+  }
+  .overview-summary .monitor-metric:nth-child(4) {
+    animation-delay: 105ms;
+  }
+  .network-details {
+    animation-delay: 105ms;
+  }
+  .network-device,
+  .network-icon,
+  .network-link,
+  .device-next,
+  .device-icon {
+    transition:
+      transform 220ms ease,
+      color 140ms ease,
+      background-color 140ms ease;
+  }
+  .network-device:hover .device-next {
+    transform: translateX(3px);
+  }
+  .network-device:hover .device-icon {
+    color: var(--sig);
+    transform: scale(1.05) rotate(-4deg);
+  }
+  .overview-refresh svg {
+    transition: transform 420ms ease;
+  }
+  .overview-refresh:hover svg {
+    transform: rotate(120deg);
+  }
+}
+@keyframes device-enter {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+}
+/* Reserve the metrics slot while switching between the router and a LAN client. */
+.overview-summary {
+  min-height: 122px;
+}
+@container overview (width < 925px) {
+  .overview-summary {
+    min-height: 254px;
+  }
+}
+@container overview (width < 730px) {
+  .overview-summary {
+    min-height: 225px;
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .overview .monitor-metric .metric-symbol {
+    transition: transform 300ms var(--motion-ease);
+  }
+  .overview .monitor-metric:hover .metric-symbol {
+    transform: perspective(120px) rotateY(-26deg) rotateZ(-8deg) scale(1.16);
+  }
+}
+@keyframes report-enter {
+  from {
+    opacity: 0;
+    transform: perspective(900px) translateY(14px) rotateX(-7deg) scale(0.972);
+  }
+}
+@keyframes value-enter {
+  from {
+    opacity: 0;
+    transform: translateY(0.54em);
+    clip-path: inset(0 0 80%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    clip-path: inset(0);
+  }
+}
+@keyframes area-fill {
+  from {
+    opacity: 0;
+    transform: scaleY(0.12);
+  }
+}
+.overview-wait {
+  display: grid;
+  min-height: inherit;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+.overview-wait i,
+.overview-chart-wait {
+  border-radius: var(--radius-xl);
+  background: linear-gradient(115deg, var(--card), var(--sig-soft), var(--card));
+}
+.overview-chart-wait {
+  min-height: 320px;
+}
+@container overview (width < 925px) {
+  .overview-wait {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .overview-wait,
+  .overview-chart-wait {
+    animation: device-enter 350ms ease 100ms backwards;
   }
 }

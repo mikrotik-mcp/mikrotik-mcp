@@ -1,10 +1,10 @@
 @layer theme, base, components, utilities;
 /* Access Scope (Wks-Access board). */
 @layer components {
-  @media (min-width: 900px) {
+  @media (min-width: 1160px) {
     .access-workspace .monitor-head[data-layout="verdict"][data-aside] {
       align-items: end;
-      grid-template-columns: minmax(0, 1fr) 420px;
+      grid-template-columns: minmax(0, 1fr) min(40%, 420px);
     }
   }
   .access-current {
@@ -13,6 +13,8 @@
     flex-direction: column;
     gap: 8px;
     padding: 14px 16px;
+    overflow-wrap: anywhere;
+    border-radius: 16px;
   }
 
   .access-layout {
@@ -20,9 +22,9 @@
     min-width: 0;
     align-items: start;
     gap: 14px;
-    grid-template-columns: minmax(0, 1fr) 380px;
+    grid-template-columns: minmax(0, 1fr) min(38%, 380px);
   }
-  @media (max-width: 1099px) {
+  @media (max-width: 1279px) {
     .access-layout {
       grid-template-columns: minmax(0, 1fr);
     }
@@ -93,7 +95,7 @@
   }
   .access-router .monitor-seg-item[aria-pressed="true"] {
     background: var(--glass-3);
-    box-shadow: inset 0 0 0 1px var(--line-2);
+    box-shadow: none;
     color: var(--foreground);
   }
   .access-router .monitor-seg-item:disabled {
@@ -107,7 +109,7 @@
     gap: 12px;
     border-radius: 12px;
     background: var(--glass);
-    box-shadow: inset 0 0 0 1px var(--line);
+    box-shadow: none;
     padding: 10px 12px;
   }
   .access-gate-icon {
@@ -162,7 +164,7 @@
     gap: 16px;
     border-radius: 14px;
     background: var(--warn-soft);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warning) 40%, transparent);
+    box-shadow: var(--wash-shape) color-mix(in srgb, var(--warning) 40%, transparent);
     padding: 14px 16px;
   }
 
@@ -175,7 +177,7 @@
     padding: 12px 16px;
   }
   .access-savebar[data-dirty] {
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warning) 40%, transparent);
+    box-shadow: var(--wash-shape) color-mix(in srgb, var(--warning) 40%, transparent);
   }
 
   .access-denial-grid {
@@ -250,7 +252,7 @@
     align-content: flex-start;
     gap: 6px;
     border-radius: 10px;
-    box-shadow: inset 0 0 0 1px var(--line-2);
+    box-shadow: none;
     padding: 10px;
   }
   .access-picker-empty {
@@ -420,12 +422,12 @@
   display: grid;
   gap: 8px;
   border-radius: 12px;
-  box-shadow: inset 0 0 0 1px var(--line);
+  box-shadow: none;
   padding: 10px 12px;
 }
 .approvals-item[data-pending] {
   background: color-mix(in oklab, var(--warning) 7%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--warning) 40%, transparent);
+  box-shadow: var(--wash-shape) color-mix(in oklab, var(--warning) 40%, transparent);
 }
 .approvals-head {
   display: flex;
@@ -463,7 +465,7 @@
 }
 .approvals-status {
   border-radius: 999px;
-  box-shadow: inset 0 0 0 1px var(--line-2);
+  box-shadow: none;
   padding: 1px 8px;
   color: var(--muted-foreground);
   font: 500 11px/18px var(--font-mt);

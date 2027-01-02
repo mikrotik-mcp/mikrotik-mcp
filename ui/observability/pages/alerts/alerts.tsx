@@ -6,6 +6,7 @@
  * opening this page under pressure needs. Rules, channels and delivery history
  * follow. "New rule" opens the rule editor (alerts-rule-editor.tsx).
  */
+import { displayDateTime } from "../../lib/display-date";
 import { PanelScrollArea } from "../../app/dashboard-scroll";
 import { LoadingState } from "../../components/loading-state";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -629,7 +630,7 @@ export function AlertsView(): ReactNode {
         rowKey={`send:${picked.key}`}
         status={{ tone: !d ? "off" : d.ok ? "ok" : "bad", label: sendResult(d) }}
         title={h.title || h.ruleId}
-        meta={`${new Date(h.ts).toLocaleString(undefined, { hour12: false })} · ${d?.channel ?? "No channel"}`}
+        meta={`${displayDateTime(new Date(h.ts))} · ${d?.channel ?? "No channel"}`}
         nav={navOver(shownSends.map((x) => x.key))}
       >
         <DetailList
@@ -1063,7 +1064,7 @@ export function AlertsView(): ReactNode {
                   onOpen={() => togglePick("send", key)}
                   cells={{
                     when: {
-                      value: new Date(h.ts).toLocaleString(undefined, { hour12: false }),
+                      value: displayDateTime(new Date(h.ts)),
                       kind: "time",
                     },
                     alert: { value: h.ruleId },
@@ -1086,7 +1087,7 @@ export function AlertsView(): ReactNode {
                     <span
                       data-col="when"
                       className="alerts-mono text-muted-foreground truncate"
-                      title={new Date(h.ts).toLocaleString(undefined, { hour12: false })}
+                      title={displayDateTime(new Date(h.ts))}
                     >
                       {span(now - h.ts)}
                     </span>

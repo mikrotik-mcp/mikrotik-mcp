@@ -1,3 +1,5 @@
+import { AnalysisStudio } from "./analysis-studio";
+import { useLocation, Outlet } from "@tanstack/react-router";
 import { HelpCircle } from "lucide-react";
 import { Toaster } from "@/components/ui/sonner";
 import { DashboardSidebar, ShellHeader } from "./dashboard-shell";
@@ -13,13 +15,13 @@ import { DetailDrawer } from "../components/detail-drawer";
 import { MemoryStartup } from "../pages/memory/memory-engine";
 import { WhatsNewModal } from "../components/whats-new/whats-new";
 import { ChartTipLayer, TitleTooltips } from "../kit";
-import { Outlet } from "@tanstack/react-router";
 import { HelpPanel } from "../components/navigation/help-panel";
 import { NavIcon } from "../components/navigation/nav-icon";
 import { ReloadServerButton } from "../components/navigation/reload-server";
 import { DashboardContext, useDashboardState } from "../hooks/use-dashboard";
 
 export function DashboardLayout() {
+  const historyKey = useLocation({ select: ({ state }) => state.__TSR_key ?? state.key });
   const dashboard = useDashboardState();
   const pageKey = rootView(dashboard.view);
   const {
@@ -65,6 +67,7 @@ export function DashboardLayout() {
       ref={rootRef}
       data-view={view}
       data-nav-collapsed={sidebarCollapsed}
+      data-section={viewGroup(view).id}
     >
       <a
         className="shell-skip-link"
@@ -108,29 +111,33 @@ export function DashboardLayout() {
           onToggleNavigation={toggleNavigation}
           onSearch={() => setPaletteOpen(true)}
           live={
-            <OperationsIsland
-              compact={isMobile}
-              mode={liveMode}
-              paused={paused}
-              liveEvent={lastLiveEvent}
-              liveEventAt={lastLiveEventAt}
-              events={feed}
-              stats={stats}
-              statsAt={statsAt}
-              devices={devices}
-              pool={sshPool}
-              poolAt={poolAt}
-              alerts={firingCount}
-              alertsAt={alertsAt}
-              onNavigate={setView}
-              onEvent={(event) => void openDetail(event)}
-            />
+            <>
+              <AnalysisStudio fleet={devices} buffers={dashboard.buffers} events={feed} />
+              <OperationsIsland
+                compact={isMobile}
+                mode={liveMode}
+                paused={paused}
+                liveEvent={lastLiveEvent}
+                liveEventAt={lastLiveEventAt}
+                events={feed}
+                stats={stats}
+                statsAt={statsAt}
+                devices={devices}
+                pool={sshPool}
+                poolAt={poolAt}
+                alerts={firingCount}
+                alertsAt={alertsAt}
+                onNavigate={setView}
+                onEvent={(event) => void openDetail(event)}
+              />
+            </>
           }
         />
         {/* main content */}
         <DashboardMain
           view={pageKey}
-
+          route={view}
+          historyKey={historyKey}
           id="dashboard-content"
           tabIndex={-1}
           className="shell-main flex min-w-0 flex-col"
@@ -178,6 +185,8 @@ export function DashboardLayout() {
       </div>
 
       <CommandPalette
+        devices={devices?.devices}
+        stats={stats}
         open={paletteOpen}
         onOpenChange={setPaletteOpen}
         onNavigate={setView}

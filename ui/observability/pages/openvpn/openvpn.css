@@ -192,8 +192,7 @@
   stroke-width: 1.6;
 }
 .ovpn-country img {
-  border-radius: 99px;
-  object-fit: cover;
+  object-fit: contain;
 }
 
 /* The disconnect review. */
@@ -303,7 +302,7 @@
   overflow: hidden;
   border-radius: 10px;
   background: var(--glass-2);
-  box-shadow: inset 0 0 0 1px var(--line);
+  box-shadow: none;
   padding: 10px 12px;
 }
 .ovpn-treemap-tile[data-tone="sig"] {

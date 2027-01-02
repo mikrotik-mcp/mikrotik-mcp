@@ -1,3 +1,4 @@
+import { displayDateTime } from "../../lib/display-date";
 import { LoadingState } from "../../components/loading-state";
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
@@ -169,7 +170,7 @@ function RunStrip({
             data-status={r.status}
             {...tipProps(() => ({
               title: STATUS_WORD[r.status],
-              sub: new Date(r.startedAt).toLocaleString(),
+              sub: displayDateTime(new Date(r.startedAt)),
               led: KIT_TONE[TONE[r.status]],
               rows: [
                 { label: "Checks", value: num(r.checks.length) },
@@ -760,7 +761,7 @@ export function ServiceContractsView(): ReactNode {
                 <StatusDot tone={TONE[r.status]} />
                 <span className={`sc-word ${TEXT[r.status]}`}>{STATUS_WORD[r.status]}</span>
                 <span className="ml-auto text-[12px] text-muted-foreground">
-                  {new Date(r.startedAt).toLocaleString()} · {num(r.finishedAt - r.startedAt)} ms
+                  {displayDateTime(new Date(r.startedAt))} · {num(r.finishedAt - r.startedAt)} ms
                 </span>
               </header>
               {r.checks.map((k, i) => (
@@ -1093,7 +1094,7 @@ function ContractPanel({
                   { label: "Limit", value: limit != null ? `${num(limit)} ms` : "—", mono: true },
                   { label: "Detail", value: k.detail },
                   ...(latest
-                    ? [{ label: "Run", value: new Date(latest.startedAt).toLocaleString() }]
+                    ? [{ label: "Run", value: displayDateTime(new Date(latest.startedAt)) }]
                     : []),
                 ]}
               />

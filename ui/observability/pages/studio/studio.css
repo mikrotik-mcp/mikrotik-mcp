@@ -79,7 +79,7 @@
 .studio nav button[aria-pressed="true"] {
   color: var(--trace);
   background: var(--sig-fill);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--trace) 28%, transparent);
+  box-shadow: var(--wash-shape) color-mix(in srgb, var(--trace) 28%, transparent);
 }
 .studio nav button:not([aria-pressed="true"]):hover {
   background: var(--glass-2);
@@ -255,7 +255,7 @@
 .studio-verdicts {
   padding: clamp(14px, 2cqw, 24px);
   background: var(--paper);
-  border: 1px solid var(--border);
+  box-shadow: var(--panel-depth);
   border-radius: 16px;
   min-width: 0;
 }
@@ -292,7 +292,7 @@
 }
 .studio-json:focus-within > div:last-child {
   border-radius: 8px;
-  box-shadow: 0 0 0 2px var(--chart-1);
+  box-shadow: 0 3px 14px -5px var(--chart-1);
 }
 .studio .rsc-editor-scroll {
   min-width: 0;
@@ -359,7 +359,7 @@
 .lab-view {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(245px, 28%, 330px);
-  border: 1px solid var(--border);
+  box-shadow: var(--panel-depth);
   border-radius: 18px;
   overflow: clip;
   isolation: isolate;

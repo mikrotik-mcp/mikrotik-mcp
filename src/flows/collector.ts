@@ -85,6 +85,7 @@ class FlowCollector {
   start(
     store: FlowBackend,
     port = DEFAULT_FLOW_PORT,
+    bindAddress?: string,
   ): Promise<{ ok: boolean; error?: string; port: number }> {
     if (this.socket) return Promise.resolve({ ok: true, port: this.port });
     this.reset();
@@ -103,14 +104,16 @@ class FlowCollector {
         }
       });
       socket.on("message", (msg, rinfo) => this.ingest(new Uint8Array(msg), rinfo.address));
-      socket.bind(port, () => {
+      const onListening = () => {
         this.socket = socket;
         this.startedAt = Date.now();
         this.flushTimer = setInterval(() => this.flush(), FLUSH_INTERVAL_MS);
         this.pruneTimer = setInterval(() => this.prune(), PRUNE_INTERVAL_MS);
         logger.info(`Flow collector listening on UDP ${port}`);
         resolve({ ok: true, port });
-      });
+      };
+      if (bindAddress) socket.bind(port, bindAddress, onListening);
+      else socket.bind(port, onListening);
     });
   }
 

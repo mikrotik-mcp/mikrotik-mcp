@@ -17,6 +17,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   Check,
+  ChevronDown,
   ChevronsUpDown,
   Lock,
   Power,
@@ -623,6 +624,7 @@ function CapsmanFabric({
   onFailed: (failed: boolean) => void;
 }): ReactNode {
   const [overview, setOverview] = useState<Overview | null>(null);
+  const [collapsedFloors, setCollapsedFloors] = useState(() => new Set<string>());
   const [weak, setWeak] = useState<WeakClient[]>([]);
   const [audit, setAudit] = useState<AuditPayload | null>(null);
   const [trends, setTrends] = useState<TrendsPayload | null>(null);
@@ -846,25 +848,47 @@ function CapsmanFabric({
           <div className="flex flex-col gap-3.5">
             {floors.map(([floor, radios]) => (
               <div key={floor} className="capsman-floor">
-                <div className="capsman-floor-head">
+                <button
+                  type="button"
+                  className="capsman-floor-head"
+                  aria-expanded={!collapsedFloors.has(floor)}
+                  onClick={() =>
+                    setCollapsedFloors((previous) => {
+                      const next = new Set(previous);
+                      if (next.has(floor)) next.delete(floor);
+                      else next.add(floor);
+                      return next;
+                    })
+                  }
+                >
                   <span className="capsman-section-label">
                     {floor === "?" ? "Unfloored" : `Floor ${floor}`}
+                    <ChevronDown size={14} aria-hidden="true" />
                   </span>
                   <span className="text-emphasis text-[20px] leading-[21px] font-semibold tabular-nums">
                     {radios.reduce((sum, r) => sum + r.clientCount, 0)}
                   </span>
                   <span className="monitor-hint">clients</span>
-                </div>
-                <div className="capsman-tiles kit-tips">
-                  {radios.map((r) => (
-                    <RadioTile
-                      key={r.radioId}
-                      radio={r}
-                      to={overview.proposedChannels[r.radioId]}
-                      overlaps={r.conflicts.map((id) => capOf.get(id) ?? id)}
-                    />
-                  ))}
-                </div>
+                </button>
+                {collapsedFloors.has(floor) ? (
+                  <div className="capsman-collapsed">
+                    <span>{plural(radios.length, "radio", "radios")}</span>
+                    <span>
+                      {radios.filter((radio) => radio.conflicts.length).length} with channel overlap
+                    </span>
+                  </div>
+                ) : (
+                  <div className="capsman-tiles kit-tips">
+                    {radios.map((r) => (
+                      <RadioTile
+                        key={r.radioId}
+                        radio={r}
+                        to={overview.proposedChannels[r.radioId]}
+                        overlaps={r.conflicts.map((id) => capOf.get(id) ?? id)}
+                      />
+                    ))}
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -1178,14 +1202,8 @@ function RadioTile({
   const busy = cpu != null && cpu >= 60;
   const tint = co ? "var(--destructive)" : load > 0.6 || busy ? "var(--warning)" : "var(--sig)";
   const mix = co ? 14 : load > 0.6 || busy ? 12 : Math.round(4 + load * 12);
-  const ring = co
-    ? "color-mix(in srgb, var(--destructive) 45%, transparent)"
-    : load > 0.6 || busy
-      ? "color-mix(in srgb, var(--warning) 35%, transparent)"
-      : "var(--line)";
   const style = {
-    background: `color-mix(in srgb, ${tint} ${mix}%, transparent)`,
-    boxShadow: `inset 0 0 0 1px ${ring}`,
+    background: `linear-gradient(115deg, color-mix(in srgb, ${tint} ${mix + 6}%, transparent), color-mix(in srgb, ${tint} ${mix}%, transparent))`,
   } as CSSProperties;
   return (
     <div
@@ -1308,7 +1326,7 @@ function RadioSpark({ s }: { s: RadioSeries }): ReactNode {
                 const before = s.points[i - 1];
                 const d = before ? p.clients - before.clients : null;
                 return {
-                  title: new Date(p.ts).toLocaleString(undefined, {
+                  title: new Date(p.ts).toLocaleString("en-GB", {
                     weekday: "short",
                     hour: "2-digit",
                     minute: "2-digit",

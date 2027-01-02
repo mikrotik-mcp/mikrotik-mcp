@@ -47,7 +47,7 @@ const metricViews = [
 export type MetricView = (typeof metricViews)[number]["value"];
 const displayCount = (value: number | null) => (value === null ? "—" : num(value));
 const stamp = (ts: number) =>
-  new Date(ts).toLocaleString(undefined, {
+  new Date(ts).toLocaleString("en-GB", {
     month: "short",
     day: "numeric",
     year: "numeric",
@@ -55,7 +55,7 @@ const stamp = (ts: number) =>
     minute: "2-digit",
   });
 const dayStamp = (ts: number, withYear = false) =>
-  new Date(ts).toLocaleDateString(undefined, {
+  new Date(ts).toLocaleDateString("en-GB", {
     month: "short",
     day: "numeric",
     year: withYear ? "numeric" : undefined,

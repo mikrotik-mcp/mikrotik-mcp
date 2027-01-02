@@ -1831,7 +1831,8 @@ export async function runDashboard(
   let dashboardStartedFlows = false;
   if (getConfig().flows.enabled && !getFlowCollector().running) {
     try {
-      const started = await getFlowCollector().start(await flowStore(), getConfig().flows.port);
+      const { port, bindAddress } = getConfig().flows;
+      const started = await getFlowCollector().start(await flowStore(), port, bindAddress);
       dashboardStartedFlows = started.ok;
       if (!started.ok) logger.warn(`[${SERVER_TAG}] Flow collector: ${started.error}`);
     } catch (e) {

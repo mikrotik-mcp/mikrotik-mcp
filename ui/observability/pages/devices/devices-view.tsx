@@ -39,6 +39,7 @@ import {
   formatMs,
   useStaggerIn,
 } from "../../components/monitoring-ui";
+import { DirectoryStatus } from "../clients/directory-status";
 import { api } from "../../services/api";
 import { num } from "../../lib/format";
 import { addDevice, duplicateDevice } from "../../../../src/config-device-draft";
@@ -464,7 +465,10 @@ export function DevicesView({
             devices={list}
             pulses={pulses}
             selectedName={selected?.name ?? null}
-            onSelectDevice={(name) => setPicked(name)}
+            onSelectDevice={(name) => {
+              if (!shown.some((device) => device.name === name)) clear();
+              setPicked(name);
+            }}
           />
         </MonitorPanel>
 
@@ -491,6 +495,12 @@ export function DevicesView({
             </div>
           }
         >
+          <DirectoryStatus
+            matches={shown.length}
+            total={list.length}
+            noun="routers"
+            onReset={query || filter !== "all" ? clear : undefined}
+          />
           <div ref={rowsRef}>
             {shown.length ? (
               <>
@@ -602,16 +612,7 @@ export function DevicesView({
                 </div>
               </>
             ) : (
-              <MonitorEmpty
-                compact
-                icon={<Search />}
-                title="No routers match"
-                action={
-                  <MonitorButton size="sm" onClick={clear}>
-                    Clear filters
-                  </MonitorButton>
-                }
-              >
+              <MonitorEmpty compact icon={<Search />} title="No routers match">
                 Try another name, address or status.
               </MonitorEmpty>
             )}

@@ -1,3 +1,4 @@
+import { displayDateTime } from "../../lib/display-date";
 import { JsonDraft } from "./source";
 import { Replay } from "./replay";
 import { validateIntent } from "../../../../src/automation/intent";
@@ -421,7 +422,7 @@ function Editor({
                       .reverse()
                       .map((v, i) => (
                         <button className="studio-path" key={i} onClick={() => inspect(v.at)}>
-                          {new Date(v.at).toLocaleString()}
+                          {displayDateTime(new Date(v.at))}
                           <strong>{v.state}</strong>
                         </button>
                       ))}

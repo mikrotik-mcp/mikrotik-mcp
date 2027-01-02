@@ -188,7 +188,7 @@ export function RoutingAddressBrowser({
               aria-pressed={list === name}
               className={cn(
                 "monitor-chip cursor-pointer",
-                list === name && "text-foreground shadow-[inset_0_0_0_1px_var(--sig)]",
+                list === name && "text-foreground bg-sig-soft",
               )}
               onClick={() => {
                 setList(list === name ? "" : name);
@@ -368,7 +368,7 @@ export function RoutingAddressBrowser({
             />
           </>
         )}
-        <span className="rounded px-[5px] py-px font-mono text-[11px] text-muted-foreground shadow-[inset_0_0_0_1px_var(--line-2)]">
+        <span className="rounded px-[5px] py-px font-mono text-[11px] text-muted-foreground bg-muted">
           40 per page
         </span>
       </div>

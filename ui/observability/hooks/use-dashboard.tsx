@@ -24,7 +24,7 @@ import { useThemeToggle } from "../components/beui/registry/components/motion/th
 import type { ViewId } from "../routing/navigation";
 import { parseViewHash, viewGroup, VIEWS } from "../routing/navigation";
 import type { FeedWindow } from "../pages/feed/feed-analysis";
-import { mergeFeed, ranges } from "../pages/feed/feed-analysis";
+import { feedWindowStart, mergeFeed } from "../pages/feed/feed-analysis";
 import { useFeedMotion } from "../pages/feed/feed-motion";
 import type { MonitorPageInfo } from "../components/monitoring-ui";
 import { withoutVeyr } from "../pages/feed/feed-veyr";
@@ -43,11 +43,24 @@ import type {
   ToolEvent,
   TopologyPayload,
 } from "../types";
-import { useNavigate, useMatches } from "@tanstack/react-router";
+import { observe } from "../app/observations";
+import type { BufferMap } from "../app/observations";
+import { useLocation, useNavigate, useMatches } from "@tanstack/react-router";
 import { HelpPanel } from "../components/navigation/help-panel";
 import { reloadServer } from "../components/navigation/reload-server";
 import { download } from "../lib/download";
+
+const EMPTY_FILTER: Filter = { tool: "", risk: "", device: "", status: "", q: "" };
+
 export function useDashboardState() {
+  const calls = useLocation({
+    select: (location) =>
+      location.pathname === "/feed" ? location.state.overviewCalls : undefined,
+  });
+  const restoredWindow = useLocation({
+    select: (location) =>
+      location.pathname === "/overview" ? location.state.overview?.windowMs : undefined,
+  });
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useSidebarCollapsed();
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -55,10 +68,29 @@ export function useDashboardState() {
   const theme = useThemeToggle({ variant: "circle" });
   const [stats, setStats] = useState<Stats | null>(null);
   const [meta, setMeta] = useState<Meta | null>(null);
-  const [devices, setDevices] = useState<DevicesPayload | null>(null);
+  const [{ devices, topology, buffers }, updateNetwork] = useState<{
+    devices: DevicesPayload | null;
+    topology: TopologyPayload | null;
+    buffers: BufferMap;
+  }>(() => ({ devices: null, topology: null, buffers: new Map() }));
+  const setDevices = useCallback((fleet: DevicesPayload) => {
+    const now = Date.now();
+    updateNetwork((prev) => ({
+      ...prev,
+      devices: fleet,
+      buffers: observe(prev.buffers, fleet, prev.topology, now),
+    }));
+  }, []);
+  const setTopology = useCallback((graph: TopologyPayload | null) => {
+    const now = Date.now();
+    updateNetwork((prev) => ({
+      ...prev,
+      topology: graph,
+      buffers: prev.devices ? observe(prev.buffers, prev.devices, graph, now) : prev.buffers,
+    }));
+  }, []);
   const [sshPool, setSshPool] = useState<SSHPoolPayload | null>(null);
   const whatsNew = useWhatsNew(meta?.version);
-  const [topology, setTopology] = useState<TopologyPayload | null>(null);
   const [topologyLoading, setTopologyLoading] = useState(true);
   const [config, setConfig] = useState<Record<string, unknown> | null>(null);
   const [editingConfig, setEditingConfig] = useState(false);
@@ -69,10 +101,11 @@ export function useDashboardState() {
   const { panel: feedPanel, mark: markArrival } = useFeedMotion(feed);
   const backlogRequest = useRef<AbortController | null>(null);
   const duringLoad = useRef<ToolEvent[]>([]);
-  const [feedWindow, setFeedWindow] = useState<FeedWindow>("all");
+  const [feedWindow, setFeedWindow] = useState<FeedWindow>(calls?.period ?? "all");
   const [feedClock, setFeedClock] = useState(() => Date.now());
   const [feedLoading, setFeedLoading] = useState(true);
-  const [windowMs, setWindowMs] = useState(3_600_000);
+  const [defaultWindow, setWindowMs] = useState(3_600_000);
+  const windowMs = restoredWindow ?? defaultWindow;
   // The Live Feed row limit is a real config value (`dashboard.feedLimit`), so it
   // shows in the effective config and the config editor and is shared by every
   // viewer. Derive it from the loaded config; the Config-page control persists a
@@ -112,13 +145,19 @@ export function useDashboardState() {
   // Per-device counter bumped on each live event — feeds the connectivity graph's
   // round-trip "burst" so a new tool call visibly travels out and back.
   const [pulses, setPulses] = useState<Record<string, number>>({});
-  const [filter, setFilter] = useState<Filter>({
-    tool: "",
-    risk: "",
-    device: "",
-    status: "",
-    q: "",
-  });
+  const [filter, setFilter] = useState<Filter>(calls?.filter ?? EMPTY_FILTER);
+  // Restore a drill-down on Back or Forward. Ordinary navigation never inherits
+  // the previous node, task or pending destructive selection.
+  const [appliedCalls, setAppliedCalls] = useState(calls);
+  if (calls !== appliedCalls) {
+    setAppliedCalls(calls);
+    setFeedWindow(calls?.period ?? "all");
+    setFilter(calls?.filter ?? EMPTY_FILTER);
+    setTaskFilter("");
+    setInspected(null);
+    setSelectedIds(new Set());
+    setConfirmingDelete(false);
+  }
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -129,7 +168,12 @@ export function useDashboardState() {
   const navigate = useNavigate();
   const setView = useCallback(
     (next: ViewId) => {
-      void navigate({ to: `/${next}` });
+      void navigate({
+        to: `/${next}`,
+        viewTransition:
+          document.documentElement.dataset.motion !== "minimal" &&
+          !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+      });
     },
     [navigate],
   );
@@ -162,24 +206,47 @@ export function useDashboardState() {
       return next;
     });
 
-  // Live stream → prepend to feed (unless paused) and pulse the device's link.
+  // Batch bursts into one render. Keep receiving task updates even when the journal is paused.
+  const queue = useRef<ToolEvent[]>([]);
+  const scheduled = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (scheduled.current !== null) clearTimeout(scheduled.current);
+      scheduled.current = null;
+      queue.current = [];
+    },
+    [],
+  );
   useLiveStream(
     useCallback(
       (e: ToolEvent) => {
         if (e.taskId || e.tool === "task_session")
           window.dispatchEvent(new CustomEvent("task-update", { detail: e }));
         if (pausedRef.current) return;
-        setLastLiveEvent(e);
-        setLastLiveEventAt(Date.now());
-        markArrival(e);
         if (backlogRequest.current && !backlogRequest.current.signal.aborted) {
           duringLoad.current.push(e);
           if (duringLoad.current.length > FEED_CAP) duringLoad.current.shift();
         }
-        setFeedClock(Date.now());
-        setFeed((f) => (f.some((row) => row.id === e.id) ? f : [e, ...f].slice(0, FEED_CAP)));
-        const dev = e.device;
-        if (dev) setPulses((p) => ({ ...p, [dev]: (p[dev] ?? 0) + 1 }));
+        queue.current.push(e);
+        if (queue.current.length > FEED_CAP) queue.current.shift();
+        if (scheduled.current !== null) return;
+        scheduled.current = setTimeout(() => {
+          scheduled.current = null;
+          const batch = queue.current;
+          queue.current = [];
+          if (pausedRef.current || !batch.length) return;
+          const now = Date.now();
+          setLastLiveEvent(batch[batch.length - 1]!);
+          setLastLiveEventAt(now);
+          setFeedClock(now);
+          for (const event of batch) markArrival(event);
+          setFeed((current) => mergeFeed(batch, current, FEED_CAP));
+          setPulses((current) => {
+            const next = { ...current };
+            for (const { device } of batch) if (device) next[device] = (next[device] ?? 0) + 1;
+            return next;
+          });
+        }, 50);
       },
       [markArrival],
     ),
@@ -190,11 +257,11 @@ export function useDashboardState() {
   // opened elsewhere fetches the individual call by ID.
   const fullFeed = view === "feed";
   useEffect(() => {
-    if (!fullFeed || paused) return;
+    if ((!fullFeed && view !== "overview") || paused) return;
     setFeedClock(Date.now());
     const timer = setInterval(() => setFeedClock(Date.now()), 15000);
     return () => clearInterval(timer);
-  }, [fullFeed, paused]);
+  }, [fullFeed, paused, view]);
   const taskQuery = fullFeed && taskFilter ? `&taskId=${encodeURIComponent(taskFilter)}` : "";
   const loadBacklog = useCallback(() => {
     if (paused) return;
@@ -281,40 +348,62 @@ export function useDashboardState() {
   }, [loadBacklog]);
 
   // Analytics + devices polling.
-  const refreshStats = useCallback(() => {
-    void api<Stats>(`/api/stats?window=${windowMs}&buckets=24`)
-      .then((value) => {
-        setStats(value);
-        setStatsAt(Date.now());
-      })
-      .catch(() => {});
-  }, [windowMs]);
   useEffect(() => {
+    const request = new AbortController();
+    let statsPending = false;
+    let topologyPending = false;
     const fetchAll = (): void => {
-      refreshStats();
-      void api<Meta>("/api/meta")
+      const signal = AbortSignal.any([request.signal, AbortSignal.timeout(10_000)]);
+      if (!statsPending) {
+        statsPending = true;
+        void api<Stats>(`/api/stats?window=${windowMs}&buckets=24`, signal)
+          .then((value) => {
+            if (signal.aborted) return;
+            setStats(value);
+            setStatsAt(Date.now());
+          })
+          .catch(() => {})
+          .finally(() => {
+            statsPending = false;
+          });
+      }
+      void api<Meta>("/api/meta", signal)
         .then(setMeta)
         .catch(() => {});
-      void api<DevicesPayload>("/api/devices")
+      void api<DevicesPayload>("/api/devices", signal)
         .then(setDevices)
         .catch(() => {});
-      void api<SSHPoolPayload>("/api/ssh-pool")
+      void api<SSHPoolPayload>("/api/ssh-pool", signal)
         .then((value) => {
           setSshPool(value);
           setPoolAt(Date.now());
         })
         .catch(() => {});
-      void api<TopologyPayload>("/api/topology")
-        .then(setTopology)
-        .catch(() => {})
-        .finally(() => setTopologyLoading(false));
+      if (!topologyPending) {
+        topologyPending = true;
+        void api<TopologyPayload>("/api/topology", signal)
+          .then((graph) => {
+            if (!signal.aborted) setTopology(graph);
+          })
+          .catch(() => {
+            // An unverified cached address must not keep a client's traffic query alive.
+            if (!request.signal.aborted) setTopology(null);
+          })
+          .finally(() => {
+            topologyPending = false;
+            if (!request.signal.aborted) setTopologyLoading(false);
+          });
+      }
     };
     fetchAll();
     const t = setInterval(() => {
       if (!pausedRef.current && !document.hidden) fetchAll();
     }, 4000);
-    return () => clearInterval(t);
-  }, [refreshStats]);
+    return () => {
+      request.abort();
+      clearInterval(t);
+    };
+  }, [windowMs, setDevices, setTopology]);
   useEffect(() => {
     const load = (): void =>
       void api<Record<string, unknown>>("/api/config")
@@ -328,14 +417,17 @@ export function useDashboardState() {
   }, []);
 
   // Toggle a device enabled/disabled and refresh the device list.
-  const toggleDevice = useCallback((name: string, disabled: boolean): void => {
-    void postJson<DevicesPayload>("/api/devices/toggle", { device: name, disabled })
-      .then((r) => {
-        setDevices(r);
-        toast.success(`Device ${name} ${disabled ? "disabled" : "enabled"}`);
-      })
-      .catch(() => toast.error(`Could not ${disabled ? "disable" : "enable"} ${name}`));
-  }, []);
+  const toggleDevice = useCallback(
+    (name: string, disabled: boolean): void => {
+      void postJson<DevicesPayload>("/api/devices/toggle", { device: name, disabled })
+        .then((r) => {
+          setDevices(r);
+          toast.success(`Device ${name} ${disabled ? "disabled" : "enabled"}`);
+        })
+        .catch(() => toast.error(`Could not ${disabled ? "disable" : "enable"} ${name}`));
+    },
+    [setDevices],
+  );
 
   // Probe a device now / drop-and-reconnect its pooled SSH connection. Both hit
   // the server, which refreshes the cached health and returns the full device
@@ -356,7 +448,7 @@ export function useDashboardState() {
         toast.error(`Could not ${kind === "reconnect" ? "reconnect to" : "test"} ${name}`);
       }
     },
-    [],
+    [setDevices],
   );
   const testDevice = useCallback((name: string) => probeAction("test", name), [probeAction]);
   const reconnectDevice = useCallback(
@@ -433,10 +525,7 @@ export function useDashboardState() {
     return () => window.removeEventListener("keydown", h);
   }, []);
 
-  const feedStart =
-    feedWindow === "all"
-      ? -Infinity
-      : (Math.floor(feedClock / 60000) + 1) * 60000 - ranges[feedWindow];
+  const feedStart = feedWindowStart(feedWindow, feedClock);
   const [showVeyr, setShowVeyr] = useState(() => {
     try {
       return localStorage.getItem("mt-feed-show-veyr") === "1";
@@ -488,7 +577,8 @@ export function useDashboardState() {
     setInspected(null);
     setConfirmingDelete(false);
     setFeedWindow("all");
-    setFilter({ tool: "", risk: "", device: "", status: "", q: "" });
+    setFilter(EMPTY_FILTER);
+    if (calls) void navigate({ to: "/feed", replace: true, resetScroll: false });
   }
 
   // Errors + ok/error split derived from the live `feed` (the same data the
@@ -749,6 +839,7 @@ export function useDashboardState() {
     reconnectDevice,
     probeCapabilities,
     topology,
+    buffers,
     topologyLoading,
     config,
     editingConfig,

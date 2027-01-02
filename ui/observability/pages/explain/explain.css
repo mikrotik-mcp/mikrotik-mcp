@@ -38,7 +38,7 @@
 
 /* The exposure panel: a failure-colour outline only, and an LED before its title. */
 .explain .monitor-panel[data-tone="bad"] {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--destructive) 45%, transparent);
+  box-shadow: var(--wash-shape) color-mix(in srgb, var(--destructive) 45%, transparent);
 }
 .explain .monitor-panel-title:has(> .explain-title-led) {
   display: flex;
@@ -188,8 +188,7 @@
   align-items: baseline;
   gap: 10px;
   margin-left: -5px;
-  border-left: 1px solid transparent;
-  border-radius: 0 8px 8px 0;
+  border-radius: 8px;
   padding: 5px 10px;
   color: var(--muted-foreground);
   font-size: 12.5px;
@@ -202,8 +201,7 @@
 }
 .explain-doc-toc button:hover,
 .explain-doc-toc button:focus-visible {
-  border-left-color: var(--sig);
-  background: var(--glass-2);
+  background: var(--sig-soft);
   color: var(--text-emphasis);
 }
 .explain-doc-toc i,
@@ -282,7 +280,7 @@
 .explain-doc-page code {
   border-radius: 6px;
   background: var(--glass-2);
-  box-shadow: inset 0 0 0 1px var(--line);
+  box-shadow: none;
   padding: 1px 6px;
   color: var(--text-emphasis);
   font: 400 11.5px var(--font-mt);
@@ -292,7 +290,7 @@
   overflow-wrap: anywhere;
   border-radius: 12px;
   background: var(--glass-2);
-  box-shadow: inset 0 0 0 1px var(--line);
+  box-shadow: none;
   padding: 12px 14px;
   font: 400 12px/19px var(--font-mt);
 }
@@ -344,7 +342,7 @@
 .explain-doc-page .wn-table-wrap {
   overflow-wrap: anywhere;
   border-radius: 12px;
-  box-shadow: inset 0 0 0 1px var(--line);
+  box-shadow: none;
 }
 .explain-doc-page table {
   width: 100%;
@@ -389,7 +387,7 @@
   gap: 6px;
   border-radius: 999px;
   background: color-mix(in oklab, var(--sev) 14%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--sev) 40%, transparent);
+  box-shadow: var(--wash-shape) color-mix(in oklab, var(--sev) 40%, transparent);
   padding: 1px 9px 1px 7px;
   color: var(--sev);
   font: 500 11px/18px var(--font-mt);
@@ -438,7 +436,7 @@
   height: 10px;
   border-radius: 3px;
   background: color-mix(in oklab, var(--k) 30%, transparent);
-  box-shadow: inset 0 0 0 1px var(--k);
+  box-shadow: var(--wash-shape) var(--k);
 }
 .explain-flow-legend [data-kind="off"] i {
   opacity: 0.45;
@@ -467,7 +465,7 @@
   background:
     radial-gradient(circle at 1px 1px, var(--line-2) 1px, transparent 1.5px) 0 0 / 22px 22px,
     var(--glass);
-  box-shadow: inset 0 0 0 1px var(--line);
+  box-shadow: none;
   padding: 10px;
 }
 .explain-flow-canvas svg {

@@ -30,7 +30,7 @@
   .jt-layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--density);
-    grid-template-rows: auto var(--jt-height);
+    grid-template-rows: auto fit-content(var(--jt-height));
     column-gap: 20px;
     row-gap: 16px;
   }
@@ -71,7 +71,7 @@
   }
   .jt-toggle.monitor-seg {
     background: var(--glass);
-    box-shadow: inset 0 0 0 1px var(--line);
+    box-shadow: none;
     border-radius: 20px;
     gap: 0;
   }
@@ -96,7 +96,7 @@
   .jt .jt-chip.monitor-btn,
   .jt .jt-date.monitor-btn {
     background: var(--glass);
-    box-shadow: inset 0 0 0 1px var(--line);
+    box-shadow: none;
     font: 11.5px var(--font-mt);
     font-variant-numeric: tabular-nums;
     color: var(--foreground);
@@ -124,14 +124,14 @@
   }
   .jt .jt-chip.monitor-btn[aria-pressed="true"] {
     background: color-mix(in srgb, var(--ink) 17%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 70%, transparent);
+    box-shadow: var(--wash-shape) color-mix(in srgb, var(--ink) 70%, transparent);
   }
   .jt .jt-chip[aria-pressed="true"] small {
     color: inherit;
   }
   .jt .jt-chip.monitor-btn:hover,
   .jt .jt-date.monitor-btn:hover {
-    box-shadow: inset 0 0 0 1px var(--ink, var(--success));
+    box-shadow: var(--wash-shape) var(--ink, var(--success));
     background: var(--glass-2);
   }
   .jt-density {
@@ -252,7 +252,7 @@
     height: 8px;
     border-radius: 100%;
     background: var(--ink);
-    box-shadow: 0 0 0 2px var(--background);
+    box-shadow: 0 3px 14px -5px var(--background);
   }
   .jt-row[data-group="true"] .jt-marker {
     width: 6px;
@@ -296,7 +296,7 @@
     line-height: 16px;
     flex: none;
     background: color-mix(in srgb, var(--ink) 15%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 42%, transparent);
+    box-shadow: var(--wash-shape) color-mix(in srgb, var(--ink) 42%, transparent);
     color: color-mix(in srgb, var(--ink) 85%, var(--foreground));
     font-weight: 550;
   }
@@ -376,7 +376,7 @@
     }
     .jt-layout {
       grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: auto auto var(--jt-height);
+      grid-template-rows: auto auto fit-content(var(--jt-height));
       row-gap: 10px;
     }
     .jt-head {

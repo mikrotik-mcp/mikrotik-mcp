@@ -49,7 +49,7 @@
 .err-list {
   border-radius: 18px;
   background: var(--card);
-  border: 1px solid var(--line);
+  box-shadow: var(--panel-depth);
   overflow: clip;
 }
 .err-overview {
@@ -148,7 +148,7 @@
 .err-sources .monitor-btn[aria-pressed="true"] {
   color: var(--err-accent);
   background: color-mix(in srgb, currentColor 10%, transparent);
-  box-shadow: inset 0 0 0 1px currentColor;
+  box-shadow: var(--wash-shape) currentColor;
 }
 .err-history {
   padding: 20px var(--err-pad) 22px;
@@ -219,7 +219,7 @@
   left: 50%;
   transform: translate(-50%, -40%);
   background: var(--err-light);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--err-light) 16%, transparent);
+  box-shadow: 0 3px 14px -5px color-mix(in srgb, var(--err-light) 16%, transparent);
 }
 .err-ticks {
   position: relative;

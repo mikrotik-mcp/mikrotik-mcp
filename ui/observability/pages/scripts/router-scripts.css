@@ -36,7 +36,7 @@
   max-height: 58vh;
 }
 .rsc-editor {
-  border: 1px solid var(--border);
+  box-shadow: var(--panel-depth);
   border-radius: 12px;
 
   background: var(--background);
@@ -102,7 +102,7 @@
   flex-direction: column;
   gap: 10px;
   padding: 16px;
-  border: 1px solid var(--border);
+  box-shadow: var(--panel-depth);
   border-radius: 11px;
   background:
     linear-gradient(125deg, color-mix(in srgb, var(--ink) 6%, transparent), transparent 65%),
@@ -168,11 +168,19 @@
   grid-template-columns: 1fr;
 }
 .rsc-jobs .rsc-record {
-  border-left: 3px solid var(--ink);
+  background-image: linear-gradient(
+    105deg,
+    color-mix(in srgb, var(--ink) 10%, transparent),
+    transparent 85%
+  );
 }
 .rsc-value {
   background: var(--background);
-  border-inline-start: 2px solid var(--ink);
+  background-image: linear-gradient(
+    105deg,
+    color-mix(in srgb, var(--ink) 10%, transparent),
+    transparent 85%
+  );
   padding: 10px 12px;
   white-space: pre-wrap;
   font: 12px/1.5 var(--font-mono, monospace);
@@ -216,7 +224,6 @@
 }
 .rsc-studio .rsc-editor {
   box-shadow: 0 6px 24px #0002;
-  border-top: 2px solid var(--sig);
 }
 .rsc-studio .rsc-editor > div {
   min-height: min(36vh, 340px);
@@ -239,9 +246,6 @@
 }
 .rsc-revisions nav small {
   color: var(--muted-foreground);
-}
-.rsc-revisions [aria-pressed="true"] {
-  border-color: var(--sig);
 }
 .rsc-revisions section {
   min-width: 0;
@@ -294,13 +298,13 @@
 }
 .rsc-revisions nav .monitor-btn[aria-pressed="true"] {
   background: color-mix(in srgb, var(--sig) 9%, var(--card));
-  border-inline-start: 3px solid var(--sig);
+  box-shadow: var(--wash-sig);
 }
 .rsc-revisions nav strong {
   font: 600 14px var(--font-mono, monospace);
 }
 .rsc-preview {
-  border: 1px solid var(--border);
+  box-shadow: var(--panel-depth);
   border-radius: 12px;
   background: var(--background);
   overflow: hidden;
@@ -517,7 +521,7 @@
 .rsc-editor .cm-tooltip-autocomplete {
   background: var(--card);
   color: var(--foreground);
-  border: 1px solid var(--border);
+  box-shadow: var(--panel-depth);
   border-radius: 6px;
 }
 .rsc-editor .cm-tooltip-autocomplete ul li[aria-selected] {
@@ -558,7 +562,7 @@
   display: grid;
   gap: 12px;
   padding: 14px;
-  border: 1px solid var(--border);
+  box-shadow: var(--panel-depth);
   border-radius: 12px;
   background: var(--card);
 }
@@ -583,8 +587,9 @@
 }
 .rsc-policy-groups fieldset {
   min-width: 0;
-  border-inline-start: 2px solid var(--border);
-  padding-inline-start: 8px;
+  border-radius: 10px;
+  background: var(--overlay-03);
+  padding: 8px;
 }
 .rsc-policy-groups legend {
   font-size: 12px;
@@ -609,7 +614,7 @@
   grid-template-columns: minmax(0, 1fr) minmax(50px, 0.55fr) minmax(0, 1fr);
   align-items: center;
   padding: clamp(12px, 3vw, 26px);
-  border: 1px solid var(--border);
+  box-shadow: var(--panel-depth);
   border-radius: 14px;
   background:
     radial-gradient(

@@ -1,3 +1,4 @@
+import { displayDateTime, displayDatesInText } from "../../lib/display-date";
 import { PanelScrollArea } from "../../app/dashboard-scroll";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import qrcode from "qrcode-generator";
@@ -27,6 +28,7 @@ import {
   Segmented,
   StatusBadge,
 } from "../../components/monitoring-ui";
+import { DirectoryStatus } from "../clients/directory-status";
 import { WireguardTraffic, ratePoint, trafficBytes } from "./wireguard-traffic";
 import type { Peer, TrafficSample } from "./wireguard-traffic";
 import type { ThroughputPoint } from "../bandwidth/bandwidth-chart";
@@ -389,6 +391,19 @@ function PeerWorkspace({
                 placeholder="Search name, interface, IP or comment"
               />
             </div>
+            <DirectoryStatus
+              matches={visible.length}
+              total={peers.length}
+              noun="peers"
+              onReset={
+                query || scope !== "all"
+                  ? () => {
+                      setScope("all");
+                      setQuery("");
+                    }
+                  : undefined
+              }
+            />
             <PanelScrollArea orientation="horizontal">
               <div className="wgu-scroll">
                 <table className="wgu-table">
@@ -489,7 +504,7 @@ function PeerWorkspace({
                               data-label="Last handshake"
                               title={
                                 p.handshakeAt != null
-                                  ? new Date(p.handshakeAt).toLocaleString()
+                                  ? displayDateTime(new Date(p.handshakeAt))
                                   : undefined
                               }
                             >
@@ -512,7 +527,7 @@ function PeerWorkspace({
                                   : p.expired
                                     ? "Expired"
                                     : p.expires
-                                      ? `Until ${p.expires}`
+                                      ? `Until ${displayDatesInText(p.expires)}`
                                       : p.managed
                                         ? "Managed"
                                         : "Router peer"}
@@ -585,7 +600,7 @@ function PeerWorkspace({
                 value:
                   selected.handshakeAt == null
                     ? "Not reported"
-                    : new Date(selected.handshakeAt).toLocaleString(),
+                    : displayDateTime(new Date(selected.handshakeAt)),
               },
               { label: "Received", value: trafficBytes(selected.rx) },
               { label: "Sent", value: trafficBytes(selected.tx) },
@@ -593,7 +608,7 @@ function PeerWorkspace({
                 label: "Access",
                 value: selected.disabled ? "Disabled" : selected.expired ? "Expired" : "Enabled",
               },
-              { label: "Expires", value: selected.expires ?? "No end date" },
+              { label: "Expires", value: displayDatesInText(selected.expires ?? "No end date") },
             ]}
           />
         </RowDrawer>

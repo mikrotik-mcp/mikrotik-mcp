@@ -9,6 +9,7 @@
  * live one opens the review dialog (Cfg-Txn-Review), where it can be aborted.
  * Live updates ride the shared `/api/stream` socket (message type `txn`).
  */
+import { displayDateTime } from "../../lib/display-date";
 import "./transactions.css";
 import type { KeyboardEvent, ReactNode } from "react";
 import { useCallback, useEffect, useState } from "react";
@@ -37,7 +38,7 @@ import type { TxnEvent, TxnParticipant, TxnRecord, TxnStage, TxnTerminalState } 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
 function clock(ms: number): string {
-  return new Date(ms).toLocaleString();
+  return displayDateTime(new Date(ms));
 }
 
 function ago(ms: number): string {

@@ -8,6 +8,7 @@ import {
 } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent, ReactNode } from "react";
 import { arrayMove } from "@dnd-kit/sortable";
+import { SidebarLight } from "./sidebar-light";
 import { PinBoard, usePinShortcuts } from "../components/navigation/pinned-navigation";
 import { createPortal } from "react-dom";
 import {
@@ -18,6 +19,7 @@ import {
   Archive,
   Waypoints,
   Layers,
+  LayoutGrid,
   Menu,
   Network,
   PanelLeft,
@@ -75,7 +77,11 @@ export const GROUP_ICONS: Record<string, LucideIcon> = {
 };
 
 export function motionAllowed(): boolean {
-  return typeof window !== "undefined" && !window.matchMedia?.(REDUCE_MOTION).matches;
+  return (
+    typeof window !== "undefined" &&
+    document.documentElement.dataset.motion !== "minimal" &&
+    !window.matchMedia?.(REDUCE_MOTION).matches
+  );
 }
 
 export function useMediaQuery(query: string): boolean {
@@ -134,7 +140,7 @@ const FOCUSABLE =
 function focusables(root: HTMLElement | null): HTMLElement[] {
   return root
     ? [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-        (node) => !node.closest("[hidden], [inert]"),
+        (node) => !node.closest("[hidden], [inert]") && node.getClientRects().length > 0,
       )
     : [];
 }
@@ -182,7 +188,7 @@ interface SidebarProps {
   /** Icon-only server controls for the rail. */
   compactControls?: ReactNode;
   collapsed?: boolean;
-  /** Unused by the sidebar itself: the header's button collapses it. Kept for callers. */
+  /** The header and compact rail can both expand the section panel. */
   onToggleCollapsed?: () => void;
   mobileOpen?: boolean;
   /** Opens the search palette. */
@@ -206,6 +212,7 @@ export function DashboardSidebar(props: SidebarProps): ReactNode {
     controls,
     compactControls,
     collapsed = false,
+    onToggleCollapsed,
     mobileOpen = false,
     onSearch,
   } = props;
@@ -252,7 +259,7 @@ export function DashboardSidebar(props: SidebarProps): ReactNode {
     // Scroll this viewport only: scrollIntoView would also move the dashboard.
     if (link.bottom > bounds.bottom) viewport.scrollTop += link.bottom - bounds.bottom + 12;
     else if (link.top < bounds.top) viewport.scrollTop += link.top - bounds.top - 12;
-  }, [view, collapsed, isMobile, mobileOpen]);
+  }, [view, collapsed, isMobile, mobileOpen, section.id, section.pinned]);
 
   // A desktop resize must not leave an invisible modal trapping keyboard focus.
   useEffect(() => {
@@ -451,10 +458,12 @@ export function DashboardSidebar(props: SidebarProps): ReactNode {
             {releaseAvailable && <span className="shell-dot" data-tone="int" />}v{version}
           </button>
         )}
+        {drawer && <ThemeToggle className="ib" />}
         {drawer && (
           <button
             type="button"
             className="ib"
+            data-sheet-close=""
             aria-label="Close navigation"
             onClick={() => onMobileOpenChange(false)}
           >
@@ -474,7 +483,6 @@ export function DashboardSidebar(props: SidebarProps): ReactNode {
         <kbd className="kbd2">{shortcutLabel("K")}</kbd>
       </button>
       <SectionBrowser
-        key={view}
         pinCount={pins.length}
         instance={instance}
         group={currentSection}
@@ -523,9 +531,11 @@ export function DashboardSidebar(props: SidebarProps): ReactNode {
                   <Pin aria-hidden="true" /> Pinned
                 </button>
               )}
-              <span className="shell-pin-keys">
-                {pins.length === 1 ? "press 1" : `press 1 to ${Math.min(pins.length, 9)}`}
-              </span>
+              {!drawer && (
+                <span className="shell-pin-keys">
+                  {pins.length === 1 ? "press 1" : `press 1 to ${Math.min(pins.length, 9)}`}
+                </span>
+              )}
             </div>
             <PinBoard pins={pins} move={movePin} renderRow={pinnedRow} />
           </section>
@@ -580,12 +590,60 @@ export function DashboardSidebar(props: SidebarProps): ReactNode {
     </div>
   );
 
-  if (isMobile)
+  if (isMobile) {
+    // The dock shares the pin board's order. Defaults fill only vacant positions.
+    const shortcuts = [...new Set<ViewId>([...pins, "overview", "devices", "feed"])].slice(0, 3);
+    const position = shortcuts.indexOf(view);
     return (
-      <MobileDrawer open={mobileOpen} onClose={() => onMobileOpenChange(false)}>
-        {expandedMenu(true)}
-      </MobileDrawer>
+      <>
+        <nav className="shell-mobile-dock" aria-label="Quick navigation">
+          <span
+            className="mobile-dock-selection"
+            style={{
+              transform: `translateX(${(position < 0 || mobileOpen ? 3 : position) * 100}%)`,
+            }}
+            aria-hidden="true"
+          />
+          {shortcuts.map((id) => {
+            const item = VIEWS.find((page) => page.id === id)!;
+            return (
+              <a
+                key={id}
+                href={`#${id}`}
+                title={item.label}
+                aria-label={pageLabel(item)}
+                aria-current={view === id ? "page" : undefined}
+                onClick={(event) => {
+                  if (!plainClick(event)) return;
+                  event.preventDefault();
+                  choose(id);
+                }}
+              >
+                {renderIcon(id)}
+                <span>{item.label}</span>
+              </a>
+            );
+          })}
+          <button
+            type="button"
+            id="shell-dock-more"
+            aria-label="More pages"
+            aria-haspopup="dialog"
+            aria-expanded={mobileOpen}
+            aria-controls={mobileOpen ? "shell-navigation-sheet" : undefined}
+            data-current={position < 0 || mobileOpen || undefined}
+            onClick={() => onMobileOpenChange(true)}
+          >
+            <LayoutGrid aria-hidden="true" />
+            <span>More</span>
+          </button>
+        </nav>
+        <MobileDrawer open={mobileOpen} onClose={() => onMobileOpenChange(false)}>
+          {expandedMenu(true)}
+        </MobileDrawer>
+      </>
     );
+  }
 
   if (!collapsed)
     return (
@@ -596,6 +654,7 @@ export function DashboardSidebar(props: SidebarProps): ReactNode {
         data-state="expanded"
       >
         {expandedMenu(false)}
+        <SidebarLight />
         <PaneDivider pane={sidebar} label="Resize navigation" controls="desktop-nav-content" />
       </nav>
     );
@@ -603,6 +662,7 @@ export function DashboardSidebar(props: SidebarProps): ReactNode {
   const pinnedViews = pins.map((id) => VIEWS.find((item) => item.id === id)!);
   return (
     <nav className="shell-sidebar sb rail" aria-label="Dashboard navigation" data-state="collapsed">
+      <SidebarLight />
       <div className="sb-top">
         <a
           href="#overview"
@@ -674,6 +734,20 @@ export function DashboardSidebar(props: SidebarProps): ReactNode {
         </div>
       </ScrollArea>
       <div className="rail-foot">
+        {onToggleCollapsed && (
+          <button
+            type="button"
+            className="ri"
+            aria-label="Show section panel"
+            title={`Show section panel (${shortcutLabel("B")})`}
+            onClick={() => {
+              onToggleCollapsed();
+              requestAnimationFrame(() => document.getElementById("desktop-nav-search")?.focus());
+            }}
+          >
+            <PanelLeft aria-hidden="true" />
+          </button>
+        )}
         <span
           className="ri"
           role="img"
@@ -832,14 +906,16 @@ function RailGroup({
             <b>{group.label}</b>
             <small>{group.description}</small>
           </div>
-          <div className="nav">{children}</div>
+          <ScrollArea className="fly-pages">
+            <div className="nav">{children}</div>
+          </ScrollArea>
         </div>
       )}
     </div>
   );
 }
 
-/** The phone menu: a modal sheet from the left with a scrim. */
+/** Keep the sheet mounted through its exit without trapping focus during dismissal. */
 function MobileDrawer({
   open,
   onClose,
@@ -861,7 +937,7 @@ function MobileDrawer({
       return;
     }
     const exit = [
-      animate(panelRef.current, { x: ["0%", "-100%"], duration: 200, ease: "inQuart" }),
+      animate(panelRef.current, { y: ["0%", "100%"], duration: 200, ease: "inQuart" }),
       animate(scrimRef.current!, {
         opacity: [1, 0],
         duration: 200,
@@ -873,9 +949,13 @@ function MobileDrawer({
     };
   }, [open, mounted]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return;
     const body = document.body;
+    const opener = document.activeElement as HTMLElement | null;
+    const workspace = document.querySelector<HTMLElement>(".dashboard-shell");
+    const wasInert = workspace?.inert;
+    if (workspace) workspace.inert = true;
     const scrollY = window.scrollY;
     const previous = {
       left: body.style.left,
@@ -891,19 +971,25 @@ function MobileDrawer({
       right: "0",
       overflow: "hidden",
     });
-    const frame = requestAnimationFrame(() => focusables(panelRef.current)[0]?.focus());
+    panelRef.current
+      ?.querySelector<HTMLElement>("[data-sheet-close]")
+      ?.focus({ preventScroll: true });
     const entrance = motionAllowed()
       ? [
-          animate(panelRef.current!, { x: ["-100%", "0%"], duration: 240, ease: "outQuart" }),
+          animate(panelRef.current!, { y: ["100%", "0%"], duration: 300, ease: "outQuart" }),
           animate(scrimRef.current!, { opacity: [0, 1], duration: 200 }),
         ]
       : [];
     return () => {
-      cancelAnimationFrame(frame);
+      if (workspace) workspace.inert = !!wasInert;
       for (const animation of entrance) animation.revert();
       Object.assign(body.style, previous);
       window.scrollTo(0, scrollY);
-      document.getElementById("shell-menu-toggle")?.focus({ preventScroll: true });
+      const target =
+        opener?.isConnected && opener !== body
+          ? opener
+          : document.getElementById("shell-menu-toggle");
+      target?.focus({ preventScroll: true });
     };
   }, [open]);
 
@@ -913,13 +999,16 @@ function MobileDrawer({
       <div ref={scrimRef} className="shell-scrim" aria-hidden="true" onClick={onClose} />
       <div
         ref={panelRef}
+        id="shell-navigation-sheet"
         role="dialog"
+        data-state={open ? "open" : "closed"}
         aria-modal="true"
         aria-label="Navigation menu"
         className="shell-drawer"
         inert={!open}
         tabIndex={-1}
         onKeyDown={(event) => {
+          if (event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return;
           if (event.key === "Escape") {
             if (event.currentTarget.querySelector("[data-reordering=true]")) return;
             event.preventDefault();

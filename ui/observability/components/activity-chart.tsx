@@ -23,7 +23,7 @@ const timeLabel = (t: number): string =>
     hour12: false,
   });
 const fullTime = (t: number): string =>
-  new Date(t).toLocaleString(undefined, {
+  new Date(t).toLocaleString("en-GB", {
     month: "short",
     day: "numeric",
     hour: "2-digit",

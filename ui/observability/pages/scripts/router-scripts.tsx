@@ -474,7 +474,11 @@ function Repository({
             : section === "jobs"
               ? "Running jobs"
               : "Environment variables"}
-          {rows && <small>{rows.length}</small>}
+          {rows && (
+            <small role="status">
+              {search ? `${filtered?.length ?? 0} of ${rows.length}` : rows.length}
+            </small>
+          )}
         </span>
       }
       description={section === "jobs" ? "Refreshes every 5 seconds" : undefined}
@@ -654,7 +658,10 @@ function Repository({
         </dl>
       </RowDrawer>
       {!filtered?.length && (
-        <p>
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground"
+          role="status"
+        >
           {rows
             ? search
               ? "No matching records."
@@ -662,7 +669,12 @@ function Repository({
             : error
               ? "Records unavailable."
               : "Loading…"}
-        </p>
+          {search && rows && (
+            <MonitorButton size="sm" onClick={() => setSearch("")}>
+              Clear search
+            </MonitorButton>
+          )}
+        </div>
       )}
       <MonitorDialog
         open={Boolean(draft)}
@@ -738,7 +750,7 @@ function Repository({
                       >
                         <strong>v{v.revision}</strong>
                         <small>
-                          {new Date(v.time).toLocaleDateString(undefined, {
+                          {new Date(v.time).toLocaleDateString("en-GB", {
                             month: "short",
                             day: "numeric",
                             year: "numeric",

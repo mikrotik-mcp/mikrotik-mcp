@@ -7,6 +7,7 @@
  * 720 px and is remembered. On a phone it is a full-height sheet: swipe down
  * to close, left or right for the next row.
  */
+import { tabTrack } from "./tab-track";
 import { isLetterKey } from "./keys";
 import { PageScrollArea } from "../app/dashboard-scroll";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -294,7 +295,7 @@ export function RowDrawer({
       </header>
       {tabs && tabs.length > 1 && (
         <PageScrollArea orientation="horizontal" className="page-tabs-scroll">
-          <div className="kit-drawer-tabs" role="tablist" aria-label="Details">
+          <div ref={tabTrack} className="kit-drawer-tabs" role="tablist" aria-label="Details">
             {tabs.map((t) => (
               <button
                 key={t.id}

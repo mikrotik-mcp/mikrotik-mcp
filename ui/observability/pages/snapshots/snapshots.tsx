@@ -51,13 +51,13 @@ function size(n: number): string {
 /** "Nov 17 14:02", as on the board. */
 function stamp(ms: number): string {
   const d = new Date(ms);
-  const date = d.toLocaleDateString([], { month: "short", day: "2-digit" });
+  const date = d.toLocaleDateString("en-GB", { month: "short", day: "2-digit" });
   const time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
   return `${date} ${time}`;
 }
 
 function day(ms: number): string {
-  return new Date(ms).toLocaleDateString([], { month: "short", day: "numeric" });
+  return new Date(ms).toLocaleDateString("en-GB", { month: "short", day: "numeric" });
 }
 
 function span(a: number, b: number): string {

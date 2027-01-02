@@ -72,7 +72,7 @@ const PKG = "@usex/mikrotik-mcp";
 
 function fmtDate(iso: string): string {
   try {
-    return new Date(iso).toLocaleDateString(undefined, {
+    return new Date(iso).toLocaleDateString("en-GB", {
       year: "numeric",
       month: "short",
       day: "numeric",
@@ -190,13 +190,24 @@ export function ReleasesView(): ReactNode {
     }
   }
 
+  const recheck = (): void => {
+    setLoading(true);
+    void load();
+  };
   if (loading) {
     return <LoadingState label="Loading releases" layout="cards" />;
   }
   if (error || !data) {
     return (
       <MonitorNote tone="bad" role="alert" icon={<AlertTriangle aria-hidden="true" />}>
-        <b>Couldn't load releases.</b> {error ?? "No data."} Check network access to GitHub.
+        <div className="flex flex-wrap items-center gap-3">
+          <span>
+            <b>Couldn’t load releases.</b> {error ?? "No data."} Check network access to GitHub.
+          </span>
+          <MonitorButton size="sm" onClick={recheck} icon={<RefreshCw aria-hidden="true" />}>
+            Retry
+          </MonitorButton>
+        </div>
       </MonitorNote>
     );
   }
@@ -205,11 +216,6 @@ export function ReleasesView(): ReactNode {
   const ahead = data.releases.filter((r) => r.relation === "newer" && !r.prerelease).length;
   const pre = data.releases.filter((r) => r.prerelease).length;
   const [agoN, agoUnit] = agoParts(data.fetchedAt);
-  const recheck = (): void => {
-    setLoading(true);
-    void load();
-  };
-
   return (
     <div className="releases-page flex min-w-0 flex-col gap-[18px]">
       <PageIntro
@@ -217,7 +223,9 @@ export function ReleasesView(): ReactNode {
         verdict={
           <>
             v{data.currentVersion}.{" "}
-            {data.updateAvailable && data.latestVersion ? (
+            {!data.latestVersion ? (
+              <span>Latest version unavailable.</span>
+            ) : data.updateAvailable ? (
               <span className="s">v{data.latestVersion} is available.</span>
             ) : (
               <span className="s">You are up to date.</span>
@@ -253,16 +261,18 @@ export function ReleasesView(): ReactNode {
           <VersionLane releases={data.releases} latest={data.latestVersion} />
         </section>
       )}
-      <MetricStrip label="Release summary" minCell={200}>
+      <MetricStrip label="Release summary" minCell={148}>
         <Metric label="Running" value={`v${data.currentVersion}`} hint={`Package ${PKG}`} />
         <Metric
           label="Latest"
           tone={data.updateAvailable ? "good" : "default"}
           value={data.latestVersion ? `v${data.latestVersion}` : "—"}
           hint={
-            ahead
-              ? `${ahead} stable release${ahead === 1 ? "" : "s"} ahead`
-              : "You run the latest stable"
+            !data.latestVersion
+              ? "No stable release information"
+              : ahead
+                ? `${ahead} stable release${ahead === 1 ? "" : "s"} ahead`
+                : "You run the latest stable"
           }
         />
         <Metric
@@ -322,6 +332,8 @@ export function ReleasesView(): ReactNode {
                       type="button"
                       onClick={() => toggle(r.version)}
                       className="release-version"
+                      aria-expanded={isOpen}
+                      aria-controls={isOpen ? `release-notes-${i}` : undefined}
                       title={isOpen ? "Hide notes" : "Show notes"}
                     >
                       <b>v{r.version}</b>
@@ -350,6 +362,7 @@ export function ReleasesView(): ReactNode {
                       variant="ghost"
                       onClick={() => toggle(r.version)}
                       aria-expanded={isOpen}
+                      aria-controls={isOpen ? `release-notes-${i}` : undefined}
                       icon={
                         isOpen ? (
                           <ChevronUp aria-hidden="true" />
@@ -380,7 +393,7 @@ export function ReleasesView(): ReactNode {
                     )}
                   </div>
                   {isOpen && (
-                    <div className="release-notes-wrap">
+                    <div className="release-notes-wrap" id={`release-notes-${i}`}>
                       <Notes body={r.body} />
                     </div>
                   )}

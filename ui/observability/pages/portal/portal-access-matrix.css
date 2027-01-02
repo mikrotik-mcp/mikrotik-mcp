@@ -5,7 +5,7 @@
   --pam-paper: var(--surface-2);
   --pam-alt: color-mix(in srgb, var(--surface-2) 85%, var(--surface-3));
   min-width: 0;
-  border: 1px solid var(--line-2);
+  box-shadow: var(--panel-depth);
   border-radius: 17px;
   background: var(--pam-paper);
   color: var(--foreground);
@@ -136,7 +136,7 @@
 .pam-filters button[aria-pressed="true"] {
   background: var(--surface-3);
   color: var(--foreground);
-  box-shadow: inset 0 0 0 1px var(--line-2);
+  box-shadow: none;
 }
 .pam-filters button span {
   font-size: 10px;
@@ -320,12 +320,12 @@
   opacity: 0;
 }
 .pam-grid .pam-col-head[data-current="true"] {
-  box-shadow: inset 0 3px var(--pam-accent);
+  box-shadow: var(--wash-shape) color-mix(in srgb, var(--pam-accent) 20%, transparent);
   background: color-mix(in srgb, var(--surface-3) 93%, var(--sig));
 }
 .pam-col-head[data-current="true"] .pam-proto-icon,
 .pam-col-head button:hover .pam-proto-icon {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pam-protocol-ink) 26%, transparent);
+  box-shadow: var(--wash-shape) color-mix(in srgb, var(--pam-protocol-ink) 26%, transparent);
 }
 .pam-col-head[data-current="true"] .pam-header-arrow,
 .pam-col-head button:hover .pam-header-arrow {
@@ -350,7 +350,7 @@
 }
 .pam-grid tr[data-current="true"] .pam-user {
   box-shadow:
-    inset 3px 0 var(--pam-accent),
+    var(--wash-shape) color-mix(in srgb, var(--pam-accent) 20%, transparent),
     1px 0 var(--line-2);
 }
 .pam-user > div {

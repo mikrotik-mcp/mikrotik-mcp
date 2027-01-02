@@ -25,6 +25,7 @@ import {
   StatusDot,
   useStaggerIn,
 } from "../../components/monitoring-ui";
+import { DirectoryStatus } from "../clients/directory-status";
 import type { Tone } from "../../components/monitoring-ui";
 import { DetailBlock, DetailList, RowDrawer, RowMenu, RowMore, tipProps } from "../../kit";
 import type { Tone as KitTone } from "../../kit";
@@ -179,8 +180,19 @@ export function FabricView(): ReactNode {
     .filter((p) => !q || p.hosts.length > 0 || p.interface.toLowerCase().includes(q));
   useStaggerIn(listRef, ".fabric-port", `${q}|${data?.device ?? ""}|${readAt ?? 0}`);
 
+  const defaultOpen = (p: FabricPort, i: number) => (q ? p.hosts.length > 0 : i === 0);
   const isOpen = (p: FabricPort, i: number): boolean =>
-    (q ? p.hosts.length > 0 : i === 0) !== toggled.has(p.interface);
+    defaultOpen(p, i) !== toggled.has(p.interface);
+  const allExpanded = ports.every(isOpen);
+  function toggleAll() {
+    setToggled(
+      new Set(
+        ports
+          .filter((port, i) => defaultOpen(port, i) === allExpanded)
+          .map((port) => port.interface),
+      ),
+    );
+  }
   const openPorts = new Set(ports.filter((p, i) => isOpen(p, i)).map((p) => p.interface));
   const toggle = (name: string) => {
     const next = new Set(toggled);
@@ -334,6 +346,18 @@ export function FabricView(): ReactNode {
               </>
             }
           >
+            <DirectoryStatus
+              matches={ports.length}
+              total={data.ports.length}
+              noun="ports"
+              onReset={query ? () => onSearch("") : undefined}
+            >
+              {ports.length > 1 && (
+                <MonitorButton size="sm" onClick={toggleAll}>
+                  {allExpanded ? "Collapse all ports" : "Expand all ports"}
+                </MonitorButton>
+              )}
+            </DirectoryStatus>
             {ports.length === 0 ? (
               <div className="border-t border-line">
                 {data.ports.length === 0 ? (

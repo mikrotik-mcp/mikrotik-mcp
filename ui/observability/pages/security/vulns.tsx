@@ -131,7 +131,7 @@ function hostOf(url: string): string {
 function datasetDay(value: string): string {
   const t = Date.parse(value);
   if (!Number.isFinite(t)) return value;
-  return new Date(t).toLocaleDateString(undefined, {
+  return new Date(t).toLocaleDateString("en-GB", {
     month: "short",
     day: "numeric",
     year: "numeric",
@@ -248,16 +248,27 @@ export function AdvisoryView(): ReactNode {
   const bySeverity = (s: Severity): Finding[] => all.filter((f) => f.advisory.severity === s);
   const open = all.filter((f) => f.exposure === "unrestricted").length;
 
+  const incomplete = !!data && (data.unreadable.length > 0 || !data.devices.length);
+  const manual = all.filter((f) => f.exposure === "unknown").length;
   const heading =
-    data == null ? undefined : all.length === 0 ? (
-      <span className="s">No advisories match.</span>
+    data == null || error ? undefined : all.length === 0 ? (
+      incomplete ? (
+        "Incomplete advisory check"
+      ) : (
+        <span className="s">No advisories match.</span>
+      )
     ) : (
       <>
         {all.length} {all.length === 1 ? "advisory matches" : "advisories match"}.{" "}
-        {open === 0 ? (
-          <span className="s">None is open to anyone.</span>
-        ) : (
-          <em>{open === 1 ? "One is open to anyone." : `${open} are open to anyone.`}</em>
+        {open > 0 && <em>{open} unrestricted.</em>}
+        {manual > 0 && (
+          <span className="sec-warn">
+            {" "}
+            {manual} {manual === 1 ? "needs" : "need"} review.
+          </span>
+        )}
+        {open === 0 && !manual && !incomplete && (
+          <span className="s">No unrestricted matches.</span>
         )}
       </>
     );
@@ -283,7 +294,7 @@ export function AdvisoryView(): ReactNode {
               aria-busy={busy || undefined}
               onClick={reload}
             >
-              Refresh
+              {busy ? "Checking…" : "Refresh"}
             </MonitorButton>
           </div>
         }
@@ -297,6 +308,13 @@ export function AdvisoryView(): ReactNode {
         <LoadingState label="Loading security posture" layout="cards" />
       ) : (
         <>
+          {incomplete && (
+            <MonitorNote tone="warn" role="status" icon={<AlertTriangle aria-hidden="true" />}>
+              {data.unreadable.length
+                ? `Version unavailable for ${data.unreadable.length} router${data.unreadable.length === 1 ? "" : "s"}. Results cover readable versions only.`
+                : "No router version available to check."}
+            </MonitorNote>
+          )}
           <MetricStrip label="Advisories by severity">
             {SEVERITIES.map((s) => {
               const n = bySeverity(s).length;
@@ -304,7 +322,9 @@ export function AdvisoryView(): ReactNode {
                 s === "critical"
                   ? n > 0
                     ? "bad"
-                    : "good"
+                    : incomplete
+                      ? "default"
+                      : "good"
                   : s === "high" && n > 0
                     ? "bad"
                     : s === "medium" && n > 0
@@ -426,9 +446,21 @@ export function AdvisoryView(): ReactNode {
             <MonitorPanel title="Advisories">
               <MonitorEmpty
                 compact
-                icon={<ShieldCheck />}
-                title="No matching advisories under the current filters."
-              />
+                icon={incomplete ? <AlertTriangle /> : <ShieldCheck />}
+                title={
+                  all.length
+                    ? "All matches are hidden by the mitigated filter."
+                    : incomplete
+                      ? "No matches for readable versions."
+                      : "No matching advisories."
+                }
+              >
+                {all.length > 0 && (
+                  <MonitorButton size="sm" onClick={() => setShowMitigated(true)}>
+                    Show {all.length} mitigated
+                  </MonitorButton>
+                )}
+              </MonitorEmpty>
             </MonitorPanel>
           ) : (
             <div className="sec-findings">

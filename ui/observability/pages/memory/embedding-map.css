@@ -3,7 +3,7 @@
   grid-template-columns: minmax(0, 1fr);
   background: var(--card);
   border-radius: 18px;
-  border: 1px solid var(--line);
+  box-shadow: var(--panel-depth);
   overflow: clip;
 }
 .em-map {

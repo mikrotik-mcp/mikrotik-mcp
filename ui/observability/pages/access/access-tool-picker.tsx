@@ -117,7 +117,7 @@ export function AccessToolPicker({
         disabled={disabled}
         filter={alreadyFiltered}
       >
-        <ComboboxTrigger className="access-tool-trigger h-9 min-w-0 gap-2 rounded-[10px] border-0 bg-glass shadow-[inset_0_0_0_1px_var(--line-2)] focus-within:ring-0">
+        <ComboboxTrigger className="access-tool-trigger h-9 min-w-0 gap-2 rounded-[10px] border-0 bg-glass">
           <ComboboxInput
             aria-label={name}
             aria-describedby={`${id}-hint`}

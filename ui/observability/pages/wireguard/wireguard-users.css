@@ -60,7 +60,7 @@
 }
 .wgu-total {
   background: linear-gradient(130deg, var(--sig-soft), transparent 72%), var(--glass);
-  border: 1px solid var(--line);
+  box-shadow: var(--panel-depth);
   border-radius: 15px;
   padding: 22px;
   display: flex;
@@ -341,7 +341,7 @@
   display: inline-grid;
   place-items: center;
   background: var(--glass-2);
-  border: 1px solid var(--line);
+  box-shadow: var(--panel-depth);
   border-radius: 9px;
   width: 33px;
   height: 33px;
@@ -368,7 +368,7 @@
   --chart-4: var(--brand);
   --proxy-accent: var(--sig);
   padding: 18px 22px;
-  box-shadow: inset 3px 0 var(--sig);
+  box-shadow: var(--wash-sig);
   min-width: 0;
 }
 .wgu-history header,

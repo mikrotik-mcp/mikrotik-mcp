@@ -1,0 +1,210 @@
+/* Share selection colors with dialogs and popovers mounted outside the shell. */
+:root {
+  --surface-accent: var(--sig);
+  --selection-fill:
+    radial-gradient(
+      ellipse at 8% 0%,
+      color-mix(in srgb, var(--surface-accent) 15%, transparent),
+      transparent 68%
+    ),
+    linear-gradient(
+      110deg,
+      color-mix(in srgb, var(--surface-accent) 13%, transparent),
+      var(--overlay-03)
+    );
+}
+
+@media screen and (forced-colors: none) {
+  /* Keep the box dimensions stable. Leave chart marks and native inputs intact. */
+  :where(body)
+    :is(
+      section,
+      article,
+      aside,
+      header,
+      footer,
+      nav,
+      main,
+      fieldset,
+      form,
+      table,
+      thead,
+      tbody,
+      th,
+      td,
+      tr,
+      ul,
+      li,
+      dl,
+      p,
+      details,
+      summary,
+      kbd,
+      pre,
+      code,
+      label,
+      button,
+      a,
+      textarea,
+      select,
+      input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]),
+      div:not([role="separator"], [class*="spinner"], [class*="loader"], [class*="animate-spin"]),
+      span[class*="badge"],
+      span[class*="pill"],
+      span[class*="chip"],
+      span[class*="tag"],
+      .device-icon,
+      .site-identity-icon,
+      .site-cell,
+      .wgu-mark,
+      .patch-family,
+      .kit-prefix,
+      .ma-order
+    ) {
+    border-color: transparent !important;
+  }
+
+  :is(
+    .kit-combobox-trigger,
+    .kit-input,
+    .kit-trigger,
+    .kit-ta,
+    .monitor-input,
+    .monitor-search,
+    [data-slot="input"],
+    [data-slot="select-trigger"],
+    .monitor-btn:not([data-variant="ghost"])
+  ) {
+    background-image: linear-gradient(112deg, var(--overlay-04), transparent 78%);
+  }
+  :is(button, a, [role="tab"], [role="option"], [role="menuitem"], .monitor-row, .ops-list-item):is(
+      [aria-pressed="true"],
+      [aria-selected="true"],
+      [aria-current="page"],
+      [aria-checked="true"],
+      [data-active="true"],
+      [data-selected="true"],
+      [data-state="active"]
+    ):not([role="switch"], [role="checkbox"], [role="radio"]) {
+    background-image: var(--selection-fill);
+    background-repeat: no-repeat;
+    @media (prefers-reduced-motion: no-preference) {
+      html:not([data-motion="minimal"]) & {
+        animation: selection-light 520ms var(--motion-ease);
+      }
+    }
+  }
+  :is(.monitor-btn, .monitor-input, .monitor-search, [data-slot="input"])[aria-invalid="true"] {
+    background-image: linear-gradient(105deg, var(--bad-soft), transparent);
+  }
+  /* Keep a visible keyboard cue without wrapping the focused item in a stroke. */
+  :is(button, a, summary, input, select, textarea, [tabindex], [role="option"]):focus-visible {
+    outline: none !important;
+    box-shadow:
+      inset 0 0 28px var(--control-halo),
+      0 0 14px var(--control-halo) !important;
+  }
+  :is(button, a, summary, [role="option"]):focus-visible {
+    text-decoration: underline;
+    text-underline-offset: 0.22em;
+  }
+  :is(.kit-input, .kit-ta, .kit-combobox-trigger, .monitor-search):focus-within {
+    background-image: linear-gradient(110deg, var(--sig-soft), var(--overlay-03));
+    box-shadow: 0 4px 20px -6px var(--control-halo);
+  }
+  :is(.pal-in, .term-pal-in, .kit-input, .kit-ta, .monitor-search)
+    :is(input, textarea):focus-visible {
+    box-shadow: none !important;
+  }
+}
+
+@keyframes selection-light {
+  from {
+    background-size:
+      180% 160%,
+      100% 100%;
+    background-position:
+      100% 55%,
+      -24px 0;
+  }
+  to {
+    background-size:
+      100% 100%,
+      100% 100%;
+    background-position:
+      0 0,
+      0 0;
+  }
+}
+
+.sidebar-light,
+.surface-light {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  :where(html:not([data-motion="minimal"])) .sidebar-light {
+    display: block;
+    position: absolute;
+    inset: 0 auto auto 0;
+    z-index: 3;
+    pointer-events: none;
+    contain: strict;
+    overflow: hidden;
+    border-radius: 10px;
+    opacity: 0;
+    transition: opacity 380ms ease-out;
+    background: linear-gradient(110deg, var(--sig-soft), transparent);
+  }
+  .sidebar-light[data-lit="follow"] {
+    opacity: 1;
+  }
+  .sidebar-light[data-lit="rest"] {
+    opacity: 0.62;
+  }
+  .sidebar-light > div {
+    position: absolute;
+    inset: -62px auto auto -145px;
+    width: 290px;
+    height: 124px;
+    background: radial-gradient(
+      ellipse,
+      color-mix(in srgb, var(--sig) 19%, transparent),
+      transparent 68%
+    );
+  }
+  .shell-sidebar:not([data-state="mobile"]) .it {
+    transition:
+      background-color 240ms ease,
+      color 180ms ease;
+  }
+  html:not([data-motion="minimal"]) .surface-light {
+    display: block;
+    position: fixed;
+    inset: 0 auto auto 0;
+    z-index: 9999;
+    pointer-events: none;
+    contain: strict;
+    overflow: hidden;
+    opacity: 0;
+    transition-duration: 190ms;
+    transition-timing-function: var(--motion-ease);
+  }
+  .surface-light[data-lit] {
+    opacity: 1;
+  }
+  .surface-light > div {
+    position: absolute;
+    left: -175px;
+    top: -105px;
+    width: 350px;
+    height: 210px;
+    background:
+      radial-gradient(
+        ellipse at 50% 50%,
+        color-mix(in srgb, var(--light-color) 13%, transparent),
+        transparent 66%
+      ),
+      radial-gradient(ellipse at 36% 58%, var(--sig-soft), transparent 55%);
+    transition: transform 230ms var(--motion-ease);
+  }
+}

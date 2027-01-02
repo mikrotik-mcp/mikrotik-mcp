@@ -305,7 +305,7 @@
   line-height: 18px;
 }
 .inv-branch[data-best] {
-  box-shadow: inset 0 0 0 1px var(--sig);
+  box-shadow: var(--wash-shape) var(--sig);
 }
 .inv-branch-head {
   display: flex;
@@ -387,7 +387,7 @@
 .inv-candidates {
   border-radius: 12px;
   background: var(--glass);
-  box-shadow: inset 0 0 0 1px var(--line);
+  box-shadow: none;
 }
 .inv-candidates .monitor-row:first-child {
   border-top: 0;
@@ -527,7 +527,7 @@
   place-items: center;
   border-radius: 10px;
   background: var(--glass-2);
-  box-shadow: inset 0 0 0 1px var(--line-2);
+  box-shadow: none;
   animation: inv-float 4s ease-in-out infinite;
 }
 .inv-tunnel-icon svg {
@@ -654,7 +654,7 @@
 }
 .inv-persp .monitor-choice[data-on] {
   background: var(--sig-soft);
-  box-shadow: inset 0 0 0 1px var(--sig);
+  box-shadow: var(--wash-shape) var(--sig);
 }
 .inv-persp .monitor-choice[data-off] {
   cursor: not-allowed;
@@ -752,7 +752,7 @@
     cursor: pointer;
   }
   .inv-strip > button[aria-pressed="true"] {
-    box-shadow: inset 0 0 0 1px var(--sig);
+    box-shadow: var(--wash-shape) var(--sig);
   }
   .inv-strip > button:focus-visible {
     outline: 2px solid var(--ring);

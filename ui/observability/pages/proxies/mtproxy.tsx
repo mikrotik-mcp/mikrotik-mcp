@@ -1,3 +1,4 @@
+import { displayDateTime } from "../../lib/display-date";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { Activity, CalendarClock, RefreshCw, ShieldCheck } from "lucide-react";
@@ -108,7 +109,7 @@ function MtProxyWorkspace({ device, picker }: { device: string; picker: ReactNod
                   <CalendarClock />
                   Last check
                 </dt>
-                <dd>{sync?.lastCheckedAt ? new Date(sync.lastCheckedAt).toLocaleString() : "—"}</dd>
+                <dd>{sync?.lastCheckedAt ? displayDateTime(new Date(sync.lastCheckedAt)) : "—"}</dd>
               </div>
               <div>
                 <dt>

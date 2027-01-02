@@ -19,6 +19,7 @@ import {
   Ticker,
   useStaggerIn,
 } from "../../components/monitoring-ui";
+import { DirectoryStatus } from "../clients/directory-status";
 import { OpenVpnRadar } from "../openvpn/openvpn-graphics";
 import { ProxyWaiting } from "./proxy-overview";
 
@@ -234,6 +235,23 @@ export function ProxyPresence({
             }}
           />
         </div>
+        {data &&
+          (filter === "online" ? sampled : filter !== "eligible" || data.eligibilityAvailable) && (
+            <DirectoryStatus
+              matches={rows.length}
+              total={accounts.length}
+              noun="accounts"
+              onReset={
+                search || filter !== "all"
+                  ? () => {
+                      setSearch("");
+                      setFilter("all");
+                      setLimit(12);
+                    }
+                  : undefined
+              }
+            />
+          )}
         {error && (
           <MonitorNote tone="warn" role="alert">
             {error}

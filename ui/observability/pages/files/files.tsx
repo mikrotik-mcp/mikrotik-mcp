@@ -5,6 +5,8 @@
  * text files). Every upload, download and router-to-router copy goes through
  * one queue, shown with its progress in the transfers dock.
  */
+import { tabTrack } from "../../kit/tab-track";
+import { dockMotion } from "../../kit/tab-motion";
 import { PanelScrollArea } from "../../app/dashboard-scroll";
 import { TransferProgress } from "../../components/transfer-progress";
 import type { DockviewApi, DockviewReadyEvent, DockviewTheme } from "dockview-react";
@@ -673,7 +675,7 @@ export function FilesView(): ReactNode {
       {phone ? (
         <div className="fl-phone">
           <PanelScrollArea className="shrink-0" orientation="horizontal">
-            <div className="fl-phone-tabs" role="tablist" aria-label="Routers">
+            <div ref={tabTrack} className="fl-phone-tabs" role="tablist" aria-label="Routers">
               {names.map((name) => (
                 <button
                   key={name}
@@ -705,7 +707,7 @@ export function FilesView(): ReactNode {
           )}
         </div>
       ) : (
-        <div className="fl-body">
+        <div className="fl-body" ref={dockMotion}>
           <div className="fl-dockwrap" ref={dockRoot}>
             <DockviewReact
               components={components}

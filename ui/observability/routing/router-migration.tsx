@@ -4,6 +4,7 @@
  * exact preview, then rehearse or stage the new config inactive. Undo opens a
  * confirm dialog (Rec-Migration-Undo). The source router is never changed.
  */
+import { displayDateTime } from "../lib/display-date";
 import "./router-migration.css";
 import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
@@ -18,7 +19,8 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { api } from "../services/api";
-import { DiffPre, StepTrail } from "../pages/config/config-charts";
+import { DiffPre } from "../pages/config/config-charts";
+import { Workflow } from "../pages/recovery-lab/workflow";
 import { LoadingState } from "../components/loading-state";
 import {
   MonitorButton,
@@ -93,13 +95,9 @@ export function RouterMigrationView(): ReactNode {
   return (
     <section className="mig grid content-start gap-[18px]">
       <PageIntro
-        eyebrow="Router migration · guarded staging"
-        verdict={
-          <>
-            A new router. <span className="s">A deliberate handover.</span>
-          </>
-        }
-        lead="Map the ports, resolve what won’t carry over and rehearse the transfer before preparing inactive config on the replacement."
+        eyebrow="Backup & recovery"
+        verdict="Router Migration"
+        lead="Map ports and rehearse the transfer. Staged settings stay inactive on the replacement router until manual cutover."
         aside={
           <RouterPicker
             value={device}
@@ -246,7 +244,25 @@ function Migration({ target, devices }: { target: string; devices: string[] }): 
 
   return (
     <div className="grid content-start gap-[18px]">
-      <StepTrail labels={STEPS} active={step} />
+      <Workflow
+        labels={STEPS}
+        active={step}
+        hint={
+          plan?.status === "staged"
+            ? "Review the staged objects and manual tasks before switching traffic."
+            : plan?.blockers.length
+              ? "Resolve the blockers and generate a new preview."
+              : plan?.status === "preview" && plan.expiresAt <= now
+                ? "The preview expired. Generate a fresh plan before continuing."
+                : plan
+                  ? "Check the exact changes and manual tasks before continuing."
+                  : !source
+                    ? "Migration requires two different routers. Choose a source and a replacement."
+                    : inventory
+                      ? "Map the ports and select configuration sections to preview."
+                      : "Inspect both routers to compare hardware and ports. This step only reads settings."
+        }
+      />
       {error && (
         <MonitorNote tone="bad" role="alert">
           {error}
@@ -291,8 +307,17 @@ function Migration({ target, devices }: { target: string; devices: string[] }): 
           description="Map every source Ethernet port you want to carry over."
         >
           {!inventory ? (
-            <MonitorEmpty compact title="Nothing inspected yet">
-              Inspect both routers to read their hardware, ports and packages. No router changes.
+            <MonitorEmpty
+              compact
+              title={devices.length < 2 ? "A second router is required" : "Nothing inspected yet"}
+            >
+              {devices.length < 2 ? (
+                <a className="underline underline-offset-4" href="#devices">
+                  Manage routers
+                </a>
+              ) : (
+                "The inspection lists hardware, ports and packages."
+              )}
             </MonitorEmpty>
           ) : (
             <div className="flex min-w-0 flex-col gap-3">
@@ -400,7 +425,7 @@ function Migration({ target, devices }: { target: string; devices: string[] }): 
               }}
               options={plans.map((p) => ({
                 value: p.id,
-                label: `${p.input.source} → ${p.device} · ${p.status} · ${new Date(p.createdAt).toLocaleString()}`,
+                label: `${p.input.source} → ${p.device} · ${p.status} · ${displayDateTime(new Date(p.createdAt))}`,
               }))}
             />
           </div>

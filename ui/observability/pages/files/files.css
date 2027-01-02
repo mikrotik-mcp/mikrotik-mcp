@@ -74,7 +74,7 @@
     padding: 0 6px 0 12px;
     border-radius: 10px;
     background: var(--glass-2);
-    box-shadow: inset 0 0 0 1px var(--line-2);
+    box-shadow: none;
     font-size: 13px;
   }
   .fl-search .kit-input,
@@ -101,7 +101,7 @@
     border-radius: 7px;
     font: 500 11px var(--font-mt);
     color: var(--muted-foreground);
-    box-shadow: inset 0 0 0 1px var(--line);
+    box-shadow: none;
     transition:
       color 140ms,
       background-color 140ms;
@@ -109,7 +109,7 @@
   .fl-search .opt button[data-on] {
     color: var(--success);
     background: var(--sig-soft);
-    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--sig) 35%, transparent);
+    box-shadow: var(--wash-shape) color-mix(in oklab, var(--sig) 35%, transparent);
   }
 
   /* ---- toolbar ---- */
@@ -123,7 +123,7 @@
     margin: 0 0 14px;
     border-radius: 16px;
     background: var(--glass);
-    box-shadow: inset 0 0 0 1px var(--line);
+    box-shadow: none;
   }
   .fl-bar .sp {
     flex: 1;
@@ -148,7 +148,7 @@
     white-space: nowrap;
     color: var(--text-secondary);
     background: transparent;
-    box-shadow: inset 0 0 0 1px transparent;
+    box-shadow: var(--wash-shape) transparent;
     transition:
       background-color 140ms,
       color 140ms,
@@ -158,7 +158,7 @@
   .fl-chip[data-on],
   .fl-chip[data-state="open"] {
     background: var(--glass-2);
-    box-shadow: inset 0 0 0 1px var(--line-2);
+    box-shadow: none;
     color: var(--text-emphasis);
   }
   .fl-chip:disabled {
@@ -174,11 +174,11 @@
   .fl-chip[data-tone="add"] {
     color: var(--success);
     background: var(--sig-soft);
-    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--sig) 35%, transparent);
+    box-shadow: var(--wash-shape) color-mix(in oklab, var(--sig) 35%, transparent);
   }
   .fl-chip[data-tone="router"] {
     background: var(--glass-2);
-    box-shadow: inset 0 0 0 1px var(--line-2);
+    box-shadow: none;
     color: var(--text-emphasis);
   }
   .fl-opt {
@@ -196,7 +196,7 @@
     margin: -18px 0 14px;
     border-radius: 14px;
     overflow: hidden;
-    box-shadow: inset 0 0 0 1px var(--line);
+    box-shadow: none;
   }
   .fl-save .fl-strip .t {
     flex: 0 1 320px;
@@ -265,20 +265,18 @@
   .fl-dock-theme .dv-groupview {
     border-radius: 18px !important;
     background: var(--glass) !important;
-    box-shadow: inset 0 0 0 1px var(--line) !important;
+    box-shadow: var(--wash-shape) var(--line) !important;
     overflow: hidden !important;
     transition: box-shadow 220ms !important;
   }
   .fl-dock-theme .dv-groupview.dv-active-group {
     box-shadow:
-      inset 0 0 0 1px var(--line-2),
-      0 0 0 1px color-mix(in oklab, var(--sig) 35%, transparent),
+      0 3px 14px -5px color-mix(in oklab, var(--sig) 35%, transparent),
       0 18px 40px rgba(0, 0, 0, 0.25) !important;
   }
   :root:not(.dark) .fl-dock-theme .dv-groupview.dv-active-group {
     box-shadow:
-      inset 0 0 0 1px var(--line-2),
-      0 0 0 1px color-mix(in oklab, var(--sig) 35%, transparent),
+      0 3px 14px -5px color-mix(in oklab, var(--sig) 35%, transparent),
       0 18px 40px rgba(9, 9, 11, 0.08) !important;
   }
   .fl-dock-theme .dv-tabs-and-actions-container {
@@ -296,8 +294,7 @@
     min-width: 120px !important;
     padding: 0 !important;
   }
-  /* Several routers in one pane: a strip of chips. The open one is filled and
-     ringed in its router colour; the others are flat and quiet until hovered. */
+  /* The swatch retains the router colour when the active tab changes. */
   .fl-dock-theme .dv-tab:not(:only-child) .fp-tab {
     height: 30px;
     margin: 6px 2px 2px;
@@ -342,10 +339,10 @@
     opacity: 1;
   }
   .fl-dock-theme .dv-tab.dv-active-tab:not(:only-child) .fp-tab {
-    background: color-mix(in oklab, var(--tab-color, var(--sig)) 16%, var(--glass-2));
-    box-shadow:
-      inset 0 0 0 1px color-mix(in oklab, var(--tab-color, var(--sig)) 50%, transparent),
-      inset 0 -2px 0 var(--tab-color, var(--sig));
+    background: var(--tab-fill);
+  }
+  .fl-dock-theme .dv-tab.dv-active-tab:not(:only-child) .fp-tab :is(.nm, .m, .fp-ib) {
+    color: var(--on-sig);
   }
   .fl-dock-theme .dv-tab:focus-within::after,
   .fl-dock-theme .dv-tab:focus::after {
@@ -492,7 +489,7 @@
     padding: 0 10px;
     border-radius: 9px;
     background: var(--glass-2);
-    box-shadow: inset 0 0 0 1px var(--line);
+    box-shadow: none;
     font-size: 12px;
   }
   .fp-tools .fp-filter input::placeholder {
@@ -646,7 +643,7 @@
   }
   .fp-r[aria-selected="true"] {
     background: linear-gradient(90deg, var(--sig-soft), transparent 75%);
-    box-shadow: inset 2px 0 0 var(--sig);
+    box-shadow: var(--wash-sig);
   }
   .fp-r[data-drop] {
     background: var(--sig-soft);
@@ -731,7 +728,7 @@
     white-space: nowrap;
     color: var(--foreground);
     background: var(--glass-2);
-    box-shadow: inset 0 0 0 1px var(--line-2);
+    box-shadow: none;
     transition:
       background-color 140ms,
       box-shadow 140ms,
@@ -773,7 +770,7 @@
     transform: translateX(-50%);
     background: var(--surface-2);
     box-shadow:
-      inset 0 0 0 1px var(--sig),
+      var(--wash-shape) var(--sig),
       0 18px 40px rgba(0, 0, 0, 0.4),
       0 0 24px var(--sig-soft);
     font-size: 12.5px;
@@ -801,7 +798,7 @@
     border-radius: 11px;
     background: var(--surface-2);
     box-shadow:
-      inset 0 0 0 1px var(--sig),
+      var(--wash-shape) var(--sig),
       0 0 24px var(--sig-soft);
     font: 500 12.5px var(--font-sans);
     color: var(--text-emphasis);
@@ -876,9 +873,7 @@
     border-radius: 14px;
     overflow: hidden;
     background: var(--surface-2);
-    box-shadow:
-      inset 0 0 0 1px var(--line-2),
-      var(--shadow-overlay);
+    box-shadow: var(--shadow-overlay);
   }
 
   /* ---- transfers dock ---- */
@@ -887,15 +882,11 @@
     margin-top: 12px;
     border-radius: 18px;
     background: var(--surface-2);
-    box-shadow:
-      inset 0 0 0 1px var(--line-2),
-      0 -12px 40px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.2);
     overflow: hidden;
   }
   :root:not(.dark) .fl-tx-dock {
-    box-shadow:
-      inset 0 0 0 1px var(--line-2),
-      0 -12px 40px rgba(9, 9, 11, 0.06);
+    box-shadow: 0 -12px 40px rgba(9, 9, 11, 0.06);
   }
   .fl-tx-hd {
     display: flex;
@@ -1067,7 +1058,7 @@
     flex: none;
     border-radius: 18px;
     background: var(--glass);
-    box-shadow: inset 0 0 0 1px var(--line);
+    box-shadow: none;
     overflow: hidden;
   }
   .fl-results header {
@@ -1174,16 +1165,12 @@
     max-height: calc(100dvh - 48px);
     border-radius: 20px;
     background: var(--surface-2);
-    box-shadow:
-      inset 0 0 0 1px var(--line-2),
-      0 24px 64px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
     overflow: hidden;
     outline: none;
   }
   :root:not(.dark) .fl-mod {
-    box-shadow:
-      inset 0 0 0 1px var(--line-2),
-      0 24px 64px rgba(9, 9, 11, 0.16);
+    box-shadow: 0 24px 64px rgba(9, 9, 11, 0.16);
   }
   .fl-mod[data-wide] {
     width: min(1200px, 100%);
@@ -1295,7 +1282,7 @@
     width: 30px;
     height: 28px;
     border-radius: 8px;
-    box-shadow: inset 0 0 0 1px var(--line-2);
+    box-shadow: none;
     color: var(--muted-foreground);
     transition: filter 140ms;
   }
@@ -1487,7 +1474,7 @@
     border-radius: 10px;
     text-align: left;
     background: var(--glass);
-    box-shadow: inset 0 0 0 1px var(--line);
+    box-shadow: none;
     font-size: 12.5px;
     color: var(--text-secondary);
     transition: background-color 140ms;
@@ -1765,7 +1752,7 @@
   .fl-phone {
     display: flex;
     flex-direction: column;
-    height: calc(100dvh - 92px);
+    height: calc(100dvh - 92px - var(--dock-space, 0px));
     min-height: 480px;
   }
   .fl-phone-tabs {
@@ -1805,9 +1792,7 @@
     padding: 8px 12px;
     border-radius: 14px;
     background: var(--surface-2);
-    box-shadow:
-      inset 0 0 0 1px var(--line-2),
-      0 10px 28px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
     font-size: 12px;
     color: var(--foreground);
   }

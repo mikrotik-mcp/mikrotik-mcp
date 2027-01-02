@@ -52,7 +52,7 @@
 .ov-summary {
   min-width: 0;
   background: var(--card);
-  border: 1px solid var(--line);
+  box-shadow: var(--panel-depth);
   border-radius: 18px;
   padding: var(--ov-pad);
 }

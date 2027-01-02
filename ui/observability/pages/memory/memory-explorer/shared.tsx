@@ -72,7 +72,7 @@ export function useWorkspace() {
 export const path = "/api/memory/dashboard/";
 export const write = <T,>(route: string, body: unknown) => saveMemory<T>(path + route, body);
 export const date = (seconds: number) =>
-  new Date(seconds * 1000).toLocaleString(undefined, {
+  new Date(seconds * 1000).toLocaleString("en-GB", {
     month: "short",
     day: "numeric",
     hour: "2-digit",

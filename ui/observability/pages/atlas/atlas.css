@@ -103,7 +103,7 @@
       transparent 58%
     ),
     var(--card);
-  border: 1px solid var(--line);
+  box-shadow: var(--panel-depth);
   border-radius: 18px;
 }
 .ax-title:before {
@@ -159,7 +159,7 @@
   text-align: left;
   gap: 10px;
   padding: 12px 16px;
-  border: 1px solid var(--stroke);
+  box-shadow: var(--panel-depth);
   border-radius: 10px;
   background: var(--tint);
 }
@@ -174,7 +174,18 @@
   flex: none;
 }
 .ax-offline:hover {
-  border-color: var(--ink);
+  background-color: var(--tint);
+}
+.ax-finder {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.ax-finder .monitor-field {
+  flex: 1 1 200px;
+  max-width: 360px;
 }
 .ax-directory {
   display: grid;
@@ -184,18 +195,51 @@
   display: grid;
   grid-template-columns: minmax(164px, 0.7fr) repeat(2, minmax(0, 1fr));
   column-gap: 20px;
+  row-gap: 6px;
   align-items: stretch;
 }
 .ax-directory header {
   grid-row: span 4;
-  padding: 22px 18px;
-  border-radius: 14px;
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  padding: clamp(18px, 1.65cqw, 28px);
+  border-radius: var(--surface-radius);
   background: linear-gradient(
-    145deg,
-    color-mix(in srgb, var(--ink) 14%, var(--card)),
-    transparent 78%
+    132deg,
+    color-mix(in srgb, var(--ink) 12%, var(--card)),
+    var(--card) 75%
   );
-  border-top: 2px solid var(--ink);
+  box-shadow: var(--panel-depth);
+}
+.ax-directory header::before {
+  content: "";
+  position: absolute;
+  inset: -18%;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 52% 47% at 65% 76%,
+    color-mix(in srgb, var(--ink) 30%, transparent),
+    transparent
+  );
+  opacity: 0.48;
+}
+.ax-directory section:is(:hover, :focus-within) header::before {
+  opacity: 1;
+}
+.ax-directory header small {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.ax-directory header small::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--ink) 65%, transparent);
 }
 .ax-directory h3 {
   margin: 18px 0 10px;
@@ -211,8 +255,9 @@
   grid-template-columns: auto 1fr auto;
   align-items: start;
   gap: 14px;
-  padding: 18px 8px;
-  border-top: 1px solid var(--line);
+  padding: 16px 14px;
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--card) 38%, transparent);
   color: inherit;
   text-decoration: none;
 }
@@ -257,32 +302,202 @@
 }
 .ax-directory a:hover,
 .at .at-evidence article:hover {
-  border-color: var(--ink);
+  background-color: var(--tint);
 }
-.ax-directory a:hover b {
+.ax-directory a:focus-visible {
+  background-color: var(--tint);
+}
+.ax-directory a:is(:hover, :focus-visible) b {
   color: var(--ink);
 }
 .ax-pulse {
-  stroke-dasharray: 10 310;
+  stroke-dasharray: 6 94;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .ax-pulse {
-    animation: ax-transmit 4s linear infinite;
+  :root:not([data-motion="minimal"]) .ax-art {
+    --preview-time: 860ms;
+    &
+      :is(
+        .ax-pulse,
+        .ax-sweep,
+        .ax-trace,
+        .ax-type,
+        .ax-caret,
+        .ax-scanline,
+        .ax-wave,
+        .ax-rotate,
+        .ax-lock,
+        .ax-version,
+        .ax-leaf,
+        .ax-block,
+        .ax-unfold,
+        .ax-review,
+        .ax-board-bottom,
+        .ax-board-top
+      ) {
+      animation-duration: var(--preview-time);
+      animation-timing-function: cubic-bezier(0.22, 0.7, 0.25, 1);
+      animation-fill-mode: both;
+    }
+    & .ax-pulse {
+      animation-name: ax-transmit;
+    }
+    & .ax-sweep,
+    .ax-rotate {
+      animation-name: ax-scan;
+    }
+    & .ax-trace,
+    .ax-type {
+      stroke-dasharray: 1;
+      animation-name: ax-write;
+    }
+    & .ax-type {
+      animation-timing-function: steps(5);
+    }
+    & .ax-caret {
+      animation-name: ax-caret;
+      animation-timing-function: steps(5);
+    }
+    & .ax-scanline {
+      animation-name: ax-line;
+    }
+    & .ax-wave {
+      animation-name: ax-wave;
+    }
+    & .ax-version,
+    .ax-review {
+      animation-name: ax-appear;
+    }
+    & .ax-leaf {
+      animation-name: ax-open;
+    }
+    & .ax-block {
+      animation-name: ax-join;
+    }
+    & .ax-unfold {
+      animation-name: ax-unfold;
+    }
+    & .ax-lock {
+      animation-name: ax-lock;
+    }
+    & .ax-board-bottom {
+      animation-name: ax-down;
+    }
+    & .ax-board-top {
+      animation-name: ax-up;
+    }
   }
-  .ax-sweep {
-    animation: ax-scan 9s linear infinite;
+  :root[data-motion="cinematic"] .ax-art {
+    --preview-time: 1340ms;
+  }
+  @keyframes ax-down {
+    50% {
+      transform: translateY(12px);
+    }
+  }
+  @keyframes ax-up {
+    50% {
+      transform: translateY(-13px);
+    }
+  }
+  @keyframes ax-open {
+    from {
+      transform: scaleX(0.14);
+    }
+  }
+  @keyframes ax-write {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes ax-caret {
+    from {
+      transform: translateX(-36px);
+    }
+  }
+  @keyframes ax-wave {
+    50% {
+      transform: scaleY(0.28);
+    }
+  }
+  @keyframes ax-line {
+    from {
+      opacity: 0;
+    }
+    30% {
+      opacity: 1;
+    }
+    to {
+      transform: translateY(96px);
+      opacity: 0;
+    }
+  }
+  @keyframes ax-join {
+    from {
+      transform: translateX(var(--offset));
+    }
+  }
+  @keyframes ax-unfold {
+    from {
+      transform: translate(var(--dx), var(--dy));
+    }
+  }
+  @keyframes ax-lock {
+    from {
+      transform: rotate(-112deg);
+    }
+    74% {
+      transform: rotate(9deg);
+    }
+  }
+  @keyframes ax-appear {
+    from {
+      transform: scale(0.5);
+      opacity: 0.2;
+    }
+    65% {
+      transform: scale(1.09);
+    }
   }
   .ax-directory a {
-    transition:
-      transform 0.18s ease,
-      border-color 0.2s ease;
+    transition: background-color 0.32s var(--motion-ease);
   }
-  .ax-directory a:hover {
-    transform: translateY(-2px);
+  .ax-directory header::before {
+    transition:
+      opacity 0.55s ease,
+      transform 0.95s var(--motion-ease);
+  }
+  .ax-directory section:is(:hover, :focus-within) header::before {
+    transform: translate(-12%, -12%) scale(1.16);
+  }
+  :root:not([data-motion="minimal"]) .ax-blueprint .ax-art {
+    animation: atlas-project 0.52s var(--motion-ease) backwards;
+    transform-origin: 50% 80%;
+  }
+  @keyframes atlas-project {
+    from {
+      opacity: 0.18;
+      transform: perspective(520px) translateY(9px) rotateX(17deg) scale(0.93);
+    }
+  }
+  .ax-directory a > svg {
+    transition:
+      transform 0.42s var(--motion-ease),
+      background-color 0.42s ease;
+  }
+  .ax-directory a:is(:hover, :focus-visible) > svg:first-child {
+    transform: perspective(200px) rotateY(-17deg) rotateZ(-5deg) scale(1.07);
+    background-color: color-mix(in srgb, var(--ink) 18%, var(--card));
+  }
+  .ax-directory a:is(:hover, :focus-visible) > svg:last-child {
+    transform: translate(3px, -3px);
   }
   @keyframes ax-transmit {
     to {
-      stroke-dashoffset: -320;
+      stroke-dashoffset: -100;
     }
   }
   @keyframes ax-scan {
@@ -309,7 +524,7 @@
 .ax-track button {
   padding: 9px 14px;
   cursor: pointer;
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: 9px;
   background: var(--card);
   color: var(--text-secondary);
@@ -328,12 +543,13 @@
 }
 .ax-tabs button:hover,
 .ax-track button:hover {
-  border-color: var(--ink);
+  color: var(--ink);
+  background: var(--tint);
 }
 .at :is(.ax-tabs, .ax-track) [aria-pressed="true"] {
   color: var(--ink);
-  border-color: var(--ink);
-  background: color-mix(in srgb, var(--ink) 10%, var(--card));
+  font-weight: 600;
+  background: color-mix(in srgb, var(--ink) 16%, var(--card));
 }
 .ax-settings {
   display: grid;
@@ -348,7 +564,7 @@
   gap: 18px;
   border-radius: 16px;
   background: var(--card);
-  border: 1px solid var(--line);
+  box-shadow: var(--panel-depth);
 }
 .ax-review,
 .ax-builder {
@@ -431,7 +647,7 @@
   padding: 20px 4px;
   border-radius: 12px;
   text-align: center;
-  border: 1px solid var(--stroke);
+  box-shadow: var(--panel-depth);
 }
 .ax-people div[data-same="true"] {
   color: var(--warning);
@@ -477,8 +693,8 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .at .at-evidence[data-source="changes"] article {
-  border-radius: 0 12px 12px 0;
-  border-left: 2px solid var(--ink);
+  border-radius: 12px;
+  background-color: var(--tint);
 }
 .at-controls,
 .at-editors {
@@ -521,7 +737,7 @@
 .at-history {
   border-radius: 14px;
   background: var(--card);
-  border: 1px solid var(--line);
+  box-shadow: var(--panel-depth);
   padding: 18px;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -710,12 +926,18 @@
 .at-receipts [data-ok="true"] {
   background: var(--sig);
 }
+.at-receipts [data-skipped="true"] {
+  background: var(--warning);
+}
+.ax-lane[data-skipped="true"] {
+  --ink: var(--warning);
+}
 .ax-run,
 .ax-matrix,
 .at-editors {
   background: var(--card);
   border-radius: 16px;
-  border: 1px solid var(--line);
+  box-shadow: var(--panel-depth);
   padding: clamp(14px, 2cqw, 24px);
 }
 .ax-run > .at-wide {
@@ -746,7 +968,7 @@
   min-height: 144px;
   border-radius: 14px;
   box-shadow: inset 0 0 20px var(--tint);
-  border: 1px solid var(--ink);
+  border: 0;
   background: var(--console);
   color: var(--ink);
   position: relative;
@@ -812,7 +1034,7 @@
   gap: 16px;
   padding: 14px 17px;
   border-radius: 12px;
-  border: 1px solid var(--line);
+  box-shadow: var(--panel-depth);
   background: var(--card);
 }
 .ax-lane-body svg {
@@ -908,11 +1130,11 @@
     var(--sig);
 }
 @container (max-width:500px) {
-  .ax-art {
-    width: 46%;
-    top: 0;
+  .ax-title .ax-art {
+    width: 38%;
+    right: 1%;
+    top: 7px;
     transform: none;
-    right: -5%;
   }
   .ax-title > div {
     max-width: none;
@@ -938,7 +1160,7 @@
 .at .ax-search,
 .ax-cli {
   background: var(--card);
-  border: 1px solid var(--line);
+  box-shadow: var(--panel-depth);
   border-radius: 16px;
   min-width: 0;
 }
@@ -955,17 +1177,17 @@
 .ax-search .ax-tabs button {
   background: none;
   border: 0;
-  border-bottom: 2px solid transparent;
+
   border-radius: 0;
-  padding: 0 0 11px;
+  padding: 8px 12px;
   font-weight: 550;
 }
 .ax-search .ax-tabs button:hover {
   color: var(--foreground);
 }
 .ax-search .ax-tabs button[aria-pressed="true"] {
-  background: none;
-  border-color: var(--ink);
+  background: var(--tint);
+  border-radius: 8px;
 }
 .ax-cli-columns {
   display: grid;
@@ -1075,7 +1297,7 @@
   display: grid;
   grid-template-columns: minmax(210px, 32%) minmax(0, 1fr);
   background: var(--card);
-  border: 1px solid var(--line);
+  box-shadow: var(--panel-depth);
   border-radius: 16px;
   min-width: 0;
 }
@@ -1120,7 +1342,7 @@
 }
 .ax-shelf [aria-pressed="true"] {
   background: var(--tint);
-  box-shadow: inset 3px 0 var(--ink);
+  box-shadow: var(--wash-shape) color-mix(in srgb, var(--ink) 20%, transparent);
   color: var(--foreground);
 }
 .at .ax-reader article {
@@ -1197,7 +1419,7 @@
     var(--card);
   border-radius: 14px;
   padding: 17px;
-  border: 1px solid var(--line);
+  box-shadow: var(--panel-depth);
 }
 .ax-topic[data-selected="true"] {
   border-color: var(--shade);
@@ -1261,13 +1483,15 @@
 }
 .ax-reel > div:last-child {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
 }
 .ax-reel button {
-  height: 28px;
+  height: 36px;
+  min-width: 32px;
   flex: 1;
   background: repeating-linear-gradient(90deg, var(--stroke) 0 2px, transparent 2px 6px);
-  border-bottom: 3px solid var(--stroke);
+  border-radius: 6px;
 }
 .ax-reel button:is(:hover, [aria-pressed="true"]) {
   background: var(--tint);
@@ -1275,12 +1499,112 @@
 }
 .at .ax-reader[data-kind="videos"] article {
   background: radial-gradient(ellipse at 100% 0%, var(--tint), transparent 70%);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
-.at .ax-reader[data-kind="videos"] footer a {
+.ax-screen {
+  min-width: 0;
+  border-radius: 15px;
+  background: var(--console);
+  overflow: clip;
+  box-shadow: var(--wash-shape) var(--stroke);
+}
+.ax-screen[data-floating] {
+  position: fixed;
+  z-index: 34;
+  bottom: calc(22px + env(safe-area-inset-bottom));
+  right: 16px;
+  width: min(440px, calc(100vw - 32px), 86dvh);
+  box-shadow: var(--shadow-overlay);
+}
+@media (max-width: 899px) {
+  .ax-screen[data-floating] {
+    bottom: calc(88px + env(safe-area-inset-bottom));
+    width: min(380px, calc(100vw - 32px), 58dvh);
+  }
+}
+.ax-screen :is(video, iframe, .ax-poster) {
+  width: 100%;
+  display: block;
+  aspect-ratio: 16/9;
+  border: 0;
+  background: var(--console);
+}
+.ax-screen .ax-poster {
+  position: relative;
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+}
+.ax-poster img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.ax-poster span {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  padding: 10px 12px;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  border-radius: 99px;
+  background: rgb(0 0 0 / 80%);
+  color: white;
+  font: 500 12px/1.5 var(--font-sans);
+}
+.ax-poster:is(:hover, :focus-visible) span {
+  background: color-mix(in srgb, var(--ink) 35%, black);
+}
+.ax-screen button:focus-visible {
+  outline-offset: -3px;
+}
+.ax-playback,
+.ax-sources,
+.ax-chapters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ax-playback {
+  padding: 8px;
+  background: var(--surface-2);
+}
+.ax-sources small {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.ax-chapters button,
+.ax-chapters code {
+  font-size: 12px;
+  text-align: left;
+  border-radius: 9px;
+  padding: 9px 11px;
+  color: var(--text-secondary);
+  box-shadow: none;
+  overflow-wrap: anywhere;
+}
+.ax-chapters button:is(:hover, [aria-pressed="true"]) {
+  color: var(--ink);
+  background: var(--tint);
+}
+.at .ax-reader[data-kind="videos"] .ax-sources a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 550;
+  color: var(--ink);
   background: var(--tint);
   padding: 10px 16px;
-  border: 1px solid var(--ink);
+  box-shadow: var(--panel-depth);
   border-radius: 24px;
+}
+.ax-sources a:hover {
+  text-decoration: underline;
 }
 .ax-range {
   display: grid;
@@ -1329,12 +1653,12 @@
   background: var(--card);
 }
 .ax-trip button:hover {
-  border-color: var(--ink);
+  background-color: var(--tint);
 }
 .ax-plan,
 .ax-draft {
   min-width: 0;
-  border: 1px solid var(--line);
+  box-shadow: var(--panel-depth);
   border-radius: 16px;
   background: var(--card);
   display: grid;
@@ -1394,7 +1718,7 @@
 }
 .ax-bench {
   padding: 20px;
-  border: 1px solid var(--line);
+  box-shadow: var(--panel-depth);
   border-radius: 16px;
   background: var(--card);
 }
@@ -1410,7 +1734,7 @@
   align-items: center;
   gap: 6px;
   padding: 8px 12px;
-  border: 1px solid var(--line);
+  box-shadow: var(--panel-depth);
   border-radius: 18px;
   color: var(--text-secondary);
 }
@@ -1570,7 +1894,7 @@
 }
 .ax-counts {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
 }
 .ax-counts button {
@@ -1583,15 +1907,40 @@
 .ax-counts button:first-child {
   --ink: var(--chart-1);
 }
-.ax-counts button:last-child {
+.ax-counts button[data-outcome="Failed"] {
   --ink: var(--destructive);
+}
+.ax-counts button[data-outcome="Skipped"] {
+  --ink: var(--warning);
+}
+.ax-counts button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--ink) 8%, var(--card));
+  color: var(--ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ax-counts button:active {
+    transform: scale(0.98);
+  }
+  .ax-counts button {
+    transition: transform 110ms ease-out;
+  }
+  .ax-counts button[aria-pressed="true"] div {
+    transform-origin: left;
+    animation: ax-results-enter 240ms ease-out;
+  }
+}
+@keyframes ax-results-enter {
+  from {
+    opacity: 0.3;
+    transform: scaleX(0.78);
+  }
 }
 .ax-counts b {
   font: 600 clamp(22px, 3cqw, 36px) var(--font-mt);
 }
 .ax-counts button:is([aria-pressed="true"], :hover),
 .ax-inbox a:hover {
-  border-color: var(--ink);
+  background-color: var(--tint);
 }
 .ax-counts button div {
   display: flex;
@@ -1607,6 +1956,9 @@
   background: var(--ink);
 }
 @container (max-width:600px) {
+  .ax-counts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .ax-inbox {
     grid-template-columns: 1fr;
   }
@@ -1711,15 +2063,39 @@
     display: none;
   }
 }
+.ax-touch-scene {
+  display: none;
+}
+@container (max-width:850px) {
+  .ax-directory .ax-touch-scene {
+    display: grid;
+    grid-column: 1/-1;
+    background: var(--tint);
+    border-radius: 12px;
+    isolation: isolate;
+    place-items: center;
+  }
+  .ax-touch-scene .ax-art,
+  .ax-title .ax-art {
+    position: static;
+    transform: none;
+    width: 100%;
+    height: 104px;
+    filter: none;
+  }
+  .at .ax-title {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .at .ax-title > div,
+  .at .ax-title h2 {
+    max-width: none;
+  }
+}
 @container (max-width:500px) {
   .ax-title h2 {
     max-width: 62%;
     font-size: clamp(21px, 6.6cqw, 26px);
-  }
-  .ax-art {
-    width: 42%;
-    right: -3%;
-    top: 7px;
   }
   .ax-counts button {
     padding: 10px;

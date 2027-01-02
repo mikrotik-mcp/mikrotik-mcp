@@ -1,4 +1,4 @@
-/* A fixed bank of section switches keeps the current topic and pins within reach. */
+/* The rail and the active section scroll independently. */
 .route-browser {
   display: grid;
   grid-template-columns: 58px minmax(0, 1fr);
@@ -11,19 +11,46 @@
   outline-offset: -2px;
 }
 .route-browser .dock-scroll {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
   max-height: 100%;
   align-self: start;
   min-height: 0;
-  border-radius: 16px;
-  background: linear-gradient(to bottom, var(--surface-3), var(--glass));
-  box-shadow: inset 0 0 0 1px var(--line);
+  border-radius: 19px;
+  background: var(--surface-2);
+  box-shadow:
+    0 3px 6px rgb(0 0 0 / 3%),
+    0 12px 28px -12px rgb(0 0 0 / 18%);
+}
+.dock-scroll > [data-slot="scroll-area-viewport"] {
+  min-height: 0;
+  height: auto;
+  overscroll-behavior: contain;
+}
+.shell-rail-tooltip {
+  display: grid;
+  gap: 3px;
+  max-width: 220px;
+  padding: 10px 13px;
+  font: 12px/1.45 var(--font-sans);
+  background: var(--popover);
+  color: var(--text-secondary);
+  border-radius: 12px;
+  box-shadow: var(--shadow-overlay);
+}
+.shell-rail-tooltip strong {
+  font-size: 13px;
+  color: var(--text-emphasis);
+}
+.shell-rail-tooltip svg {
+  display: none;
 }
 .section-dock {
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 4px;
+  padding: 6px;
 }
 .section-dock button {
   position: relative;
@@ -33,7 +60,7 @@
   justify-content: center;
   height: clamp(44px, 6.6dvh, 56px);
   gap: 5px;
-  border-radius: 12px;
+  border-radius: 13px;
   font: 500 10px/12px var(--font-sans);
   letter-spacing: -0.025em;
   color: var(--muted-foreground);
@@ -45,15 +72,18 @@
 .sb .section-dock button svg {
   width: 18px;
   height: 18px;
-  stroke-width: 1.75;
-  transition: transform 150ms;
+  stroke-width: 1.65;
+  transition: transform 240ms cubic-bezier(0.2, 0.8, 0.22, 1);
 }
 .section-dock button:not([aria-pressed="true"]):hover {
   background: var(--overlay-04);
   color: var(--foreground);
 }
 .section-dock button:hover svg {
-  transform: translateY(-2px);
+  transform: translateY(-1px) scale(1.06);
+}
+.section-dock button:active svg {
+  transform: scale(0.94);
 }
 .section-dock button[aria-pressed="true"] {
   transition-delay: 75ms;
@@ -71,12 +101,12 @@
 }
 .dock-cursor {
   position: absolute;
-  inset-inline: 4px;
-  border-radius: 12px;
+  inset-inline: 6px;
+  border-radius: 13px;
   background: var(--sig);
   box-shadow:
-    inset 0 1px 0 #ffffff66,
-    0 5px 16px var(--sig-soft);
+    inset 0 1px 0 #ffffff40,
+    0 3px 10px var(--sig-soft);
   pointer-events: none;
 }
 .section-dock .dock-pins {
@@ -198,6 +228,58 @@
 .topic-block .nav[hidden] {
   display: none;
 }
+@media (min-width: 900px) {
+  .shell-sidebar[data-state="expanded"] .shell-sidebar-inner {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    gap: 13px 10px;
+    padding: 14px 12px 12px 10px;
+  }
+  .shell-sidebar-inner .sb-top,
+  .shell-sidebar-inner .sb-foot {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+  .shell-sidebar-inner .sb-top {
+    padding-inline: 8px 2px;
+  }
+  .shell-sidebar-inner .shell-brand {
+    gap: 18px;
+  }
+  .shell-sidebar-inner .sb-search {
+    grid-area: 2 / 2;
+    height: 36px;
+    border-radius: 11px;
+    font-size: 12px;
+  }
+  .route-browser {
+    display: contents;
+  }
+  .route-browser .dock-scroll {
+    grid-area: 2 / 1 / 4 / 2;
+  }
+  .route-browser .route-content {
+    grid-area: 3 / 2;
+  }
+  .section-dock button {
+    height: clamp(35px, calc((100dvh - 242px) / 13), 44px);
+  }
+  .section-dock .dock-pins {
+    margin-bottom: 6px;
+  }
+  .shell-sidebar-inner .section-title strong {
+    font-size: 15px;
+    letter-spacing: -0.02em;
+  }
+  .shell-sidebar-inner .topic-toggle {
+    font-size: 11px;
+    font-weight: 550;
+  }
+  .shell-sidebar-inner .topic-rule {
+    background: transparent;
+  }
+}
 @container (max-width:230px) {
   .route-browser {
     grid-template-columns: 50px minmax(0, 1fr);
@@ -208,6 +290,12 @@
   }
   .section-dock button {
     font-size: 9px;
+  }
+  .sb-search .kbd2 {
+    display: none;
+  }
+  .shell-sidebar-inner .shell-brand {
+    gap: 7px;
   }
 }
 @media (pointer: coarse) {
@@ -224,8 +312,12 @@
 }
 
 @media (max-height: 640px) {
-  .section-dock button {
-    height: 42px;
+  .shell-sidebar[data-state="expanded"] .shell-sidebar-inner {
+    gap: 7px;
+    padding-block: 7px;
+  }
+  .shell-drawer .section-dock button {
+    height: 46px;
     gap: 2px;
   }
   .shell-sidebar-inner {
@@ -239,6 +331,14 @@
 
   .section-title {
     padding-block: 2px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shell-rail-tooltip {
+    animation: none;
+  }
+  .section-dock button:is(:hover, :active) svg {
+    transform: none;
   }
 }
 @media (max-height: 450px) {

@@ -1,4 +1,11 @@
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
+import { flowTarget, overviewCalls, overviewPeriod } from "./overview-context";
+import type {
+  FlowTarget,
+  OverviewCalls,
+  OverviewPeriod,
+  OverviewSelection,
+} from "./overview-context";
 import { TaskSessionsPage } from "../pages/sessions/task-sessions";
 import { api } from "../services/api";
 import { memoryPages, memoryPage } from "./memory-pages";
@@ -43,7 +50,7 @@ import { LogsView } from "../pages/logs/logs";
 import { FilesView } from "../pages/files/files";
 import { TerminalView } from "../pages/terminal/terminal";
 import { TransactionsView } from "../pages/transactions/transactions";
-import { FlowsView } from "../pages/flows/flows";
+import { FlowsView, ScopedFlows } from "../pages/flows/flows";
 import { SiteActivityView } from "../pages/site-activity/site-activity";
 import { PoliciesView } from "../pages/policies/policies";
 import { SimulatorView } from "../pages/simulator/simulator";
@@ -72,11 +79,17 @@ import type { ComponentType } from "react";
 declare module "@tanstack/history" {
   interface HistoryState {
     selectedRouter?: string;
+    overview?: OverviewSelection;
+    overviewCalls?: OverviewCalls;
+    flowTarget?: FlowTarget;
+    flowPeriod?: OverviewPeriod;
   }
 }
 
 function OverviewRoute() {
   const navigate = useNavigate();
+  const { history } = useRouter();
+  const selectedId = useLocation({ select: (location) => location.state.overview?.id ?? null });
   const {
     stats,
     windowMs,
@@ -87,28 +100,80 @@ function OverviewRoute() {
     devices,
     openDetail,
     refreshDashboard,
-    setFeedWindow,
-    setFilter,
-    setView,
+    topology,
   } = useDashboard();
+  function showOverview(id: string | null, ms: number, replace: boolean) {
+    void navigate({
+      to: "/overview",
+      state: { overview: { id, windowMs: ms } },
+      replace,
+      resetScroll: false,
+    });
+  }
   return (
     <OverviewView
+      selectedId={selectedId}
+      onSelect={(id) => {
+        if (id === selectedId) return;
+        if (id === null && history.canGoBack()) history.back();
+        else showOverview(id, windowMs, selectedId !== null);
+      }}
       stats={stats}
       windowMs={windowMs}
-      onWindowChange={setWindowMs}
+      onWindowChange={(ms) => {
+        setWindowMs(ms);
+        showOverview(selectedId, ms, true);
+      }}
       status={feedStatus}
       errors={feedErrors}
       feed={feed}
       devices={devices?.devices}
       onOpen={(e) => void openDetail(e)}
       onRefresh={() => void refreshDashboard()}
-      onShowCalls={(f) => {
-        setFeedWindow("all");
-        setFilter((x) => ({ ...x, ...f }));
-        setView("feed");
-      }}
+      onShowCalls={(filter) =>
+        void navigate({ to: "/feed", state: { overviewCalls: overviewCalls(filter, windowMs) } })
+      }
+      onShowFlows={(id) =>
+        void navigate({
+          to: "/flows",
+          state: {
+            flowTarget: flowTarget(id, topology?.nodes ?? []),
+            flowPeriod: overviewPeriod(windowMs),
+          },
+        })
+      }
       onOpenRouter={(selectedRouter) =>
-        void navigate({ to: "/devices", state: { selectedRouter } })
+        void navigate({
+          to: "/devices",
+          state: { selectedRouter },
+          viewTransition:
+            document.documentElement.dataset.motion !== "minimal" &&
+            !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+        })
+      }
+    />
+  );
+}
+function FlowsRoute() {
+  const navigate = useNavigate();
+  const { topology, topologyLoading } = useDashboard();
+  const target = useLocation({ select: (location) => location.state.flowTarget });
+  const period = useLocation({ select: (location) => location.state.flowPeriod });
+  if (!target) return <FlowsView initialWindow={period} />;
+  return (
+    <ScopedFlows
+      target={target}
+      nodes={topology?.nodes ?? []}
+      loading={topologyLoading}
+      period={period ?? "1h"}
+      onClear={() => void navigate({ to: "/flows", state: { flowPeriod: period }, replace: true })}
+      onPeriodChange={(flowPeriod) =>
+        void navigate({
+          to: "/flows",
+          state: { flowTarget: target, flowPeriod },
+          replace: true,
+          resetScroll: false,
+        })
       }
     />
   );
@@ -277,7 +342,7 @@ export const pages = {
   schedules: SchedulesView,
   explain: ExplainView,
   attacks: AttacksView,
-  flows: FlowsView,
+  flows: FlowsRoute,
   "site-activity": SiteActivityView,
   txn: TransactionsView,
   plan: ChangePlanView,

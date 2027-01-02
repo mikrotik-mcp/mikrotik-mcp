@@ -1,7 +1,13 @@
+import { tabTrack } from "../../kit/tab-track";
 import { useEffect, useState } from "react";
 
 import { ArrowUpRight, Database, Settings2, RefreshCw, ArrowLeft } from "lucide-react";
-import { MonitorButton, MonitorNote, StatusBadge } from "../../components/monitoring-ui";
+import {
+  MonitorButton,
+  MonitorNote,
+  MonitorSearch,
+  StatusBadge,
+} from "../../components/monitoring-ui";
 import { api } from "../../services/api";
 import { atlasPages, atlasSections, mapAtlasPages } from "../../routing/atlas-pages";
 import type { AtlasPage } from "../../routing/atlas-pages";
@@ -39,26 +45,61 @@ function stateFor(view: AtlasPage, status: Status, settings?: AtlasSettings) {
 function Directory({ status, settings }: { status: Status; settings?: AtlasSettings }) {
   const [group, setGroup] = useState("all");
   const [preview, setPreview] = useState<AtlasPage>();
+  const [query, search] = useState("");
+  const terms = query.toLowerCase().trim().split(/\s+/);
+  const matches = atlasPages.filter((page) => {
+    if (group !== "all" && group !== page.group) return false;
+    const text = `${page.label} ${page.sub} ${page.id} ${page.group}`.toLowerCase();
+    return terms.every((term) => text.includes(term));
+  });
   return (
     <div className="ax-directory">
-      <div className="ax-tabs" aria-label="Filter tool groups">
-        {[{ id: "all", label: "All tools" }, ...atlasSections].map(({ id, label }) => (
-          <button
-            type="button"
-            key={id}
-            aria-pressed={group === id}
+      <div className="ax-finder">
+        <div ref={tabTrack} className="ax-tabs" role="group" aria-label="Filter tool groups">
+          {[{ id: "all", label: "All tools" }, ...atlasSections].map(({ id, label }) => (
+            <button
+              type="button"
+              key={id}
+              aria-pressed={group === id}
+              onClick={() => {
+                setGroup(id);
+                setPreview(undefined);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <MonitorSearch
+          label="Find an Atlas tool"
+          placeholder="Search Atlas tools…"
+          value={query}
+          onChange={(v) => {
+            search(v);
+            setPreview(undefined);
+          }}
+        />
+        <span role="status" className="sr-only">
+          {matches.length} matching tools
+        </span>
+      </div>
+      {!matches.length && (
+        <div className="ax-summary">
+          <span>No tools match this search and group.</span>
+          <MonitorButton
+            size="sm"
             onClick={() => {
-              setGroup(id);
-              setPreview(undefined);
+              search("");
+              setGroup("all");
             }}
           >
-            {label}
-          </button>
-        ))}
-      </div>
+            Clear filters
+          </MonitorButton>
+        </div>
+      )}
       {atlasSections.map(
         (section, i) =>
-          (group === "all" || group === section.id) && (
+          matches.some((page) => page.group === section.id) && (
             <section key={section.id} data-family={section.id}>
               <header>
                 <small>
@@ -68,6 +109,7 @@ function Directory({ status, settings }: { status: Status; settings?: AtlasSetti
                 <span>{section.description}</span>
                 <div className="ax-blueprint">
                   <Illustration
+                    key={preview?.group === section.id ? preview.id : section.id}
                     id={
                       preview?.group === section.id
                         ? preview.id
@@ -81,11 +123,13 @@ function Directory({ status, settings }: { status: Status; settings?: AtlasSetti
                   <strong>
                     {preview?.group === section.id
                       ? preview.label
-                      : `${section.topics[0].views.length} tools`}
+                      : query.trim()
+                        ? `${matches.filter((page) => page.group === section.id).length} / ${section.topics[0].views.length} tools`
+                        : `${section.topics[0].views.length} tools`}
                   </strong>
                 </div>
               </header>
-              {atlasPages
+              {matches
                 .filter((v) => v.group === section.id)
                 .map((page) => {
                   const state = stateFor(page, status, settings);
@@ -93,8 +137,12 @@ function Directory({ status, settings }: { status: Status; settings?: AtlasSetti
                     <a
                       key={page.id}
                       href={`#/${page.id}`}
-                      onMouseEnter={() => setPreview(page)}
+                      onPointerEnter={(event) => {
+                        if (event.pointerType !== "touch") setPreview(page);
+                      }}
+                      onPointerLeave={() => setPreview(undefined)}
                       onFocus={() => setPreview(page)}
+                      onBlur={() => setPreview(undefined)}
                     >
                       <page.icon size={22} />
                       <div>
@@ -107,6 +155,9 @@ function Directory({ status, settings }: { status: Status; settings?: AtlasSetti
                         </span>
                       </div>
                       <ArrowUpRight size={15} />
+                      <div className="ax-touch-scene">
+                        <Illustration id={page.id} />
+                      </div>
                     </a>
                   );
                 })}

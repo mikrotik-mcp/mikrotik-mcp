@@ -484,7 +484,7 @@
 }
 .ll-steps [aria-current] i {
   background: currentColor;
-  box-shadow: inset 0 0 0 2px var(--surface-2);
+  box-shadow: var(--wash-shape) var(--surface-2);
   border-color: currentColor;
 }
 .ll-tool {

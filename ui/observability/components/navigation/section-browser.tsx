@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import type { KeyboardEvent, ReactNode, RefObject } from "react";
+import type { KeyboardEvent, ReactElement, ReactNode, RefObject } from "react";
 import { animate, createScope, stagger } from "animejs";
 import { ArrowLeft, ChevronDown, ChevronsDownUp, ChevronsUpDown, Pin, X } from "lucide-react";
 import { ScrollArea } from "../ui/scroll-area";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip";
 import { viewGroup, VIEWS } from "../../routing/navigation";
 import type { navigationGroups, ViewId } from "../../routing/navigation";
 
@@ -55,6 +56,7 @@ export function SectionBrowser({
   alerts,
 }: Props) {
   const { view } = path;
+  const mobile = instance === "mobile-nav";
   const active = viewGroup(view);
   const pinned = !!path.pinned && pinCount > 0;
   const hasPins = pinCount > 0;
@@ -65,6 +67,12 @@ export function SectionBrowser({
   const indicator = useRef<HTMLSpanElement>(null);
   const previous = useRef<number | null>(null);
   const [closed, setClosed] = useState<string[]>([]);
+  // Keep the indicator mounted for route changes, but always reveal a new destination.
+  const [lastView, setLastView] = useState(view);
+  if (lastView !== view) {
+    setLastView(view);
+    setClosed([]);
+  }
   const grouped = group.topics.length > 1;
   const panelId = `${instance}-pages`;
   const currentLabel = VIEWS.find((item) => item.id === view)?.label;
@@ -222,40 +230,67 @@ export function SectionBrowser({
     event.preventDefault();
     rows[next]?.focus();
   };
+  const withHint = (key: string, label: string, detail: string, button: ReactElement) =>
+    mobile ? (
+      button
+    ) : (
+      <Tooltip key={key}>
+        <TooltipTrigger asChild>{button}</TooltipTrigger>
+        <TooltipContent
+          className="shell-rail-tooltip"
+          side="right"
+          sideOffset={12}
+          collisionPadding={10}
+        >
+          <strong>{label}</strong>
+          <span>{detail}</span>
+        </TooltipContent>
+      </Tooltip>
+    );
   return (
     <div className="route-browser" ref={root} onKeyDown={keys}>
       <ScrollArea className="dock-scroll">
         <div className="section-dock" ref={dock} role="group" aria-label="Sections">
           <span ref={indicator} className="dock-cursor" aria-hidden="true" />
-          {pinCount > 0 && (
-            <button
-              type="button"
-              className="dock-pins"
-              onClick={showPins}
-              aria-label={`Pinned pages (${pinCount})`}
-              aria-pressed={pinned}
-              aria-controls={panelId}
-              title="Pinned pages"
-            >
-              <Pin aria-hidden="true" /> Pinned
-            </button>
-          )}
-          {groups.map((item) => (
-            <button
-              type="button"
-              key={item.id}
-              data-destination={item.id}
-              aria-label={item.label}
-              aria-controls={panelId}
-              aria-pressed={selected === item.id}
-              title={`${item.label} · ${item.items.length} pages`}
-              onClick={() => show(item.id)}
-            >
-              {groupIcon(item.id)}
-              {dockLabels[item.id] ?? item.label}
-              {item.id === active.id && selected !== active.id && <i aria-hidden="true" />}
-            </button>
-          ))}
+          <TooltipProvider delayDuration={270} skipDelayDuration={450}>
+            {pinCount > 0 &&
+              withHint(
+                "pins",
+                "Pinned pages",
+                "Drag to reorder your shortcuts",
+                <button
+                  key="pins"
+                  type="button"
+                  className="dock-pins"
+                  onClick={showPins}
+                  aria-label={`Pinned pages (${pinCount})`}
+                  aria-pressed={pinned}
+                  aria-controls={panelId}
+                >
+                  <Pin aria-hidden="true" /> {mobile && "Pinned"}
+                </button>,
+              )}
+            {groups.map((item) =>
+              withHint(
+                item.id,
+                item.label,
+                item.description,
+                <button
+                  type="button"
+                  key={item.id}
+                  data-destination={item.id}
+                  aria-label={item.label}
+                  aria-controls={panelId}
+                  aria-pressed={selected === item.id}
+                  onClick={() => show(item.id)}
+                >
+                  {groupIcon(item.id)}
+                  {mobile && (dockLabels[item.id] ?? item.label)}
+                  {item.id === active.id && selected !== active.id && <i aria-hidden="true" />}
+                </button>,
+              ),
+            )}
+          </TooltipProvider>
         </div>
       </ScrollArea>
       <div className="route-content" id={panelId}>
@@ -286,6 +321,13 @@ export function SectionBrowser({
         )}
         <ScrollArea className="shell-nav-scroll" viewportProps={{ ref: viewport }}>
           <div className="sb-scroll">
+            {mobile && (
+              <p className="mobile-pin-help">
+                {pinned
+                  ? "Reorder pins to change your first three shortcuts."
+                  : "Pin pages to add them to the bottom bar."}
+              </p>
+            )}
             {!pinned && (
               <section className="shell-nav-group shell-section-pages" aria-label={group.label}>
                 {group.topics.map((topic, i) => {

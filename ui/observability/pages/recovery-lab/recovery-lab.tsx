@@ -1,3 +1,4 @@
+import { displayDateTime } from "../../lib/display-date";
 import { RouterOSCode } from "../../components/routeros-code";
 import { compareRuns } from "../../../../src/automation/clab";
 /**
@@ -20,7 +21,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { api } from "../../services/api";
-import { StepTrail } from "../config/config-charts";
+import { Workflow } from "./workflow";
 import { LoadingState } from "../../components/loading-state";
 import {
   MonitorButton,
@@ -77,7 +78,7 @@ function StateBadge({ state }: { state: string }): ReactNode {
 /** "Nov 17 13:10". */
 function stamp(ms: number): string {
   const d = new Date(ms);
-  const date = d.toLocaleDateString([], { month: "short", day: "2-digit" });
+  const date = d.toLocaleDateString("en-GB", { month: "short", day: "2-digit" });
   const time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
   return `${date} ${time}`;
 }
@@ -241,13 +242,9 @@ export function RecoveryLabView(): ReactNode {
   return (
     <section className="lab grid content-start gap-[18px]">
       <PageIntro
-        eyebrow="Recovery lab · a safe place to rehearse"
-        verdict={
-          <>
-            Test the recovery. <span className="s">Keep the network.</span>
-          </>
-        }
-        lead="Run a reviewed config subset in a disposable, isolated CHR and see exactly what the rehearsal did, and did not, verify."
+        eyebrow="Backup & recovery"
+        verdict="Recovery Lab"
+        lead="Rehearse a restore on an isolated CHR. Review which settings can transfer, which checks passed and what remains unverified."
         actions={
           <>
             <RouterPicker
@@ -301,9 +298,26 @@ export function RecoveryLabView(): ReactNode {
         </MonitorNote>
       )}
 
-      <StepTrail
+      <Workflow
         labels={["Review snapshot", "Isolate lab", "Restore & verify", "Confirm cleanup"]}
         active={stepOf(run)}
+        hint={
+          !run
+            ? "Start a new rehearsal to review a saved snapshot."
+            : cleanupDone
+              ? "The isolated lab was destroyed. Review the saved results for unresolved checks."
+              : run.state === "uncertain"
+                ? "The runner state is uncertain. Check the lab before starting another run."
+                : run.state === "failed"
+                  ? "Review the failure and confirm that the runner cleaned up the lab."
+                  : run.result
+                    ? "Check the results and confirm the lab has been destroyed."
+                    : run.startedAt
+                      ? "The runner is testing the reviewed subset. Status refreshes every 15 seconds."
+                      : !run.runnerId
+                        ? "A runner is required to execute this rehearsal."
+                        : "Review the selected records and exclusions before running the rehearsal."
+        }
       />
 
       <div className="lab-split">
@@ -442,7 +456,7 @@ export function RecoveryLabView(): ReactNode {
                       .filter((v) => v.result && v.id !== run.id)
                       .map((v) => ({
                         value: v.id,
-                        label: `${v.version} · ${new Date(v.preparedAt).toLocaleString()}`,
+                        label: `${v.version} · ${displayDateTime(new Date(v.preparedAt))}`,
                       }))}
                   />
                 </Field>

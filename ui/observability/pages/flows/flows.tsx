@@ -10,13 +10,16 @@
  */
 import { LoadingState } from "../../components/loading-state";
 import type { KeyboardEvent, ReactNode } from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronRight, Clock, Radio, TriangleAlert } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronRight, Clock, Radio, TriangleAlert, X } from "lucide-react";
 import { api } from "../../services/api";
+import { checkedAddress, periods } from "../../routing/overview-context";
+import type { FlowTarget, OverviewPeriod } from "../../routing/overview-context";
 import {
   Donut,
   Metric,
   MetricStrip,
+  MonitorButton,
   MonitorEmpty,
   MonitorNote,
   MonitorPanel,
@@ -35,11 +38,11 @@ import type {
   FlowHealth,
   FlowTimelinePayload,
   FlowTopPayload,
+  TopoNode,
 } from "../../types";
 import "./flows.css";
 
-const WINDOWS = ["5m", "15m", "1h", "6h", "24h"] as const;
-type Window = (typeof WINDOWS)[number];
+const WINDOWS = Object.keys(periods) as OverviewPeriod[];
 
 const DIMENSIONS = [
   { id: "source", label: "Source", plural: "sources" },
@@ -61,7 +64,7 @@ const TONE_BG: Record<ChartTone, string> = {
 };
 
 /** "last hour" for the KPI hint and panel descriptions. */
-const WINDOW_PHRASE: Record<Window, string> = {
+const WINDOW_PHRASE: Record<OverviewPeriod, string> = {
   "5m": "last 5 minutes",
   "15m": "last 15 minutes",
   "1h": "last hour",
@@ -266,54 +269,142 @@ function VeyrPanel() {
     </MonitorPanel>
   );
 }
-export function FlowsView(): ReactNode {
-  const [window, setWindow] = useState<Window>("1h");
+export function ScopedFlows({
+  target,
+  nodes,
+  loading,
+  period,
+  onClear,
+  onPeriodChange,
+}: {
+  target: FlowTarget;
+  nodes: TopoNode[];
+  loading: boolean;
+  period: OverviewPeriod;
+  onClear: () => void;
+  onPeriodChange: (value: OverviewPeriod) => void;
+}) {
+  const address = loading ? null : checkedAddress(target, nodes);
+  return (
+    <div className="flows-page">
+      <MonitorNote tone={!loading && !address ? "warn" : undefined}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 flex-[1_1_260px] [overflow-wrap:anywhere]" role="status">
+            <strong>{target.label}</strong>
+            {target.address && <span className="flows-mono"> · {target.address}</span>}
+            {" · "}
+            {WINDOW_PHRASE[period]}
+            <div className="text-muted-foreground">
+              {loading
+                ? "Checking the address against the network map…"
+                : address
+                  ? "Traffic matches this IP across all exporters. Collector health is global."
+                  : "This address has changed or cannot be verified. Select a node in Overview or clear the filter."}
+            </div>
+          </div>
+          <MonitorButton
+            icon={<X aria-hidden="true" />}
+            size="sm"
+            onClick={() => {
+              document.getElementById("dashboard-content")?.focus({ preventScroll: true });
+              onClear();
+            }}
+          >
+            Clear filter
+          </MonitorButton>
+        </div>
+      </MonitorNote>
+      {address && (
+        <FlowsView
+          key={address}
+          address={address}
+          initialWindow={period}
+          onPeriodChange={onPeriodChange}
+        />
+      )}
+    </div>
+  );
+}
+
+export function FlowsView({
+  initialWindow = "1h",
+  address,
+  onPeriodChange,
+}: {
+  initialWindow?: OverviewPeriod;
+  address?: string;
+  onPeriodChange?: (value: OverviewPeriod) => void;
+} = {}): ReactNode {
+  const [localWindow, setWindow] = useState(initialWindow);
+  const window = onPeriodChange ? initialWindow : localWindow;
   const [dimension, setDimension] = useState<Dimension>("source");
-  const [top, setTop] = useState<FlowTopPayload | null>(null);
-  const [talks, setTalks] = useState<FlowConversation[]>([]);
-  const [line, setLine] = useState<FlowTimelinePayload | null>(null);
-  const [health, setHealth] = useState<FlowHealth | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  // The window and grouping the loaded data belongs to. Motion keys off this,
-  // so a poll does not replay it but a new query does.
-  const [loadedKey, setLoadedKey] = useState("");
-  const [now, setNow] = useState(() => Date.now());
+  const [report, setReport] = useState<{
+    key: string;
+    top: FlowTopPayload;
+    talks: FlowConversation[];
+    line: FlowTimelinePayload;
+    health: FlowHealth;
+    at: number;
+  }>();
+  const [failure, setFailure] = useState<{ key: string; message: string }>();
   const talkersRef = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState<Picked>(null);
-
-  const load = useCallback(() => {
-    return Promise.all([
-      api<FlowTopPayload>(`/api/flows/top?window=${window}&dimension=${dimension}`),
-      api<{ conversations: FlowConversation[] }>(`/api/flows/conversations?window=${window}`),
-      api<FlowTimelinePayload>(`/api/flows/timeline?window=${window}&dimension=${dimension}`),
-      api<FlowHealth>("/api/flows/health"),
-    ])
-      .then(([topRes, convRes, lineRes, healthRes]) => {
-        setTop(topRes);
-        setTalks(convRes.conversations);
-        setLine(lineRes);
-        setHealth(healthRes);
-        setError(topRes.error ?? null);
-        setLoadedKey(`${window}:${dimension}`);
-        setNow(Date.now());
-      })
-      .catch((e) => {
-        setError(e instanceof Error ? e.message : String(e));
-      });
-  }, [window, dimension]);
+  const query = new URLSearchParams({ window });
+  if (address) query.set("address", address);
+  const params = query.toString();
+  const grouped = `${params}&dimension=${dimension}`;
 
   useEffect(() => {
+    const request = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    async function load() {
+      try {
+        const signal = AbortSignal.any([request.signal, AbortSignal.timeout(15_000)]);
+        const [topRes, convRes, lineRes, healthRes] = await Promise.all([
+          api<FlowTopPayload>(`/api/flows/top?${grouped}`, signal),
+          api<{ conversations: FlowConversation[]; error?: string }>(
+            `/api/flows/conversations?${params}`,
+            signal,
+          ),
+          api<FlowTimelinePayload>(`/api/flows/timeline?${grouped}`, signal),
+          api<FlowHealth>("/api/flows/health", signal),
+        ]);
+        if (signal.aborted) return;
+        const problem = topRes.error ?? convRes.error ?? lineRes.error;
+        if (problem) throw new Error(problem);
+        setReport({
+          key: grouped,
+          top: topRes,
+          talks: convRes.conversations,
+          line: lineRes,
+          health: healthRes,
+          at: Date.now(),
+        });
+        setFailure(undefined);
+      } catch (e) {
+        if (request.signal.aborted) return;
+        setFailure({ key: grouped, message: e instanceof Error ? e.message : String(e) });
+      }
+      if (!request.signal.aborted) timer = setTimeout(load, 10_000);
+    }
     void load();
-    // Flow data changes on the exporter's timeout (15 s inactive by default), so
-    // a 10-second refresh is as live as the data can actually be.
-    const id = setInterval(() => void load(), 10_000);
-    return () => clearInterval(id);
-  }, [load]);
+    return () => {
+      request.abort();
+      clearTimeout(timer);
+    };
+  }, [grouped, params]);
 
+  // Keep the collector controls mounted, but never relabel another query's traffic.
+  const current = report?.key === grouped ? report : undefined;
+  const loadedKey = current?.key ?? "";
+  const error = failure?.key === grouped ? failure.message : null;
   useStaggerIn(talkersRef, ".monitor-row", loadedKey);
 
-  if (!top && !error) return <LoadingState label="Loading network activity" layout="chart" />;
+  if (!report && !error) return <LoadingState label="Loading network activity" layout="chart" />;
 
+  const { top, talks = [], line } = current ?? {};
+  const health = report?.health;
+  const now = report?.at ?? 0;
   const totals = top?.totals;
   const c = health?.collector;
   const running = !!c?.running;
@@ -385,7 +476,10 @@ export function FlowsView(): ReactNode {
       <Segmented
         label="Time window"
         value={window}
-        onChange={setWindow}
+        onChange={(value) => {
+          setPicked(null);
+          (onPeriodChange ?? setWindow)(value);
+        }}
         options={WINDOWS.map((w) => ({ value: w, label: w }))}
       />
       <span className="text-[12px] text-muted-foreground">
@@ -602,6 +696,7 @@ export function FlowsView(): ReactNode {
       />
 
       <VeyrPanel />
+      {!current && !error && <LoadingState label="Updating network activity" layout="chart" />}
       {error && (
         <MonitorNote tone="bad" role="alert" icon={<TriangleAlert aria-hidden="true" />}>
           {error}
@@ -759,7 +854,10 @@ export function FlowsView(): ReactNode {
                 <Segmented
                   label="Group by"
                   value={dimension}
-                  onChange={setDimension}
+                  onChange={(value) => {
+                    setPicked(null);
+                    setDimension(value);
+                  }}
                   options={DIMENSIONS.map((d) => ({ value: d.id, label: d.label }))}
                 />
               }

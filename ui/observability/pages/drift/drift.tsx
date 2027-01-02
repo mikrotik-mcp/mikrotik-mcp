@@ -5,6 +5,7 @@
  * each router is checked against. Setting a baseline opens a dialog
  * (Cfg-Drift-SetBaseline).
  */
+import { displayDateTime } from "../../lib/display-date";
 import "./drift.css";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useState } from "react";
@@ -39,11 +40,11 @@ import type {
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
 function clock(ms: number): string {
-  return new Date(ms).toLocaleString();
+  return displayDateTime(new Date(ms));
 }
 
 function shortDate(ms: number): string {
-  return new Date(ms).toLocaleString([], {
+  return new Date(ms).toLocaleString("en-GB", {
     month: "short",
     day: "2-digit",
     hour: "2-digit",
@@ -53,7 +54,7 @@ function shortDate(ms: number): string {
 }
 
 function day(ms: number): string {
-  return new Date(ms).toLocaleDateString([], { month: "short", day: "numeric" });
+  return new Date(ms).toLocaleDateString("en-GB", { month: "short", day: "numeric" });
 }
 
 function hhmm(ms: number): string {

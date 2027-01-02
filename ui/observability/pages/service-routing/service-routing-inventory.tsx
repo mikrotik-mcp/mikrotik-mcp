@@ -26,6 +26,7 @@ import {
   MonitorTabs,
   StatusDot,
 } from "../../components/monitoring-ui";
+import { DirectoryStatus } from "../clients/directory-status";
 import type { Tone } from "../../components/monitoring-ui";
 import { RowDrawer, RowMenu, RowMore } from "../../kit";
 import type { Tone as KitTone } from "../../kit";
@@ -577,6 +578,23 @@ export function RouterRoutingInventory({
             " Filtering by table shows direct references only, not jumps or bypass rules."}
         </p>
 
+        {group !== "addresses" && (
+          <DirectoryStatus
+            matches={filtered.length}
+            total={allEntries.filter((entry) => keys.includes(entry.section)).length}
+            noun="loaded entries"
+            onReset={
+              query || family !== "all" || table !== "all"
+                ? () => {
+                    resetPage();
+                    setFamily("all");
+                    setTable("all");
+                    setQuery("");
+                  }
+                : undefined
+            }
+          />
+        )}
         {group === "addresses" ? (
           <div className="border-t border-line px-[18px] py-4">
             <RoutingAddressBrowser key={data.device} device={data.device} />

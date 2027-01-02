@@ -1,3 +1,4 @@
+import { displayDateTime } from "../../lib/display-date";
 import { endpointAddress, managementEndpoint } from "../../../../src/core/device-endpoints";
 import type { HTMLAttributes, ReactNode, Ref } from "react";
 import { Copy, PenLine, RotateCw, TriangleAlert, X, Zap } from "lucide-react";
@@ -365,7 +366,7 @@ function Capabilities({
           {chipRow}
           <span className="monitor-hint">
             Probed{" "}
-            {new Date(capabilities.probedAt).toLocaleDateString([], {
+            {new Date(capabilities.probedAt).toLocaleDateString("en-GB", {
               month: "short",
               day: "numeric",
             })}{" "}
@@ -430,7 +431,7 @@ function Facts({ d, phone }: { d: DeviceInfo; phone: boolean }): ReactNode {
           <time
             className={phone ? undefined : "font-mono text-[12px]"}
             dateTime={new Date(d.activity.lastSeen).toISOString()}
-            title={new Date(d.activity.lastSeen).toLocaleString()}
+            title={displayDateTime(new Date(d.activity.lastSeen))}
           >
             {clockTime(d.activity.lastSeen)}
           </time>

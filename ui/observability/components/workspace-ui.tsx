@@ -1,7 +1,7 @@
 import { LoadingState } from "./loading-state";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { ArrowRight, ShieldCheck, Router } from "lucide-react";
+import { Check, ArrowRight, ShieldCheck, Router } from "lucide-react";
 import { api, postJson } from "../services/api";
 import { Select } from "./geist";
 import type { DevicesPayload } from "../types";
@@ -88,7 +88,7 @@ export function WorkspaceFrame({
     return () => abort.abort();
   }, []);
   return (
-    <div className="grid min-w-0 gap-6">
+    <div className="router-workspace grid min-w-0 gap-6">
       <header className="flex flex-wrap items-end justify-between gap-5 border-b border-border pb-6">
         <div className="max-w-2xl">
           <p className="mb-2 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[.18em] text-brand">
@@ -138,15 +138,23 @@ export function Notice({ children, error = false }: { children: ReactNode; error
 }
 export function Steps({ labels, active }: { labels: string[]; active: number }) {
   return (
-    <ol aria-label="Workflow steps" className="mb-5 flex flex-wrap gap-3 text-xs">
+    <ol aria-label="Workflow steps" data-workflow="" className="mb-5 flex flex-wrap gap-3 text-xs">
       {labels.map((label, i) => (
         <li
           key={label}
           aria-current={active === i ? "step" : undefined}
+          data-complete={i < active}
           className={`flex items-center gap-2 ${i <= active ? "text-brand" : "text-muted-foreground"}`}
         >
           <span className="flex size-6 items-center justify-center rounded-full border border-current font-mono text-[10px]">
-            {i + 1}
+            {i < active ? (
+              <>
+                <span className="sr-only">Completed</span>
+                <Check aria-hidden="true" size={14} />
+              </>
+            ) : (
+              i + 1
+            )}
           </span>
           {label}
           {i < labels.length - 1 && <ArrowRight size={12} />}

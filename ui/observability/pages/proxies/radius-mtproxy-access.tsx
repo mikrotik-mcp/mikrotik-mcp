@@ -1,3 +1,4 @@
+import { displayDateTime } from "../../lib/display-date";
 import { useEffect, useId, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -219,7 +220,7 @@ export function RadiusMtproxyAccess({ device }: { device: string }) {
                       <strong className="break-all">{user.username}</strong>
                       <p className="text-sm text-muted-foreground">
                         {user.expiresAt
-                          ? `Expires ${new Date(user.expiresAt).toLocaleString()}`
+                          ? `Expires ${displayDateTime(new Date(user.expiresAt))}`
                           : "No expiry recorded"}
                       </p>
                     </div>
@@ -278,7 +279,7 @@ export function RadiusMtproxyAccess({ device }: { device: string }) {
           <p>
             Last check{" "}
             {data.sync.lastCheckedAt
-              ? new Date(data.sync.lastCheckedAt).toLocaleString()
+              ? displayDateTime(new Date(data.sync.lastCheckedAt))
               : "pending"}
           </p>
           {data.sync.lastCheckedAt && (
@@ -307,7 +308,7 @@ export function RadiusMtproxyAccess({ device }: { device: string }) {
                     >
                       <strong>{item.username}</strong>
                       <span>Account {item.accountStatus}</span>
-                      <time dateTime={item.at}>{new Date(item.at).toLocaleString()}</time>
+                      <time dateTime={item.at}>{displayDateTime(new Date(item.at))}</time>
                     </li>
                   ))}
                 </ul>

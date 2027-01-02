@@ -1,3 +1,5 @@
+import { tabTrack } from "../../../kit/tab-track";
+import { displayDatesInText } from "../../../lib/display-date";
 import {
   BookOpenCheck,
   Check,
@@ -175,7 +177,7 @@ function preview(content: string) {
 
 function LessonRow({ row }: { row: Lesson }) {
   const { inspect } = useWorkspace();
-  const { Icon, title, detail } = preview(row.content);
+  const { Icon, title, detail } = preview(displayDatesInText(row.content));
   const count = row.followed + row.ignored;
   const rate = count ? pct(row.followed / count) : "—";
   const review = row.ignored >= 2;
@@ -273,7 +275,7 @@ function LessonReport({ data }: { data: Report }) {
           </div>
           <TileMap data={data} highlight={hover ?? outcome} toggle={toggle} />
         </div>
-        <div className="ls-outcomes" role="group" aria-label="Filter by outcome">
+        <div ref={tabTrack} className="ls-outcomes" role="group" aria-label="Filter by outcome">
           {outcomes.map(({ key, label, icon: Icon, color }) => (
             <MonitorButton
               key={key}

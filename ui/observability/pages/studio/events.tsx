@@ -1,3 +1,4 @@
+import { displayDateTime } from "../../lib/display-date";
 import { useState } from "react";
 import { DevicePanel } from "./intent";
 import { Slider } from "../../kit";
@@ -48,7 +49,7 @@ function Score({ record }: { record: FlightRecord }) {
                   onClick={() => select(g.start)}
                   data-alert={g.events.some((e) => e.failed)}
                   title={`${clock(g.start)} · ${g.events.length} events`}
-                  aria-label={`Inspect ${new Date(g.start).toLocaleString()}, ${g.events.length} events`}
+                  aria-label={`Inspect ${displayDateTime(new Date(g.start))}, ${g.events.length} events`}
                 >
                   <i style={{ height: `${Math.max(4, (g.events.length * 100) / peak)}%` }} />
                 </button>
@@ -98,7 +99,7 @@ function Score({ record }: { record: FlightRecord }) {
       {active && (
         <div className="studio-card studio-stack">
           <div className="studio-line">
-            <h3>{new Date(active.start).toLocaleString()}</h3>
+            <h3>{displayDateTime(new Date(active.start))}</h3>
             <span>
               {active.events.length} events over {(active.end - active.start) / 1000}s
             </span>

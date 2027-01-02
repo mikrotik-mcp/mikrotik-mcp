@@ -16,7 +16,7 @@ import { useProxyRead } from "./proxy-board";
 import { ProxyWaiting } from "./proxy-overview";
 
 const pageSize = 50;
-const timestamp = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium" });
+const timestamp = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "medium" });
 const statusMessage = {
   waiting: "Waiting for the relay’s first session audit sample.",
   unavailable: "The latest session audit sample is unavailable.",

@@ -170,7 +170,7 @@ export function ScheduleDrawer({
                   {item.device} · {repeatLabel(item.everyMs)} ·{" "}
                   {item.nextRun === null
                     ? "done"
-                    : `next ${new Date(item.nextRun).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}`}
+                    : `next ${new Date(item.nextRun).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" })}`}
                 </span>
                 {item.lastRun !== null && (
                   <span className="m" data-bad={!item.lastOk || undefined}>

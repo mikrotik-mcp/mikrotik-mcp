@@ -1,3 +1,4 @@
+import { displayDateTime } from "../../lib/display-date";
 import { BlockMarkdown, InlineMarkdown } from "../../components/markdown";
 import { PanelScrollArea } from "../../app/dashboard-scroll";
 import { LoadingState } from "../../components/loading-state";
@@ -187,7 +188,7 @@ function formatAgo(ts: number): string {
 
 function formatDate(ts: number): string {
   try {
-    return new Date(ts).toLocaleString();
+    return displayDateTime(new Date(ts));
   } catch {
     return String(ts);
   }
@@ -1140,14 +1141,16 @@ export function FeedbackView({ devices }: { devices?: DevicesPayload | null }): 
 
   const resolutionDraft = resolutionEdit ?? activeIssue?.resolutionNote ?? "";
   const workaroundDraft = workaroundEdit ?? activeIssue?.workaround ?? "";
-  const hasAnyFilter =
-    Boolean(query.trim()) ||
-    kindFilter !== "all" ||
-    impactFilter !== "all" ||
-    Boolean(operationFilter) ||
-    deviceFilter !== "all" ||
-    rosFilter !== "all" ||
-    quickPresets.size > 0;
+  const filterCount =
+    [
+      query.trim(),
+      kindFilter !== "all",
+      impactFilter !== "all",
+      operationFilter,
+      deviceFilter !== "all",
+      rosFilter !== "all",
+    ].filter(Boolean).length + quickPresets.size;
+  const hasAnyFilter = filterCount > 0;
 
   const clearAllFilters = () => {
     setQuery("");
@@ -2031,11 +2034,25 @@ export function FeedbackView({ devices }: { devices?: DevicesPayload | null }): 
             onClick={() => setFiltersOpen(!filtersOpen)}
           >
             <Filter aria-hidden="true" /> Filters
-            {hasAnyFilter && <span aria-label="Filters active"> •</span>}
+            {hasAnyFilter && (
+              <span className="feedback-filter-count">
+                {filterCount}
+                <span className="sr-only"> active</span>
+              </span>
+            )}
           </button>
         </div>
-        {!filtersOpen && (operationFilter || kindFilter !== "all" || impactFilter !== "all") && (
+        {!filtersOpen && hasAnyFilter && (
           <div className="feedback-actions">
+            {deviceFilter !== "all" && (
+              <span className="fb-filter-pill truncate">{deviceFilter}</span>
+            )}
+            {rosFilter !== "all" && <span className="fb-filter-pill">RouterOS {rosFilter}</span>}
+            {quickPresets.size > 0 && (
+              <span className="fb-filter-pill">
+                {quickPresets.size} quick {quickPresets.size === 1 ? "filter" : "filters"}
+              </span>
+            )}
             {kindFilter !== "all" && (
               <span className="fb-filter-pill">{KIND_LABELS[kindFilter as FeedbackKind]}</span>
             )}
@@ -2045,6 +2062,11 @@ export function FeedbackView({ devices }: { devices?: DevicesPayload | null }): 
               </span>
             )}
             {operationFilter && <span className="fb-filter-pill truncate">{operationFilter}</span>}
+            {!loading && (
+              <span className="monitor-hint" role="status">
+                {items.length} {items.length === 1 ? "report" : "reports"} shown
+              </span>
+            )}
             <MonitorButton size="sm" variant="ghost" icon={<X />} onClick={clearAllFilters}>
               Clear filters
             </MonitorButton>
@@ -2141,6 +2163,7 @@ export function FeedbackView({ devices }: { devices?: DevicesPayload | null }): 
                 type="button"
                 className="fb-filter-pill"
                 data-active={quickPresets.has("blockers") || undefined}
+                aria-pressed={quickPresets.has("blockers")}
                 onClick={() => togglePreset("blockers")}
               >
                 <StatusDot tone="bad" />
@@ -2150,6 +2173,7 @@ export function FeedbackView({ devices }: { devices?: DevicesPayload | null }): 
                 type="button"
                 className="fb-filter-pill"
                 data-active={quickPresets.has("hot") || undefined}
+                aria-pressed={quickPresets.has("hot")}
                 onClick={() => togglePreset("hot")}
               >
                 <Flame className="h-3.5 w-3.5 text-[var(--warning)]" aria-hidden="true" />
@@ -2159,6 +2183,7 @@ export function FeedbackView({ devices }: { devices?: DevicesPayload | null }): 
                 type="button"
                 className="fb-filter-pill"
                 data-active={quickPresets.has("missing_tool") || undefined}
+                aria-pressed={quickPresets.has("missing_tool")}
                 onClick={() => togglePreset("missing_tool")}
               >
                 <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
@@ -2168,6 +2193,7 @@ export function FeedbackView({ devices }: { devices?: DevicesPayload | null }): 
                 type="button"
                 className="fb-filter-pill"
                 data-active={quickPresets.has("reopened") || undefined}
+                aria-pressed={quickPresets.has("reopened")}
                 onClick={() => togglePreset("reopened")}
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -2177,6 +2203,7 @@ export function FeedbackView({ devices }: { devices?: DevicesPayload | null }): 
                 type="button"
                 className="fb-filter-pill"
                 data-active={quickPresets.has("has_fix") || undefined}
+                aria-pressed={quickPresets.has("has_fix")}
                 onClick={() => togglePreset("has_fix")}
               >
                 <Check className="h-3.5 w-3.5 text-[var(--sig)]" aria-hidden="true" />
@@ -2186,6 +2213,7 @@ export function FeedbackView({ devices }: { devices?: DevicesPayload | null }): 
                 type="button"
                 className="fb-filter-pill"
                 data-active={quickPresets.has("memory_synced") || undefined}
+                aria-pressed={quickPresets.has("memory_synced")}
                 onClick={() => togglePreset("memory_synced")}
               >
                 <Sparkles className="h-3.5 w-3.5 text-[var(--sig)]" aria-hidden="true" />
@@ -2195,6 +2223,7 @@ export function FeedbackView({ devices }: { devices?: DevicesPayload | null }): 
                 type="button"
                 className="fb-filter-pill"
                 data-active={quickPresets.has("github_linked") || undefined}
+                aria-pressed={quickPresets.has("github_linked")}
                 onClick={() => togglePreset("github_linked")}
               >
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -2249,6 +2278,7 @@ export function FeedbackView({ devices }: { devices?: DevicesPayload | null }): 
                       type="button"
                       className="fb-filter-pill font-mono"
                       data-active={active || undefined}
+                      aria-pressed={active}
                       onClick={() => {
                         setOperationFilter(active ? "" : op.operation);
                         setOffset(0);

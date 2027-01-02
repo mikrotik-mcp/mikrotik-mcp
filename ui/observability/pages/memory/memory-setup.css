@@ -37,7 +37,7 @@
 .ms-host {
   --accent: var(--sig);
   min-width: 0;
-  border: 1px solid var(--line);
+  box-shadow: var(--panel-depth);
   border-radius: 17px;
   padding: 17px;
   background: var(--surface-2);
@@ -281,7 +281,7 @@
 .ms-pipeline {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  border: 1px solid var(--line-2);
+  box-shadow: var(--panel-depth);
   background:
     radial-gradient(ellipse at 2% 20%, var(--sig-soft), transparent 65%), var(--surface-2);
   border-radius: 14px;
@@ -324,7 +324,11 @@
 .ms-step-icon {
   display: grid;
   place-items: center;
-  border: 1px solid color-mix(in srgb, currentColor 32%, transparent);
+  background-image: linear-gradient(
+    115deg,
+    color-mix(in srgb, currentColor 9%, transparent),
+    transparent
+  );
   color: var(--success);
   border-radius: 12px;
   background: var(--sig-soft);
@@ -364,7 +368,7 @@
 .ms-transfer {
   padding: 14px 16px;
   background: var(--overlay-03);
-  border: 1px solid var(--line);
+  box-shadow: var(--panel-depth);
   border-radius: 12px;
   min-width: 0;
 }

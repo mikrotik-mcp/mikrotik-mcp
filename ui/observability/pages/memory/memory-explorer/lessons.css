@@ -43,7 +43,7 @@
 .ls-summary,
 .ls-list {
   border-radius: 18px;
-  border: 1px solid var(--line);
+  box-shadow: var(--panel-depth);
   background: var(--card);
   overflow: clip;
 }
@@ -164,7 +164,7 @@
 }
 .ls-outcome.monitor-btn[aria-pressed="true"] {
   background: var(--glass-2);
-  box-shadow: inset 0 0 0 1px var(--line-2);
+  box-shadow: none;
 }
 .ls-outcome b {
   display: block;

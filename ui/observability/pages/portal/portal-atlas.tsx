@@ -86,7 +86,7 @@ const analyticsSchema = z.object({
   ),
 });
 const dayMs = 86_400_000;
-const dayLabel = new Intl.DateTimeFormat(undefined, {
+const dayLabel = new Intl.DateTimeFormat("en-GB", {
   month: "short",
   day: "numeric",
   timeZone: "UTC",

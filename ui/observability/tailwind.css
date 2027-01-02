@@ -14,10 +14,6 @@
  *   --brand   is the identity colour (nav, focus ring, links),
  *             separate from success/warning/error semantics.
  */
-/* Must precede every other rule: `@import url()` is only legal at the top of a
-   stylesheet. Kept in CSS (not an index.html <link>) because the build inliner
-   reads stylesheet links off disk and would choke on a remote href. */
-@import url("https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono:wght@400;500;600&display=swap");
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "../shared/estedad.css";
@@ -27,6 +23,9 @@
 @import "./components/navigation/section-browser.css";
 @import "./pages/devices/devices.css";
 @import "./styles/monitoring.css";
+@import "./styles/workbench.css";
+@import "./styles/surfaces.css";
+@import "./styles/tab-track.css";
 
 /* shadcn's dark variant keys off a `.dark` class on <html>, set by main.tsx. */
 @custom-variant dark (&:is(.dark *));
@@ -34,8 +33,46 @@
 /* Neutral surfaces are shared by the shell, pages, charts and body portals.
    Mint signals activity, blue identifies data, and amber and coral flag problems. */
 :root {
-  --radius: 0.625rem;
-  --background: #f6f6f7;
+  --radius: 0.65rem;
+  --surface-radius: 17px;
+  /* The physical topology sits on the same dark stage in both themes. */
+  --map-bloom: #213139;
+  --map-base: #0c1118;
+  --map-shade: #131d25;
+  --map-ray: #4effcb;
+  --map-upload: #81bdff;
+  --map-aura: #48fbc7;
+  --map-label: #e6f4f9;
+  --map-marker: #10191feb;
+  --map-border: #7694a455;
+  --map-selected: #b7ffe9;
+  --map-focus: #11332e;
+  --map-keyline: #52d8ae;
+  --map-ring: #90ffda;
+  --map-text: #f1faf9;
+  --map-accent: #5ce9c6;
+  --map-muted: #a8b8c5;
+  --map-header: #121a23;
+  --map-light: #49ffd0;
+  --map-grid: #90c8d6;
+  --map-dot: #aeddec;
+  --map-warning: #ed6969;
+  --map-glow: #4effc0;
+  --map-channel: #082d2b;
+  --map-offline: #ea7878;
+  --map-line: #70ecd0;
+  --map-packet: #e1fff7;
+  --map-shadow: #000;
+  --panel-depth: 0 2px 3px #12203a05, 0 5px 16px #12203a05;
+  --edge-light: inset 0 1px 0 #ffffff66;
+  --surface-fill:
+    linear-gradient(
+      140deg,
+      color-mix(in srgb, var(--text-secondary) 3%, transparent),
+      transparent 58%
+    ),
+    var(--card);
+  --background: #f3f5f7;
   --foreground: #18181b;
   --card: #ffffff;
   --card-foreground: var(--foreground);
@@ -57,7 +94,7 @@
   --input: rgba(15, 15, 18, 0.23);
   --shell-sidebar: #fbfbfc;
   --shell-selected: color-mix(in srgb, var(--sig) 10%, var(--shell-sidebar));
-  --shell-shadow: inset 0 0 0 1px var(--line);
+  --shell-shadow: var(--panel-depth);
 
   --surface-2: #ffffff;
   --surface-3: #f0f0f2;
@@ -88,7 +125,7 @@
   --chart-grid: var(--line);
   --text-secondary: #44444b;
   --on-accent: var(--primary-foreground);
-  --shadow-button: inset 0 0 0 1px var(--line-2);
+  --shadow-button: 0 2px 6px var(--overlay-03);
   --page-accent: var(--chart-3);
   --page-accent-2: var(--chart-1);
   --brand: var(--page-accent);
@@ -116,25 +153,27 @@
 }
 
 .dark {
-  --background: #0b0b0c;
-  --foreground: #f5f5f6;
-  --card: #141416;
-  --popover: #18181b;
-  --sig: #49e8c1;
+  --background: #0a0d11;
+  --panel-depth: 0 4px 12px #00000014;
+  --edge-light: inset 0 1px 0 #ffffff08;
+  --foreground: #f1f5f9;
+  --card: #12171d;
+  --popover: #171d25;
+  --sig: #50e8c1;
   --primary-foreground: #0b0b0c;
-  --secondary: #202023;
-  --muted: #1b1b1f;
-  --muted-foreground: #a0a0a8;
-  --accent: #242428;
+  --secondary: #202830;
+  --muted: #1b2129;
+  --muted-foreground: #9daaba;
+  --accent: #222b35;
   --destructive: #ff7084;
   --success: #58e69a;
   --warning: #ffc052;
   --border: rgba(255, 255, 255, 0.095);
   --input: rgba(255, 255, 255, 0.19);
-  --shell-sidebar: #0d0d0e;
-  --surface-2: #131315;
-  --surface-3: #1e1e21;
-  --console: #08080a;
+  --shell-sidebar: #0e1217;
+  --surface-2: #141920;
+  --surface-3: #1a222b;
+  --console: #080b10;
   --glass: rgba(255, 255, 255, 0.036);
   --glass-2: rgba(255, 255, 255, 0.065);
   --glass-3: rgba(255, 255, 255, 0.11);
@@ -150,9 +189,9 @@
   --overlay-03: rgba(255, 255, 255, 0.03);
   --overlay-04: rgba(255, 255, 255, 0.045);
   --overlay-08: rgba(255, 255, 255, 0.08);
-  --text-faint: #919199;
+  --text-faint: #95a4b7;
   --text-emphasis: #ffffff;
-  --text-secondary: #bdbdc5;
+  --text-secondary: #bdc8d6;
   --chart-1: #62bbff;
   --chart-3: #b89aff;
   --chart-4: #ff9858;
@@ -226,32 +265,30 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
   --radius-2xl: 16px;
-  --font-sans:
-    Estedad, Geist, Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-sans: Estedad, Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: var(--font-mt);
 }
 
+@font-face {
+  font-family: Inter;
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2")
+    format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+}
 @layer base {
   :root {
-    --font-mt: Estedad, "Geist Mono", "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+    --font-mt: Estedad, "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
   }
 
   * {
     @apply border-border;
-  }
-
-  /* This entry also styles dialogs and menus portalled directly into body.
-     Important base rules take precedence over per-view and utility outlines. */
-  *,
-  ::before,
-  ::after {
-    outline: none !important;
-  }
-
-  :focus-within {
-    --tw-ring-shadow: 0 0 transparent !important;
-    --tw-ring-offset-shadow: 0 0 transparent !important;
-    --tw-inset-ring-shadow: 0 0 transparent !important;
   }
 
   body {

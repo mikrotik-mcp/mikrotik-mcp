@@ -35,9 +35,24 @@
   justify-content: space-between;
 }
 .mset-page > header h2 {
-  font-size: clamp(29px, 3.8cqi, 44px);
+  font-size: clamp(26px, 3.2cqi, 34px);
   font-weight: 650;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.035em;
+}
+.mset-page > header p,
+.mset-storage .mset-offline {
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.6;
+  max-width: 62ch;
+}
+.mset-storage .mset-offline {
+  margin-top: 16px;
+  text-wrap: pretty;
+}
+.mset-offline b {
+  font-weight: 550;
+  color: var(--text-emphasis);
 }
 .mset-tools {
   gap: 20px;
@@ -54,7 +69,7 @@
 .mset-group,
 .mset-save {
   border-radius: 18px;
-  border: 1px solid var(--line);
+  box-shadow: var(--panel-depth);
   background: var(--card);
   min-width: 0;
 }
@@ -99,8 +114,8 @@
   right: 0;
   top: 50%;
   transform: translateY(-50%);
-  color: var(--success);
-  filter: drop-shadow(0 3px 8px color-mix(in srgb, var(--success) 22%, transparent));
+  color: var(--sig);
+  filter: drop-shadow(0 3px 8px color-mix(in srgb, var(--sig) 22%, transparent));
   z-index: -1;
 }
 .mset-storage[data-enabled="false"] .mset-stack {
@@ -114,7 +129,10 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .mset-storage[data-enabled="true"] .mset-signal {
-    animation: mset-data 5s linear infinite;
+    animation: mset-data 4s ease-out;
+  }
+  .mset-page .mset-group:focus-within {
+    border-color: color-mix(in srgb, var(--sig) 40%, var(--line));
   }
 }
 @keyframes mset-data {
@@ -145,7 +163,11 @@
   font-size: 11px;
   font-weight: 550;
   letter-spacing: 0;
-  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  background-image: linear-gradient(
+    115deg,
+    color-mix(in srgb, currentColor 9%, transparent),
+    transparent
+  );
   background: color-mix(in srgb, currentColor 8%, transparent);
   border-radius: 50px;
   padding: 3px 9px;
@@ -213,7 +235,11 @@
   border-radius: 10px;
   color: var(--mset-color);
   background: color-mix(in srgb, currentColor 12%, transparent);
-  border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  background-image: linear-gradient(
+    115deg,
+    color-mix(in srgb, currentColor 9%, transparent),
+    transparent
+  );
 }
 .mset-row {
   padding: 18px 0;
@@ -297,8 +323,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .mset-stack {
-    width: 40%;
-    right: -2%;
+    width: 33%;
   }
   .mset-storage > div {
     max-width: 67%;
@@ -316,7 +341,7 @@
   .mset-stack {
     position: static;
     width: 100%;
-    height: 132px;
+    height: 96px;
     transform: none;
     align-self: center;
   }
@@ -388,6 +413,8 @@
   border-bottom: 1px solid var(--line);
 }
 .mset-tabs.monitor-seg {
+  flex-wrap: wrap;
+  max-width: 100%;
   background: none;
   box-shadow: none;
   padding: 0;
@@ -397,7 +424,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 3px;
+  padding: 0 10px;
   height: 44px;
   font-size: 14px;
   font-weight: 550;
@@ -484,7 +511,7 @@
 }
 .mset-worker-layout aside {
   padding: var(--mset-pad);
-  border: 1px solid var(--line);
+  box-shadow: var(--panel-depth);
   border-radius: 16px;
   background:
     radial-gradient(ellipse at 10% 0%, var(--sig-soft), transparent 85%), var(--surface-2);

@@ -12,6 +12,7 @@ import {
   MetricStrip,
   MonitorButton,
   MonitorEmpty,
+  MonitorNote,
   MonitorPanel,
   MonitorSearch,
   MonitorSelect,
@@ -245,7 +246,7 @@ export function ModulesView(): ReactNode {
           setAppViewsAtLoad((v) => v ?? d.appViews ?? null);
         }
       })
-      .catch(() => setMsg("could not load modules"));
+      .catch(() => setMsg("Could not load modules. Check the dashboard connection and retry."));
   }, []);
   useEffect(() => load(), [load]);
 
@@ -356,7 +357,25 @@ export function ModulesView(): ReactNode {
       .sort((a, b) => b.n - a.n || a.group.localeCompare(b.group));
   }, [data]);
 
-  if (!data) return <LoadingState label="Loading modules" layout="cards" />;
+  if (!data)
+    return msg ? (
+      <MonitorNote tone="bad" role="alert">
+        <div className="flex flex-wrap items-center gap-3">
+          {msg}
+          <MonitorButton
+            size="sm"
+            onClick={() => {
+              setMsg(null);
+              load();
+            }}
+          >
+            Retry
+          </MonitorButton>
+        </div>
+      </MonitorNote>
+    ) : (
+      <LoadingState label="Loading modules" layout="cards" />
+    );
 
   const shown = groups.reduce((n, g) => n + g.modules.length, 0);
   const over = data.enabledTools > TARGET_HIGH;
@@ -430,8 +449,8 @@ export function ModulesView(): ReactNode {
         }
         lead={
           phone
-            ? `Below about ${TARGET_LOW}–${TARGET_HIGH} tools the client finds every tool reliably. Reconnect the client after a change.`
-            : `Turn a module off to hide all of its tools. Below about ${TARGET_LOW}–${TARGET_HIGH} tools the MCP client finds every remaining tool reliably. Clients must reconnect to see a change.`
+            ? "Turn off unused modules, then reconnect your MCP client to refresh its tool list."
+            : `Turn off unused modules to help clients find the right tool. Aim for ${TARGET_LOW}–${TARGET_HIGH} tools. Reconnect clients after a change.`
         }
         actions={
           phone ? undefined : (
@@ -642,7 +661,7 @@ export function ModulesView(): ReactNode {
               {!phone && availability}
             </div>
             {phone && (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <MonitorButton size="sm" onClick={enableAll}>
                   Enable all
                 </MonitorButton>
@@ -658,9 +677,22 @@ export function ModulesView(): ReactNode {
                 {msg}
               </p>
             )}
+            {query.trim() && shown > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="monitor-hint" role="status">
+                  {shown} of {data.total} modules match. Enable all and Disable all affect the full
+                  list.
+                </span>
+                <MonitorButton size="sm" variant="ghost" onClick={() => setQuery("")}>
+                  Clear search
+                </MonitorButton>
+              </div>
+            )}
             {shown === 0 ? (
               <MonitorEmpty compact title="No modules match">
-                Nothing matches “{query}”.
+                <MonitorButton size="sm" onClick={() => setQuery("")}>
+                  Clear search
+                </MonitorButton>
               </MonitorEmpty>
             ) : (
               groups.map(({ group, modules }, i) => {

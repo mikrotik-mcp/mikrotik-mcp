@@ -1,3 +1,4 @@
+import { displayDatesInText } from "../../../lib/display-date";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -529,7 +530,7 @@ function Ranked({ output }: { output: Output }) {
               {r.meta}
               <ArrowUpRight size={15} />
             </span>
-            <span dir="auto">{r.content}</span>
+            <span dir="auto">{displayDatesInText(r.content)}</span>
             <Scores {...r.scores} />
             {!!r.reasons.length && (
               <span className="rc-reasons">
@@ -564,7 +565,7 @@ function Comparison({ baseline, result }: { baseline: MemoryRecall; result: Memo
             <MonitorButton
               key={key}
               variant="ghost"
-              title={`#${item.id} · ${item.entityName} · ${item.content}`}
+              title={`#${item.id} · ${item.entityName} · ${displayDatesInText(item.content)}`}
               data-active={active === key}
               onMouseEnter={() => highlight(key)}
               onMouseLeave={() => highlight("")}
@@ -573,7 +574,7 @@ function Comparison({ baseline, result }: { baseline: MemoryRecall; result: Memo
               onClick={() => inspect(key)}
             >
               <b>{i + 1}</b>
-              <span dir="auto">{item.content}</span>
+              <span dir="auto">{displayDatesInText(item.content)}</span>
               <small>
                 {delta === undefined
                   ? first
@@ -746,7 +747,7 @@ function Results({ output }: { output: Output }) {
               <CopyButton text={result.context} label="Copy context" />
             </div>
             <PanelScrollArea className="max-h-[420px]">
-              <pre className="monitor-pre">{result.context}</pre>
+              <pre className="monitor-pre">{displayDatesInText(result.context)}</pre>
             </PanelScrollArea>
           </div>
         )}

@@ -78,7 +78,7 @@ function Risk({ value, map }: { value: string; map: Record<string, string> }): R
 }
 
 function snapshotLabel(s: SnapshotRow): string {
-  const day = new Date(s.ts).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  const day = new Date(s.ts).toLocaleDateString("en-GB", { month: "short", day: "numeric" });
   return `${s.label ?? s.id} · ${day}`;
 }
 

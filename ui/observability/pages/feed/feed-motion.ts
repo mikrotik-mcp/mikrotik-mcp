@@ -23,6 +23,14 @@ export function useFeedMotion(feed: ToolEvent[]) {
       0,
       24,
     );
+    // The browser anchors a scrolled journal. Do not animate rows out from under the reader.
+    if (
+      rows[0] &&
+      rows[0].getBoundingClientRect().bottom <
+        (panel.current.closest(".shell-page-viewport")?.getBoundingClientRect().top ?? 0)
+    )
+      return;
+    if (ids.size > 12) return;
     let offset = 0;
     for (const row of rows) {
       if (!row.animate) continue;

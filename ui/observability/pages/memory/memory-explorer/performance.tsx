@@ -1,3 +1,4 @@
+import { displayDatesInText } from "../../../lib/display-date";
 import {
   Table,
   TableHeader,
@@ -490,7 +491,7 @@ function Breakdown({ report, open }: { report: Report; open: (name: string) => v
               <small>{turn.tools.join(" → ")}</small>
               {turn.context && (
                 <p>
-                  {turn.context.event_type} · {turn.context.content}
+                  {turn.context.event_type} · {displayDatesInText(turn.context.content)}
                 </p>
               )}
             </div>

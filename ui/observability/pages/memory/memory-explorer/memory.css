@@ -15,7 +15,7 @@
   }
   .mx-map {
     background: var(--background);
-    border: 1px solid var(--line);
+    box-shadow: var(--panel-depth);
     border-radius: 16px;
     overflow: hidden;
   }

@@ -1,3 +1,4 @@
+import { tabTrack } from "../../kit/tab-track";
 import { useState } from "react";
 import { ArrowRight, BadgeCheck, Timer, UserRound, ShieldCheck } from "lucide-react";
 import { needsApproval } from "../../../../src/core/approval-policy";
@@ -35,7 +36,7 @@ export function PolicyPreview({
               <small>Reviewer</small>
             </div>
           </div>
-          <div className="ax-tabs">
+          <div ref={tabTrack} className="ax-tabs">
             {["Different admin", "Same admin"].map((label, i) => (
               <button
                 type="button"

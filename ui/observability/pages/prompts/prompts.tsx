@@ -37,8 +37,6 @@ import "../../styles/monitoring.css";
 import "./prompts.css";
 
 const ALL = "All workflows";
-/** Cards the library shows before the list scrolls. */
-const VISIBLE_CARDS = 5;
 
 export function PromptsView() {
   const [prompts, setPrompts] = useState<PromptTemplate[]>([]);
@@ -53,6 +51,9 @@ export function PromptsView() {
     api<{ prompts: PromptTemplate[] }>("/api/catalog", controller.signal)
       .then((data) => {
         setPrompts(data.prompts);
+        setCategory((value) =>
+          data.prompts.some((p) => promptCategory(p) === value) ? value : ALL,
+        );
         setSelected((value) =>
           data.prompts.some((p) => p.name === value) ? value : (data.prompts[0]?.name ?? ""),
         );
@@ -77,14 +78,14 @@ export function PromptsView() {
         .every((word) => `${p.name} ${p.title} ${p.description}`.toLowerCase().includes(word)),
   );
   const current = prompts.find((p) => p.name === selected);
-  const required = current?.arguments.length ?? 0;
-  const more = matches.length - VISIBLE_CARDS;
+  const required = current?.arguments.filter((arg) => arg.required) ?? [];
+  const options = [ALL, ...categories];
   return (
     <div className="flex min-w-0 flex-col gap-[18px]">
       <PageIntro
         eyebrow="Workflow library"
-        heading="Start with a better brief."
-        lead="Choose a router workflow, add your context, and take a complete request to your AI assistant. Nothing here touches a router."
+        heading="Prompt library"
+        lead="Choose a workflow, fill in the details and copy the request to your AI assistant. This page runs no router commands."
         actions={
           <MonitorButton
             variant="ghost"
@@ -107,9 +108,17 @@ export function PromptsView() {
       )}
       {loading && !prompts.length ? (
         <LoadingState label="Loading workflows" layout="cards" />
+      ) : !prompts.length ? (
+        !error && (
+          <section className="monitor-panel">
+            <MonitorEmpty title="No prompts available" icon={<Server aria-hidden="true" />}>
+              Check the server’s prompts directory, then select Refresh library.
+            </MonitorEmpty>
+          </section>
+        )
       ) : (
         <>
-          <MetricStrip label="Workflow library" minCell={200}>
+          <MetricStrip label="Workflow library" minCell={144}>
             <Metric
               label="Workflows"
               value={prompts.length}
@@ -117,18 +126,12 @@ export function PromptsView() {
             />
             <Metric label="Categories" value={categories.length} hint={categories.join(", ")} />
             <Metric
-              label="Inputs for this one"
-              tone={current ? "good" : "default"}
-              value={
-                <>
-                  {current ? required : 0}
-                  <small>/{required}</small>
-                </>
-              }
+              label="Required inputs"
+              value={required.length}
               hint={
-                current?.arguments.length
-                  ? current.arguments.map((a) => a.name.replaceAll("_", " ")).join(" and ")
-                  : "This workflow takes no inputs"
+                required.length
+                  ? required.map((a) => a.name.replaceAll("_", " ")).join(", ")
+                  : "No required inputs"
               }
             />
             <Metric label="Tools run" value="0" hint="Preparing a request is offline" />
@@ -148,7 +151,7 @@ export function PromptsView() {
                   onChange={setQuery}
                 />
                 <div role="radiogroup" aria-label="Workflow category" className="flex flex-col">
-                  {[ALL, ...categories].map((c) => {
+                  {options.map((c, i) => {
                     const n = c === ALL ? prompts.length : (counts.get(c) ?? 0);
                     return (
                       <button
@@ -156,8 +159,23 @@ export function PromptsView() {
                         type="button"
                         role="radio"
                         aria-checked={c === category}
+                        tabIndex={c === category ? 0 : -1}
                         className="prompts-cat"
                         onClick={() => setCategory(c)}
+                        onKeyDown={(event) => {
+                          const step = ["ArrowDown", "ArrowRight"].includes(event.key)
+                            ? 1
+                            : ["ArrowUp", "ArrowLeft"].includes(event.key)
+                              ? -1
+                              : 0;
+                          if (!step) return;
+                          event.preventDefault();
+                          const next = (i + step + options.length) % options.length;
+                          setCategory(options[next]);
+                          const buttons =
+                            event.currentTarget.parentElement?.querySelectorAll("button");
+                          buttons?.[next]?.focus();
+                        }}
                       >
                         <span className="min-w-0 flex-1 truncate">{c}</span>
                         <span className="text-xs text-muted-foreground tabular-nums">{n}</span>
@@ -187,26 +205,21 @@ export function PromptsView() {
                   ))}
                   {!matches.length && (
                     <MonitorEmpty compact title="No matching workflows">
-                      Try another search or category.
+                      <MonitorButton
+                        size="sm"
+                        onClick={() => {
+                          setQuery("");
+                          setCategory(ALL);
+                        }}
+                      >
+                        Clear search and category
+                      </MonitorButton>
                     </MonitorEmpty>
                   )}
                 </div>
               </PanelScrollArea>
-              <div className="monitor-foot">
-                {more > 0 ? `Scroll for ${more} more` : `${matches.length} shown`}
-                <span className="flex-1" />
-                <span className="font-mono">{prompts.length} total</span>
-              </div>
             </MonitorPanel>
-            {current ? (
-              <PromptComposer key={current.name} prompt={current} />
-            ) : (
-              <MonitorPanel title="No prompts available">
-                <MonitorEmpty title="No prompts available">
-                  Check that the server includes its prompts directory.
-                </MonitorEmpty>
-              </MonitorPanel>
-            )}
+            {current && <PromptComposer key={current.name} prompt={current} />}
           </div>
         </>
       )}

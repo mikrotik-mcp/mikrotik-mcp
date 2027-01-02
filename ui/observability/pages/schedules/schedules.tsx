@@ -132,7 +132,7 @@ function relative(ms: number, now: number): string {
 }
 
 function stamp(ms: number): string {
-  return new Date(ms).toLocaleString(undefined, {
+  return new Date(ms).toLocaleString("en-GB", {
     month: "short",
     day: "numeric",
     hour: "2-digit",
@@ -142,7 +142,7 @@ function stamp(ms: number): string {
 }
 
 function dateOnly(ms: number): string {
-  return new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return new Date(ms).toLocaleDateString("en-GB", { month: "short", day: "numeric" });
 }
 
 /** "today", "yesterday", "on Monday" (this week), else "on Nov 6". */
@@ -150,7 +150,7 @@ function dayWord(ms: number, now: number): string {
   const d = new Date(ms);
   if (d.toDateString() === new Date(now).toDateString()) return "today";
   if (d.toDateString() === new Date(now - DAY_MS).toDateString()) return "yesterday";
-  if (now - ms < 6 * DAY_MS) return `on ${d.toLocaleDateString(undefined, { weekday: "long" })}`;
+  if (now - ms < 6 * DAY_MS) return `on ${d.toLocaleDateString("en-GB", { weekday: "long" })}`;
   return `on ${dateOnly(ms)}`;
 }
 
@@ -364,7 +364,7 @@ function DayGrid({ points }: { points: SchedulePoint[] }): ReactNode {
       >
         {cells.slice(0, 7).map((c) => (
           <span key={`h-${c.key}`} className="sched-weekday">
-            {new Date(c.at).toLocaleDateString(undefined, { weekday: "short" })}
+            {new Date(c.at).toLocaleDateString("en-GB", { weekday: "short" })}
           </span>
         ))}
         {cells.map((c, i) => (
